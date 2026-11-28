@@ -549,13 +549,19 @@ const NAMED_BOOKS_DRAFT = [
   "",
 ].join("\n");
 
+/** `NAMED_BOOKS_DRAFT` with its mod and collection relative to `ALIASED_MOSAIC_REFERENCE`. */
+const RELATIVE_NAMED_BOOKS_DRAFT = NAMED_BOOKS_DRAFT.replace(
+  SAMPLE_MOD_SOURCE,
+  "../../mods/book_list",
+).replace(NAMED_BOOKS_SOURCE, "../../tiles/named_books");
+
 describe("mosaics.validate", function describeMosaicsValidate(): void {
   it("Valid draft", async function validatesDraft(): Promise<void> {
     serveNamedBooks();
     const { context } = buildSpiedContext(["*"]);
 
     const validation = await callMosaicMethod("mosaics.validate", context, {
-      content: NAMED_BOOKS_DRAFT,
+      content: RELATIVE_NAMED_BOOKS_DRAFT,
       mosaic: ALIASED_MOSAIC_REFERENCE,
     });
 
@@ -563,6 +569,7 @@ describe("mosaics.validate", function describeMosaicsValidate(): void {
       errors: [],
       warnings: [],
       tiles: { matching: 1, total: 1 },
+      draft: { title: "Named books", mod: "../../mods/book_list" },
     });
     expect(validation).toHaveProperty(
       "typeFields",
