@@ -155,8 +155,8 @@ For a mod opened from a mosaic with `aliases`, the engine SHALL rename each tile
 `catalog.list` SHALL answer the catalog (see `catalog`) as `{ mods, collections, mosaics }`, each a list in catalog order. Each mod and collection entry SHALL be `{ source, listedBy, place }`, where `source` is the resolved address of its file. Each mosaic entry SHALL be `{ source, listedBy, place, defaultOf, provenance }`, where `defaultOf` is `{ source, title }` of the mod whose default mosaic it is, or `null`. `listedBy` and `place` are as "Who listed an entry and where it lives" in `catalog` says. `provenance` is `null` unless `listedBy` is `"user"` (see "Provenance in the catalog"). Params SHALL be ignored.
 
 #### Scenario: Vanilla catalog
-- **WHEN** a mod of the vanilla app at `https://example.org/` sends `catalog.list`, with an empty user catalog
-- **THEN** the result's `mods` are the vanilla instance catalog's mods, in its order, each `{ source, listedBy, place }` with the resolved address of its mod file, `listedBy` `"instance"` and `place` `"remote"`, and its `mosaics` are the instance catalog's mosaics, each with `listedBy` `"instance"`, `place` `"remote"`, `defaultOf` `null` and `provenance` `null`
+- **WHEN** a mod of the app at `https://example.org/` sends `catalog.list` while the instance catalog lists a mod, a collection and a mosaic, with an empty user catalog
+- **THEN** the result's `mods`, `collections` and `mosaics` hold those entries, each with the resolved address of its file as `source`, `listedBy` `"instance"` and `place` `"remote"`, and the mosaic also has `defaultOf` `null` and `provenance` `null`
 
 #### Scenario: Default mosaic entry
 - **WHEN** "List the default mosaics of mods" is on and a mod sends `catalog.list`

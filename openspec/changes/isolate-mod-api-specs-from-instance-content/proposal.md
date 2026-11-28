@@ -9,7 +9,6 @@ Some of these scenarios already run on unit fixtures that copy the samples' name
 ## What Changes
 
 - The scenarios of the requirements below name the property they need instead of a sample: "a mod with a tile type, opened with a collection of three tiles of that type" in place of "the sample book list mod with the sample collection". The behavior they describe does not change.
-- Scenarios that check the vanilla catalog check what it lists, not which samples it lists.
 - Addresses under `fixtures/` stay: they are test-owned.
 - Example strings stay: a tile named `kallocain.md` in an address that nothing reads, or the link text `https://en.wikipedia.org/wiki/Bob_Dylan`.
 - Scenario names stay the same, because a modified requirement keeps its scenarios' names. A separate change, after this one and `isolate-core-specs-from-instance-content` are archived, renames the scenarios that still mention a sample.
@@ -38,4 +37,3 @@ None.
 - The specs listed above, through their deltas.
 - Unit and e2e tests named after the reworded scenarios, only where they still read a sample.
 - No change to the app, its mods, the samples or the mod API. A patch changeset says that the mod API specs no longer name the samples.
-- Order: apply after `isolate-tests-from-instance-content`, whose guards and fixtures the tests use. The two changes modify different requirements, so they can be archived in either order.
