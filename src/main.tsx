@@ -22,6 +22,10 @@ import { DEFAULT_MODS } from "./main/default_mods.ts";
 import { INSTANCE_CATALOG } from "./main/instance_catalog.ts";
 import { NPM_HOST } from "./main/library_host.ts";
 import {
+  EXTERNAL_LINKS,
+  validateExternalLinks,
+} from "./main/sections/external_links.ts";
+import {
   availableSections,
   buildStageRouting,
   validateRegistry,
@@ -224,6 +228,7 @@ function startApp(
       userCatalog={userCatalog}
       appTheme={appTheme}
       sections={sections}
+      externalLinks={EXTERNAL_LINKS}
       switches={switches}
       tileMedia={tileMedia}
       catalogSetting={catalogSetting}
@@ -236,12 +241,13 @@ function startApp(
 }
 
 /**
- * The app, or the errors of the registry and the instance catalog when either breaks
- * a rule: then no stage is created.
+ * The app, or the errors of the registry, the external links and the instance
+ * catalog when any breaks a rule: then no stage is created.
  */
 function buildRootElement(): ReactElement {
   const defaults = resolveDefaultModSettings(DEFAULT_MODS, document.baseURI);
   const registryErrors = validateRegistry(VANILLA_SECTIONS);
+  const externalLinkErrors = validateExternalLinks(EXTERNAL_LINKS);
   const instanceCatalogResolution = resolveInstanceCatalog(
     INSTANCE_CATALOG,
     document.baseURI,
@@ -249,11 +255,13 @@ function buildRootElement(): ReactElement {
   );
   if (
     registryErrors.length > 0 ||
+    externalLinkErrors.length > 0 ||
     instanceCatalogResolution.errors.length > 0
   ) {
     return (
       <StartErrorScreen
         registryErrors={registryErrors}
+        externalLinkErrors={externalLinkErrors}
         catalogErrors={instanceCatalogResolution.errors}
       />
     );

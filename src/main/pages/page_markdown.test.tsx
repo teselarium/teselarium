@@ -159,4 +159,80 @@ describe("page markdown", function describePageMarkdown(): void {
       "https://example.org/pages/home/logo.svg",
     );
   });
+
+  describe("tinted images", function describeTintedImages(): void {
+    const TINTED = '<img src="./logo.svg" alt="Logo" data-tes-tint>';
+
+    function findTinted(page: HTMLElement): HTMLElement | null {
+      return page.querySelector<HTMLElement>("[data-tes-tint]");
+    }
+
+    it("draws the image as a mask in the text color", function drawsMask(): void {
+      const tinted = findTinted(renderPage(TINTED));
+
+      expect(tinted?.tagName).toBe("SPAN");
+      expect(tinted?.style.backgroundColor).toBe("currentcolor");
+      expect(tinted?.getAttribute("style")).toContain(
+        "https://example.org/pages/home/logo.svg",
+      );
+    });
+
+    it("keeps no img element for it", function replacesImage(): void {
+      const page = renderPage(TINTED);
+
+      expect(page.querySelector("img")).toBeNull();
+    });
+
+    it("names it with its alt text", function namesImage(): void {
+      const tinted = findTinted(renderPage(TINTED));
+
+      expect(tinted?.getAttribute("role")).toBe("img");
+      expect(tinted?.getAttribute("aria-label")).toBe("Logo");
+    });
+
+    it("hides it from assistive technologies with an empty alt", function hidesDecorative(): void {
+      const tinted = findTinted(
+        renderPage('<img src="./logo.svg" alt="" data-tes-tint>'),
+      );
+
+      expect(tinted?.getAttribute("aria-hidden")).toBe("true");
+      expect(tinted?.hasAttribute("role")).toBe(false);
+      expect(tinted?.hasAttribute("aria-label")).toBe(false);
+    });
+
+    it("is as tall as the text line", function sizesWithText(): void {
+      const tinted = findTinted(renderPage(TINTED));
+
+      expect(tinted?.style.width).toBe("1.25em");
+      expect(tinted?.style.height).toBe("1.25em");
+    });
+
+    it("leaves a plain image as it is", function keepsPlainImage(): void {
+      const page = renderPage('<img src="./logo.svg" alt="Logo">');
+
+      expect(findTinted(page)).toBeNull();
+      expect(page.querySelector("img")?.getAttribute("src")).toBe(
+        "https://example.org/pages/home/logo.svg",
+      );
+    });
+
+    it("ignores the author's style attribute", function dropsAuthorStyle(): void {
+      const tinted = findTinted(
+        renderPage(
+          '<img src="./logo.svg" alt="" data-tes-tint style="width: 100vw">',
+        ),
+      );
+
+      expect(tinted?.style.width).toBe("1.25em");
+    });
+
+    it("works inside a link", function worksInLink(): void {
+      const page = renderPage(
+        '<a href="https://example.com/"><img src="./logo.svg" alt="" data-tes-tint> Site</a>',
+      );
+
+      expect(page.querySelector("a [data-tes-tint]")).not.toBeNull();
+      expect(page.querySelector("a")?.textContent).toBe(" Site");
+    });
+  });
 });

@@ -18,6 +18,7 @@ function renderApp(fixture: AppFixture): RenderResult {
       userCatalog={fixture.userCatalog}
       appTheme={fixture.appTheme}
       sections={fixture.sections}
+      externalLinks={fixture.externalLinks}
       switches={fixture.switches}
       tileMedia={fixture.tileMedia}
       catalogSetting={fixture.catalogSetting}

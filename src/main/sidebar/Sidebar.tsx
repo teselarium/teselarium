@@ -10,6 +10,7 @@ import {
   subscribeStage,
 } from "../../lib/core/stage/index.ts";
 import type { Stage } from "../../lib/core/stage/index.ts";
+import type { ExternalLinkDefinition } from "../sections/external_links.ts";
 import type { SectionDefinition } from "../sections/section_registry.ts";
 import {
   isSectionShown,
@@ -29,6 +30,7 @@ import type { SidebarLayoutStore } from "./sidebar_layout.ts";
 import { SidebarHeadingRow } from "./SidebarHeadingRow.tsx";
 import { SidebarIconCell } from "./SidebarIconCell.tsx";
 import { SidebarItem } from "./SidebarItem.tsx";
+import { SidebarLinkItem } from "./SidebarLinkItem.tsx";
 import { SidebarResizeHandle } from "./SidebarResizeHandle.tsx";
 import { SidebarThemeControl } from "./SidebarThemeControl.tsx";
 import { readHeadingClass } from "./sidebar_rows.ts";
@@ -49,6 +51,8 @@ interface SidebarProps {
   stage: Stage;
   /** The available sections, in registry order. */
   sections: readonly SectionDefinition[];
+  /** The external links, in order: none shows no list. */
+  externalLinks: readonly ExternalLinkDefinition[];
   switches: SectionSwitches;
   layout: SidebarLayoutStore;
   /** The theme the sidebar's Theme control chooses. */
@@ -107,6 +111,36 @@ function SectionList(props: SectionListProps): ReactElement {
   );
 }
 
+interface ExternalLinkListProps {
+  links: readonly ExternalLinkDefinition[];
+  isExpanded: boolean;
+}
+
+/**
+ * The external links, in their own navigation between the sections and the
+ * Theme control: they are not sections. Nothing without links, so no gap is
+ * left.
+ */
+function ExternalLinkList({
+  links,
+  isExpanded,
+}: ExternalLinkListProps): ReactElement | null {
+  if (links.length === 0) {
+    return null;
+  }
+  const items: ReactElement[] = [];
+  for (const link of links) {
+    items.push(
+      <SidebarLinkItem key={link.id} link={link} isExpanded={isExpanded} />,
+    );
+  }
+  return (
+    <nav aria-label="External links" className="pt-1">
+      <ul className={LIST_CLASS}>{items}</ul>
+    </nav>
+  );
+}
+
 interface ThemeListProps {
   appTheme: AppTheme;
   isExpanded: boolean;
@@ -126,7 +160,7 @@ interface SidebarItemsProps {
 }
 
 /**
- * The section items and the Theme control, between the heading row and the
+ * The section items, the external links and the Theme control, between the heading row and the
  * toggle row, which stay in place: when they do not fit, as on a landscape
  * phone, only they scroll. It spans the sidebar's inset, so the rows' focus
  * outlines are not cut at its edges.
@@ -194,6 +228,7 @@ function SidebarToggle({
 
 interface SidebarDrawerProps {
   layout: SidebarLayoutStore;
+  externalLinks: readonly ExternalLinkDefinition[];
   appTheme: AppTheme;
   listProps: SectionListProps;
   isOpen: boolean;
@@ -205,6 +240,7 @@ interface SidebarDrawerProps {
  */
 function SidebarDrawer({
   layout,
+  externalLinks,
   appTheme,
   listProps,
   isOpen,
@@ -235,6 +271,7 @@ function SidebarDrawer({
           />
           <SidebarItems>
             <SectionList {...listProps} isExpanded={true} />
+            <ExternalLinkList links={externalLinks} isExpanded={true} />
             <ThemeList appTheme={appTheme} isExpanded={true} />
           </SidebarItems>
         </div>
@@ -272,7 +309,7 @@ function findCurrentSection(
 
 /**
  * The left sidebar: the hamburger button and the app's name, then one item
- * per shown section and the Theme control, expanded with labels or collapsed
+ * per shown section, the external links and the Theme control, expanded with labels or collapsed
  * to an icon rail. Hidden, it shrinks to the chip of its hamburger button,
  * and renders nothing else. On a narrow viewport it stays a rail, and
  * expanding it opens the same rows in a drawer over the content. Every row
@@ -281,6 +318,7 @@ function findCurrentSection(
 export function Sidebar({
   stage,
   sections,
+  externalLinks,
   switches,
   layout,
   appTheme,
@@ -341,6 +379,10 @@ export function Sidebar({
         <>
           <SidebarItems>
             <SectionList {...listProps} navigationId={SIDEBAR_NAV_ID} />
+            <ExternalLinkList
+              links={externalLinks}
+              isExpanded={listProps.isExpanded}
+            />
             <ThemeList appTheme={appTheme} isExpanded={listProps.isExpanded} />
           </SidebarItems>
           <SidebarToggle
@@ -358,6 +400,7 @@ export function Sidebar({
           )}
           <SidebarDrawer
             layout={layout}
+            externalLinks={externalLinks}
             appTheme={appTheme}
             listProps={listProps}
             isOpen={isDrawerOpen}

@@ -20,7 +20,19 @@ export function sidebar(page: Page): Locator {
   return page.locator("#app-sidebar");
 }
 
-/** The sidebar's section items and Theme control, which scroll when they do not fit. */
+/** The sidebar's external links navigation. The drawer of a narrow viewport has its own. */
+export function externalLinksNav(page: Page): Locator {
+  return page.getByRole("navigation", { name: "External links" });
+}
+
+/** The row of an external link in the sidebar. Its name ends with `, opens in a new tab`. */
+export function externalLink(page: Page, label: string): Locator {
+  return externalLinksNav(page).getByRole("link", {
+    name: `${label}, opens in a new tab`,
+  });
+}
+
+/** The sidebar's section items, external links and Theme control, which scroll when they do not fit. */
 export function sidebarItems(page: Page): Locator {
   return sidebar(page).locator("[data-sidebar-items]");
 }

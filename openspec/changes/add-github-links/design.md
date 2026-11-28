@@ -9,7 +9,7 @@ See proposal.md for why. The pieces this touches today:
 - Every row starts with `SidebarIconCell`, and `readSidebarRowClass` gives the row its look. A section's icon is a lucide icon or an image drawn as a `currentColor` mask (`SectionIcon.tsx`).
 - Tooltips go through `HoverTooltip`, so a tap on a phone leaves none.
 - lucide-react 1.61 has no brand icons.
-- Pages are markdown. Their links to other sites already open in a new tab with `noopener noreferrer` (`page_markdown.tsx`), and `data-tes-color-scheme` on a page's element forces a color scheme inside it; it does not switch an image by the app's scheme.
+- Pages are markdown. Their links to other sites already open in a new tab with `noopener noreferrer` (`page_markdown.tsx`), and `data-tes-color-scheme` on a page's element forces a color scheme inside it; it does not switch an image by the app's scheme. The sanitizer removes `style` attributes and `<style>`, so a page's author cannot color an image; and an `<img>` cannot take `currentColor`.
 
 ## Goals / Non-Goals
 
@@ -17,7 +17,8 @@ See proposal.md for why. The pieces this touches today:
 
 - One place to add or remove an external link: one entry of one array, with no change to the sidebar's code.
 - External link rows that look and behave like the other rows in every sidebar state, with no new layout rule.
-- One GitHub mark file, shared by the sidebar and the About page.
+- One GitHub mark file, shared by the sidebar and the About page, drawn in the text color in both.
+- A way for any page to show a single-color SVG in the text color, without letting pages carry styles.
 
 **Non-Goals:**
 
@@ -55,13 +56,25 @@ The spacing is the one of `ThemeList` (`pt-1`), so rows do not drift when a list
 
 lucide has no GitHub icon, and adding a brand-icon package for one mark would add a dependency for no other reason. The mark ships as `public/icons/github.svg`, a single-path monochrome SVG with an opaque fill, and is referenced as an image with `tint` left on. The tinted mask only reads the shape's alpha, so the fill does not matter in the sidebar.
 
-The About page uses the same file as an `<img>` inside the link, where the fill does show. A mid-grey fill (about `#6e7681`) reads on both the light and the dark canvas, so one file serves both color schemes, and no second dark file or script is needed. The check is part of the tests: the About page's mark is visible in both schemes. The tinted mask loads the file by its address relative to the app, as `SectionIcon` already does.
+The About page uses the same file as a tinted image (next section), so its mark follows the text color too and the file's fill does not matter there either. The mid-grey fill stays only as the color of the file when it is opened on its own.
 
-Alternative: a second, white file for dark, chosen with `data-tes-color-scheme`. Rejected: that attribute forces a scheme for the element's whole subtree rather than following the app's, so it cannot swap an image.
+### Tinted images in pages
+
+A page's markdown cannot carry styles, and an `<img>` cannot take `currentColor`, so the app draws the image. The sanitizer's schema allows `data-tes-tint` on `<img>` (in `page_sanitize_schema.ts`), and `PageMarkdown` gets an `img` component: for an image with `data-tes-tint` it renders the same element as `SectionIcon`'s tinted image (a box whose `background-color` is `currentColor`, cut by the image as a mask), sized `1.25em` square and aligned with the text, so it follows the text size. Its `alt` is the accessible name (`role="img"` and `aria-label`); with an empty `alt` it is hidden from assistive technologies. An image without the attribute stays a plain `<img>`. The style is set by the component, after the sanitizer, so `style` stays removed from the author's HTML.
+
+The tinted image is a markdown extension of HTML, not of markdown: the author writes `<img src="./logo.svg" alt="Logo" data-tes-tint>`, since the image syntax `![]()` cannot carry attributes. The mask reads only the image's alpha, so a multi-color SVG shows as a silhouette. The image's address resolves as any page image does.
+
+To share the mask code, the box moves out of `SectionIcon.tsx` into one function that both components call (DRY).
+
+Alternatives:
+
+- **Inline the SVG and use theme variables in it.** Several colors could follow different tokens, but it means fetching and sanitizing SVG, a wider attack surface. Rejected for now; a later change can add it.
+- **A second, white file chosen by `data-tes-color-scheme`.** Rejected: that attribute forces a scheme for a subtree, so it cannot follow the app's.
+- **`prefers-color-scheme` inside the SVG.** Rejected: it follows the system, not the app's Light/Dark choice.
 
 ### Home and About content
 
-Home gets one bullet in "Next steps": a link to the repository, worded as the place to send feedback (the page already asks for it). About ends with a short paragraph: the mark as an image inside a link to the repository, with the text `Teselarium on GitHub` beside it, so the link has a text name. These are markdown edits, with no code, and the "Vanilla pages" requirement leaves their wording to the instance owner, so no `app-pages` requirement changes.
+Home gets one bullet in "Next steps": a link to the repository, worded as the place to send feedback (the page already asks for it). About ends with a short paragraph: the mark as a tinted image (`<img … alt="" data-tes-tint>`) inside a link to the repository, with the text `Teselarium on GitHub` beside it, so the link has a text name. The "Vanilla pages" requirement leaves their wording to the instance owner, so it does not change; the tinted image does change `app-pages` (above).
 
 ### Where the address is kept
 
@@ -69,7 +82,8 @@ The repository's address appears in three places: the array, the Home page and t
 
 ## Risks / Trade-offs
 
-- [A mid-grey mark is less crisp than a themed one on the About page] → It is decorative next to a text link, so the text carries the meaning; the sidebar's mark follows the text color exactly.
+- [A tinted image whose file cannot be loaded (a 404, or another site without CORS headers) shows as a solid box in the text color, since the mask is missing] → The docs tell authors to keep images next to the page, and the vanilla mark is a file of the app.
+- [A multi-color SVG shows as a silhouette] → Documented; it is for marks and icons.
 - [A row that leaves the app looks like a section] → The hidden `opens in a new tab` name and the spec's no-`aria-current` rule; the link is also a separate `<nav>` with its own name.
 - [An instantiation with many links makes the sidebar tall] → The links share the scrolling area, so a tall list scrolls on a short viewport and never pushes the toggle out.
 - [The address is repeated in three places] → An e2e test compares them (above).

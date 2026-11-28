@@ -5,6 +5,7 @@ import type { Components, UrlTransform } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+import { buildTintedImageStyle } from "../tinted_image.ts";
 import { mapPageLink, resolvePageImage } from "./page_links.ts";
 import type { PageFile } from "./page_links.ts";
 import { PAGE_SANITIZE_SCHEMA } from "./page_sanitize_schema.ts";
@@ -50,8 +51,50 @@ function PageAnchor(
   return <a {...props} target="_blank" rel="noopener noreferrer" />;
 }
 
+type PageImageProps = ComponentProps<"img"> & {
+  node?: unknown;
+  "data-tes-tint"?: unknown;
+};
+
+/** A tinted image is as tall and wide as the text line, whatever the text size. */
+const TINTED_IMAGE_SIZE = "1.25em";
+
+function renderTintedPageImage(src: string, alt: string): ReactElement {
+  const style = {
+    ...buildTintedImageStyle(src),
+    display: "inline-block",
+    width: TINTED_IMAGE_SIZE,
+    height: TINTED_IMAGE_SIZE,
+    verticalAlign: "text-bottom",
+  };
+  if (alt === "") {
+    return <span style={style} aria-hidden="true" data-tes-tint="" />;
+  }
+  return <span style={style} role="img" aria-label={alt} data-tes-tint="" />;
+}
+
+/**
+ * An image with `data-tes-tint` is drawn in the text color, as the sidebar
+ * draws its icons: a page's author cannot style, so the app does. Any other
+ * image stays a plain `<img>`.
+ */
+function PageImage({
+  node,
+  "data-tes-tint": tint,
+  ...props
+}: PageImageProps): ReactElement {
+  void node;
+  if (tint === undefined || typeof props.src !== "string") {
+    return <img {...props} />;
+  }
+  return renderTintedPageImage(props.src, props.alt ?? "");
+}
+
 function buildPageComponents(file: PageFile): Components {
-  const components: Components = { a: PageAnchor.bind(undefined, file) };
+  const components: Components = {
+    a: PageAnchor.bind(undefined, file),
+    img: PageImage,
+  };
   return components;
 }
 

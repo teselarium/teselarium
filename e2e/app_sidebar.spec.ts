@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import {
   currentItem,
+  externalLink,
+  externalLinksNav,
   hamburgerButton,
   openModsSection,
   openSection,
@@ -105,11 +107,37 @@ function sidebarToggle(page: Page): Locator {
   });
 }
 
+const REPOSITORY_URL = "https://github.com/teselarium/teselarium";
+
+async function answerRepositoryPage(route: Route): Promise<void> {
+  await route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<!doctype html><title>Repository</title>",
+  });
+}
+
+/** The GitHub row's mark: its icon, drawn in the item's text color. */
+function githubMark(page: Page): Locator {
+  return externalLink(page, "GitHub").locator('[data-section-icon="tinted"]');
+}
+
+/** Runs in a page opened from a link: whether it has access to the page that opened it. */
+function readHasOpener(): boolean {
+  return window.opener !== null;
+}
+
+/** Runs on the tinted mark: the image it is cut from. */
+function readMaskImage(element: Element): string {
+  return getComputedStyle(element).maskImage;
+}
+
 /** The left edges of every button and icon that must keep its place across the sidebar's states. */
 async function readAxisLefts(page: Page): Promise<number[]> {
   const lefts = [
     (await readBox(hamburgerButton(page))).x,
     (await readBox(sectionItem(page, "Mods").locator("svg"))).x,
+    (await readBox(githubMark(page))).x,
     (await readBox(sidebarThemeButton(page))).x,
     (await readBox(sidebarToggle(page))).x,
   ];
@@ -692,6 +720,150 @@ test.describe("Narrow viewports", function describeNarrow(): void {
   });
 });
 
+test.describe("External links", function describeExternalLinks(): void {
+  test("Opens in a new tab", async function opensInNewTab({
+    page,
+    context,
+  }): Promise<void> {
+    await context.route(`${REPOSITORY_URL}**`, answerRepositoryPage);
+    await page.goto("/");
+    const addressBefore = page.url();
+    const historyBefore = await page.evaluate(readHistoryLength);
+
+    const opening = context.waitForEvent("page");
+    await externalLink(page, "GitHub").click();
+    const newPage = await opening;
+    await newPage.waitForLoadState();
+
+    expect(newPage.url()).toBe(REPOSITORY_URL);
+    expect(await newPage.evaluate(readHasOpener)).toBe(false);
+    expect(page.url()).toBe(addressBefore);
+    expect(await page.evaluate(readHistoryLength)).toBe(historyBefore);
+    await expect(currentItem(page)).toHaveText("Home");
+  });
+
+  test("Never the current item", async function isNeverCurrent({
+    page,
+  }): Promise<void> {
+    await page.goto("/");
+
+    await expect(currentItem(page)).toHaveText("Home");
+    await expect(externalLinksNav(page).locator("[aria-current]")).toHaveCount(
+      0,
+    );
+  });
+
+  test("GitHub, then Theme", async function placesLinkBeforeTheme({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.goto("/");
+
+    const about = await readBox(sectionItem(page, "About"));
+    const github = await readBox(externalLink(page, "GitHub"));
+    const theme = await readBox(sidebarThemeButton(page));
+
+    expect(github.y).toBeGreaterThan(about.y + about.height - 1);
+    expect(theme.y).toBeGreaterThan(github.y + github.height - 1);
+    await expect(externalLink(page, "GitHub")).toHaveText("GitHub");
+  });
+
+  test("Tooltip on hover in the rail", async function showsHoverTooltip({
+    page,
+  }): Promise<void> {
+    await page.goto("/");
+    await sidebar(page)
+      .getByRole("button", { name: "Collapse sidebar" })
+      .click();
+
+    await externalLink(page, "GitHub").hover();
+
+    await expect(shownTooltips(page)).toHaveText("GitHub");
+  });
+
+  test("Tooltip on focus in the rail", async function showsFocusTooltip({
+    page,
+  }): Promise<void> {
+    await page.goto("/");
+    await sidebar(page)
+      .getByRole("button", { name: "Collapse sidebar" })
+      .click();
+
+    await externalLink(page, "GitHub").focus();
+
+    await expect(shownTooltips(page)).toHaveText("GitHub");
+  });
+
+  test("Drawer on a phone viewport", async function showsRowInDrawer({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await page.goto("/");
+
+    await sidebar(page).getByRole("button", { name: "Expand sidebar" }).click();
+
+    const drawer = page.getByRole("dialog");
+    const link = drawer
+      .getByRole("navigation", { name: "External links" })
+      .getByRole("link", { name: "GitHub, opens in a new tab" });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveText("GitHub");
+    const about = await readBox(drawer.getByRole("link", { name: "About" }));
+    const theme = await readBox(
+      drawer.getByRole("button", { name: /^Theme: / }),
+    );
+    const github = await readBox(link);
+    expect(github.y).toBeGreaterThan(about.y);
+    expect(theme.y).toBeGreaterThan(github.y);
+    // The drawer slides in: the row is inside the viewport once it settled.
+    await expect
+      .poll(function readIsShown(): Promise<boolean> {
+        return link.evaluate(isFullyShown);
+      })
+      .toBe(true);
+  });
+
+  test("Short viewport", async function scrollsToRow({ page }): Promise<void> {
+    await page.setViewportSize(LANDSCAPE_PHONE_VIEWPORT);
+    await page.goto("/");
+    await sidebar(page).getByRole("button", { name: "Expand sidebar" }).click();
+    const collapseButton = sidebar(page).getByRole("button", {
+      name: "Collapse sidebar",
+    });
+    await expect(collapseButton).toBeVisible();
+
+    await externalLink(page, "GitHub").scrollIntoViewIfNeeded();
+
+    expect(await isInsideViewport(page, externalLink(page, "GitHub"))).toBe(
+      true,
+    );
+    await sidebarThemeButton(page).scrollIntoViewIfNeeded();
+    expect(await isInsideViewport(page, sidebarThemeButton(page))).toBe(true);
+    expect(await isInsideViewport(page, collapseButton)).toBe(true);
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`Mark follows the ${scheme} color scheme`, async function drawsMark({
+      page,
+    }): Promise<void> {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/");
+
+      const mark = githubMark(page);
+      await expect(mark).toBeVisible();
+      expect(await mark.evaluate(readMaskImage)).toContain("icons/github.svg");
+      const textColor = await externalLink(page, "GitHub").evaluate(
+        readTextColor,
+      );
+      expect(await mark.evaluate(readBackgroundColor)).toBe(textColor);
+      const colors = scheme === "light" ? LIGHT_COLORS : DARK_COLORS;
+      expect(textColor).toBe(colors.foreground.computed);
+      const box = await readBox(mark);
+      expect(box.width).toBeGreaterThan(0);
+    });
+  }
+});
+
 test.describe("Sidebar colors", function describeColors(): void {
   test("follows the light color scheme", async function drawsLightSidebar({
     page,
@@ -775,6 +947,11 @@ test.describe("Sidebar fits short viewports", function describeShortViewports():
   });
 });
 
+/** Runs in the page: the length of its history. */
+function readHistoryLength(): number {
+  return window.history.length;
+}
+
 /** The tooltips shown on the page. */
 function shownTooltips(page: Page): Locator {
   return page.locator('[data-slot="tooltip-content"]');
@@ -809,6 +986,26 @@ test.describe(
       await expect(sidebarThemeButton(page)).toHaveAccessibleName(
         "Theme: Light",
       );
+      await expect(shownTooltips(page)).toHaveCount(0);
+    });
+
+    test("Tap the GitHub row on a phone", async function tapsExternalLink({
+      page,
+      context,
+    }): Promise<void> {
+      await context.route(`${REPOSITORY_URL}**`, answerRepositoryPage);
+      await page.goto("/");
+      await sidebar(page).getByRole("button", { name: "Expand sidebar" }).tap();
+      const link = page
+        .getByRole("dialog")
+        .getByRole("link", { name: "GitHub, opens in a new tab" });
+
+      const opening = context.waitForEvent("page");
+      await link.tap();
+      const newPage = await opening;
+      await newPage.waitForLoadState();
+
+      expect(newPage.url()).toBe(REPOSITORY_URL);
       await expect(shownTooltips(page)).toHaveCount(0);
     });
 

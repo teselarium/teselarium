@@ -1485,6 +1485,9 @@ test.describe("Each capsule opens a list", function describeListPlace(): void {
 /** A Flashcards sandbox on the laureates, from a run link of the vanilla app's samples. */
 const FLASHCARDS_LAUREATES_LINK =
   "/#/run?mod=./samples/mods/flashcards&collection=./samples/tiles/literature_nobel_laureates/collection.yaml";
+/** A combination that no sample mosaic saves: the books mod with the laureates collection. */
+const UNSAVED_COMBINATION_LINK =
+  "/#/run?mod=./samples/mods/book_list&collection=./samples/tiles/literature_nobel_laureates/collection.yaml";
 const BOOKS_MOSAIC_LINK =
   "/#/run?mosaic=./samples/mosaics/nobel_books_list.yaml";
 const LAUREATES_TITLE = "Nobel Prize in Literature laureates";
@@ -1612,7 +1615,7 @@ test.describe("Combination lists", function describeCombinationLists(): void {
 
     await expect
       .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Country Map", "Book List", "Flashcards"]);
+      .toEqual(["Country Map", "Flashcards", "Book List"]);
     const flashcards = listOption(page, "Flashcards");
     await expect(
       flashcards.getByRole("img", { name: "Current" }),
@@ -1732,13 +1735,13 @@ test.describe("Combination lists", function describeCombinationLists(): void {
     await openModList(page);
     await expect
       .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Country Map", "Book List", "Flashcards"]);
+      .toEqual(["Country Map", "Flashcards", "Book List"]);
   });
 
   test("Tried combination in the mosaic list after a reload", async function listsTriedCombination({
     page,
   }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
+    await openSampleSandbox(page, UNSAVED_COMBINATION_LINK);
     await expect.poll(readStoredCombinationCount.bind(undefined, page)).toBe(1);
     await page.goto(BOOKS_MOSAIC_LINK);
     await page.reload();
@@ -1752,7 +1755,7 @@ test.describe("Combination lists", function describeCombinationLists(): void {
       .getByRole("button", { name: "Mosaic: Books by Nobel laureates" })
       .click();
 
-    const tried = listOption(page, `Flashcards + ${LAUREATES_TITLE}`);
+    const tried = listOption(page, `Book List + ${LAUREATES_TITLE}`);
     await expect(tried).toContainText("Unsaved combination");
     await expect(
       tried.getByRole("img", { name: "Tried recently, not saved in the app" }),

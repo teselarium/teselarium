@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactElement } from "react";
+import type { ReactElement } from "react";
+import { buildTintedImageStyle } from "../tinted_image.ts";
 import type { SectionIcon as SectionIconDefinition } from "../sections/section_registry.ts";
 
 interface SectionIconProps {
@@ -9,18 +10,7 @@ const ICON_CLASS = "size-5 shrink-0";
 
 /** An image drawn in the text color: the image is the mask of a `currentColor` box. */
 function renderTintedImage(image: string): ReactElement {
-  const maskImage = `url("${image}")`;
-  const style: CSSProperties = {
-    maskImage,
-    WebkitMaskImage: maskImage,
-    maskRepeat: "no-repeat",
-    WebkitMaskRepeat: "no-repeat",
-    maskPosition: "center",
-    WebkitMaskPosition: "center",
-    maskSize: "contain",
-    WebkitMaskSize: "contain",
-    backgroundColor: "currentColor",
-  };
+  const style = buildTintedImageStyle(image);
   return (
     <span
       className={`${ICON_CLASS} inline-block`}

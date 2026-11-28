@@ -12,3 +12,7 @@ AI assistants are widely used to parse information and embed it inside an app. H
 - Markdown is easy for people and for AI to read, write and reformat.
 - The mod API is small, so an AI can write a new mod for a new use. A mod can ship its own tests, so the result can be checked.
 - The app is a static page, so it is easy to run and test anywhere.
+
+---
+
+Check Teselarium on [GitHub](https://github.com/teselarium/teselarium) <img src="../../icons/github.svg" alt="" data-tes-tint>

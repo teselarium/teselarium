@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import {
   currentItem,
+  externalLink,
   hamburgerButton,
   openSection,
   pageBody,
@@ -16,7 +17,11 @@ import {
   stageBar,
   waitForProbe,
 } from "./mod_routes.ts";
-import { storeTheaterBeforeLoad } from "./layout_probes.ts";
+import {
+  isFullyShown,
+  SMALL_PHONE_VIEWPORT,
+  storeTheaterBeforeLoad,
+} from "./layout_probes.ts";
 import { collectBrowserErrors } from "./browser_errors.ts";
 import { servePage } from "./page_routes.ts";
 import { PROBE_LINK } from "./test_mods.ts";
@@ -442,4 +447,143 @@ test.describe("Vanilla pages", function describeVanillaPages(): void {
       expect(browserErrors).toEqual([]);
     });
   }
+});
+
+const REPOSITORY_URL = "https://github.com/teselarium/teselarium";
+
+async function answerRepositoryPage(route: Route): Promise<void> {
+  await route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<!doctype html><title>Repository</title>",
+  });
+}
+
+/** The About page's GitHub mark: a tinted image next to the link, in the text color. */
+function aboutMark(page: Page): Locator {
+  return pageBody(page).locator("[data-tes-tint]");
+}
+
+/** Runs on an element: the text color it inherits, from its parent. */
+function readParentTextColor(element: Element): string {
+  const parent = element.parentElement;
+  if (parent === null) {
+    throw new Error("Expected the element to have a parent");
+  }
+  return getComputedStyle(parent).color;
+}
+
+function readMaskImage(element: Element): string {
+  return getComputedStyle(element).maskImage;
+}
+
+function aboutRepositoryLink(page: Page): Locator {
+  return pageBody(page).getByRole("link", { name: "GitHub" });
+}
+
+test.describe("Links to the repository in the vanilla pages", function describeRepositoryLinks(): void {
+  test("Home link opens the repository", async function opensFromHome({
+    page,
+    context,
+  }): Promise<void> {
+    await context.route(`${REPOSITORY_URL}**`, answerRepositoryPage);
+    await page.goto("/");
+    const link = pageBody(page).getByRole("link", { name: "GitHub" });
+    await expect(link).toHaveAttribute("href", REPOSITORY_URL);
+    await expect(externalLink(page, "GitHub")).toHaveAttribute(
+      "href",
+      REPOSITORY_URL,
+    );
+
+    const opening = context.waitForEvent("page");
+    await link.click();
+    const newPage = await opening;
+    await newPage.waitForLoadState();
+
+    expect(newPage.url()).toBe(REPOSITORY_URL);
+    await expect(currentItem(page)).toHaveText("Home");
+  });
+
+  test("About link opens the repository", async function opensFromAbout({
+    page,
+    context,
+  }): Promise<void> {
+    await context.route(`${REPOSITORY_URL}**`, answerRepositoryPage);
+    await page.goto("/#/about");
+    const link = aboutRepositoryLink(page);
+    await expect(link).toHaveAttribute("href", REPOSITORY_URL);
+    await expect(externalLink(page, "GitHub")).toHaveAttribute(
+      "href",
+      REPOSITORY_URL,
+    );
+
+    const opening = context.waitForEvent("page");
+    await link.click();
+    const newPage = await opening;
+    await newPage.waitForLoadState();
+
+    expect(newPage.url()).toBe(REPOSITORY_URL);
+    await expect(currentItem(page)).toHaveText("About");
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`About mark follows the text in the ${scheme} color scheme`, async function showsMark({
+      page,
+    }): Promise<void> {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/#/about");
+
+      const mark = aboutMark(page);
+
+      await expect(mark).toBeVisible();
+      expect(await mark.evaluate(readMaskImage)).toContain("icons/github.svg");
+      const textColor = await mark.evaluate(readParentTextColor);
+      expect(await mark.evaluate(readBackgroundColor)).toBe(textColor);
+      const colors = scheme === "light" ? LIGHT_COLORS : DARK_COLORS;
+      expect(textColor).toBe(colors.foreground.computed);
+    });
+  }
+
+  test("About mark on a phone viewport", async function showsMarkOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await page.goto("/#/about");
+
+    await expect(aboutMark(page)).toBeVisible();
+    expect(await aboutRepositoryLink(page).evaluate(isFullyShown)).toBe(true);
+    const mark = await aboutMark(page).boundingBox();
+    expect(mark).not.toBeNull();
+    expect(mark!.x).toBeGreaterThanOrEqual(0);
+    expect(mark!.x + mark!.width).toBeLessThanOrEqual(
+      SMALL_PHONE_VIEWPORT.width,
+    );
+  });
+
+  test("Tinted image in a dark section of a light page", async function tintsInDarkSection({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await servePage(
+      page,
+      "home/index",
+      [
+        "# Tinted",
+        "",
+        '<section data-tes-color-scheme="dark">',
+        "",
+        '<img src="../../icons/github.svg" alt="Mark" data-tes-tint>',
+        "",
+        "</section>",
+      ].join("\n"),
+    );
+
+    await page.goto("/");
+
+    const mark = pageBody(page).getByRole("img", { name: "Mark" });
+    await expect(mark).toBeVisible();
+    expect(await mark.evaluate(readBackgroundColor)).toBe(
+      DARK_COLORS.foreground.computed,
+    );
+  });
 });
