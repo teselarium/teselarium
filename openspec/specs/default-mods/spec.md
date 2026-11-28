@@ -278,7 +278,7 @@ The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, an
 
 #### Scenario: Vanilla explorer lists the Nobel laureates
 - **WHEN** the collection explorer runs in the vanilla app
-- **THEN** its frame lists `Nobel Prize in Literature laureates` with the description `Nobel Prize in Literature laureates from 2010 to 2026, ordered by award year.` and its number of tiles
+- **THEN** its frame lists each collection of the vanilla catalog, in catalog order, with its title, its description and its number of tiles
 
 #### Scenario: Select a collection
 - **WHEN** the collection explorer lists a collection and the user selects it
@@ -286,8 +286,8 @@ The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, an
 - **AND** the app's address is a run link with `mod=collection_viewer` and the selected collection's source as `target`
 
 #### Scenario: Collection that cannot be inspected
-- **WHEN** the catalog's collections hold `https://example.org/samples/tiles/missing.yaml`
-- **THEN** the explorer's frame lists `https://example.org/samples/tiles/missing.yaml` with a message that names `404`
+- **WHEN** the catalog's collections hold `https://example.org/tiles/missing.yaml`, which answers HTTP 404
+- **THEN** the explorer's frame lists `https://example.org/tiles/missing.yaml` with a message that names `404`
 
 #### Scenario: Explorer requests no tile
 - **WHEN** the collection explorer runs in the vanilla app
@@ -308,8 +308,8 @@ The collection explorer's vanilla config SHALL use `collection_viewer` as viewer
 The collection viewer `collection_viewer` SHALL declare `open` for `"*"`, and SHALL show the collection named by its `target` parameter, using `collections.inspect`: title, description, source, each entry issue with its level, source and message, and the list of its tiles. It SHALL NOT need a collection to be opened with, and SHALL request no tile.
 
 #### Scenario: View a sample collection
-- **WHEN** the app is opened at the run link of `collection_viewer` whose `target` is the Nobel laureates collection's source
-- **THEN** the viewer's frame shows `Nobel Prize in Literature laureates`, its description, its source and one item per tile of the collection
+- **WHEN** the app is opened at the run link of `collection_viewer` whose `target` is a collection's source
+- **THEN** the viewer's frame shows the collection's title, its description, its source and one item per tile of the collection
 - **AND** no tile file is requested
 
 #### Scenario: Collection with entry issues
@@ -597,19 +597,19 @@ The mosaic explorer `mosaic_explorer` SHALL declare `open` for `"*"`, and SHALL 
 
 #### Scenario: Vanilla explorer lists the sample mosaics
 - **WHEN** the mosaic explorer runs in the vanilla app, with "List the default mosaics of mods" off
-- **THEN** its frame lists `Books by Nobel laureates`, then `Nobel laureates on the map`, each with its description
+- **THEN** its frame lists each mosaic of the vanilla catalog, in catalog order, each with its description
 - **AND** no mod file, collection file or tile file is requested
 
 #### Scenario: Mosaic that cannot be inspected
-- **WHEN** the catalog's mosaics hold `https://example.org/samples/mosaics/missing.yaml`
-- **THEN** its frame shows an element with `role="alert"` that holds `https://example.org/samples/mosaics/missing.yaml` and a message naming `404`
+- **WHEN** the catalog's mosaics hold `https://example.org/mosaics/missing.yaml`, which answers HTTP 404
+- **THEN** its frame shows an element with `role="alert"` that holds `https://example.org/mosaics/missing.yaml` and a message naming `404`
 
 ### Requirement: Mosaic explorer opens and views mosaics
 Each card of the mosaic explorer SHALL have an "Open" button, its primary action, that sends `mosaics.open` with the mosaic's source, and a "View" button that sends `mods.open` for the mod in its config's `viewer`, with the mosaic's source as the `target` parameter. Their accessible names SHALL be "Open <title>" and "View <title>". Both SHALL open in a new sandbox and leave the explorer open behind it. A refusal SHALL be shown in a `role="status"` region, and the explorer SHALL stay visible.
 
 #### Scenario: Open a mosaic
-- **WHEN** the explorer lists `Nobel laureates on the map` and the user presses "Open"
-- **THEN** the country map is the visible mod, opened from that mosaic, and the Mosaics item is the current one
+- **WHEN** the explorer lists a mosaic and the user presses "Open"
+- **THEN** the mosaic's mod is the visible mod, opened from that mosaic, and the Mosaics item is the current one
 - **AND** the app's address is a run link whose `mosaic` is the mosaic's source
 
 #### Scenario: View a mosaic
@@ -719,15 +719,15 @@ The cases of the mosaic explorer SHALL answer `catalog.list` with a catalog of f
 A card of the mosaic explorer for a catalog mosaic with a `defaultOf` SHALL say `Default mosaic of <title>`, with the title of that mod, under the mosaic's title. A card of a mosaic without `defaultOf` SHALL have no such line.
 
 #### Scenario: Vanilla default mosaics
-- **WHEN** "List the default mosaics of mods" is on and the mosaic explorer runs in the vanilla app
-- **THEN** the card of the book list's default mosaic says `Default mosaic of Book List`, and the cards of the two sample mosaics say no such thing
+- **WHEN** "List the default mosaics of mods" is on, and the mosaic explorer runs with a catalog that lists mosaics and a mod with a default mosaic
+- **THEN** the card of that default mosaic says `Default mosaic of ` and the mod's title, and the cards of the catalog's own mosaics say no such thing
 
 ### Requirement: Explorers follow catalog changes
 When the mod explorer, the collection explorer or the mosaic explorer receives `catalog.changed`, it SHALL list the new catalog's entries of its kind, inspected again, in place of its list, without reloading its frame. Its list SHALL be busy while they load.
 
 #### Scenario: Switch turned on behind the explorer
 - **WHEN** the mosaic explorer is open, the user switches "List the default mosaics of mods" on in Settings, and opens Mosaics again
-- **THEN** the explorer lists the default mosaics after the sample mosaics, and its frame was not reloaded
+- **THEN** the explorer lists the default mosaics after the catalog's own mosaics, and its frame was not reloaded
 
 ### Requirement: Viewer tables stack in a narrow frame
 When its frame is narrower than 30rem, the collection viewer's tile table and the mod viewer's and mosaic viewer's permission tables SHALL show each row as a block, its values one under the other, without the header row. A tile SHALL show its label, then its address. A permission SHALL show its category and status, then its host, then its reason. No table SHALL be wider than its frame. In a frame 30rem or wider, the tables SHALL keep their columns.
@@ -778,8 +778,8 @@ The tile viewer's position in its collection, `<i> of <n>`, SHALL stay on one li
 Each card of the mosaic explorer SHALL show, after its title, a badge for where the mosaic's file lives: "Browser" (secondary) for `place` `"browser"`, or "Remote" (outline) for `"remote"`. A card of a mosaic listed by the user SHALL say `Added by you` under its title, where a default mosaic says `Default mosaic of <title>`.
 
 #### Scenario: Imported and sample mosaics
-- **WHEN** the user imported a mosaic and the mosaic explorer runs in the vanilla app
-- **THEN** the imported mosaic's card shows "Browser" and says `Added by you`, and each sample mosaic's card shows "Remote" and no such line
+- **WHEN** the user imported a mosaic and the mosaic explorer runs with a catalog that lists mosaics
+- **THEN** the imported mosaic's card shows "Browser" and says `Added by you`, and each mosaic of the catalog shows "Remote" and no such line
 
 #### Scenario: Badges on a phone
 - **WHEN** the mosaic explorer lists an imported mosaic with a long title on a 360×740 viewport
@@ -808,7 +808,7 @@ A mosaic that is not a user mosaic SHALL have no such section.
 - **THEN** its "Where it comes from" section shows `my-mosaics`, `maps/nobel_map.yaml`, the import time, and the note that it is kept only in this browser
 
 #### Scenario: Sample mosaic
-- **WHEN** the viewer shows `nobel_laureates_map.yaml`
+- **WHEN** the viewer shows a mosaic the instance catalog lists
 - **THEN** it has no "Where it comes from" section
 
 #### Scenario: Section on a phone
@@ -834,7 +834,7 @@ For a stored mosaic, the "Where it comes from" section SHALL have "Update from f
 The mosaic viewer SHALL show an "Edit" button for a stored mosaic, and an "Edit a copy" button for any other, next to "Open mosaic". Each SHALL open edit mode in place, for that mosaic or for a copy of it whose `mod` and `collection` are made absolute (see `mosaic-editing`).
 
 #### Scenario: Edit a copy of a sample
-- **WHEN** the viewer shows `nobel_laureates_map.yaml` and the user presses "Edit a copy"
+- **WHEN** the viewer shows a mosaic the instance catalog lists, with a relative `mod` and `collection`, and the user presses "Edit a copy"
 - **THEN** the viewer is in edit mode with the copy's draft, whose `mod` and `collection` are absolute addresses
 
 ### Requirement: Mosaic viewer modes from the link
@@ -845,15 +845,15 @@ The mosaic viewer SHALL start in edit mode from its `mode` parameter: `edit` for
 - **THEN** it is in edit mode with a draft titled `<mod> + <collection>` with the titles of that mod and collection, which names that mod and collection
 
 #### Scenario: Edit mode for a remote mosaic
-- **WHEN** the viewer opens with `mode=edit` and a sample mosaic as `target`
+- **WHEN** the viewer opens with `mode=edit` and a mosaic the instance catalog lists as `target`
 - **THEN** it shows an alert that says only mosaics stored in this browser can be edited, offers "Edit a copy", and shows the mosaic
 
 ### Requirement: Edit form
 The edit mode's "Form" tab SHALL have fields for the title, the description, the mod's address, the collection's address or none, one row per field of the mod's tile type with the names that rename to it, and one row per `show` line with its host and reason, with "Add" and "Remove" for the lines. It SHALL show the draft's `config` read-only, with the mod's default config beside it, and say that config is edited in the YAML tab. Each change SHALL go to the draft through `mosaics.edit`.
 
 #### Scenario: Alias from a suggestion
-- **WHEN** the draft pairs the country map with the laureates, and the user picks `birth_country` among the collection's field names in the `country` row
-- **THEN** the draft's YAML has `country: ["birth_country"]` under `aliases`, and the match count rises
+- **WHEN** the draft pairs a mod with a collection whose tiles name a field of the mod's tile type differently, and the user picks that name among the collection's field names in the field's row
+- **THEN** the draft's YAML has `<field>: ["<name>"]` under `aliases`, and the match count rises
 
 ### Requirement: YAML tab
 The edit mode's "YAML" tab SHALL be a monospace textarea with the draft's text, and SHALL list the draft's errors and warnings under it, each with "Line <n>" when it has a line. While the text has an error that keeps it from being read, the "Form" tab SHALL be disabled and say why.
@@ -866,7 +866,7 @@ The edit mode's "YAML" tab SHALL be a monospace textarea with the draft's text, 
 While editing, the viewer SHALL validate the draft with `mosaics.validate` after the user stops typing for half a second, and show the errors, the warnings, and "<matching> of <total> tiles match". A newer validation SHALL replace an older one whose answer arrives later.
 
 #### Scenario: Count after an alias
-- **WHEN** the user adds the alias `title ← name` to a draft of the country map with the laureates
+- **WHEN** the user adds an alias that renames a field of the collection's tiles to a field of the mod's tile type, in a draft whose tiles match only with that alias
 - **THEN** after the pause, the viewer shows a higher count of matching tiles than before
 
 ### Requirement: The draft is kept
@@ -905,7 +905,7 @@ A card of the mosaic explorer for a stored mosaic SHALL have an "Export" outline
 - **THEN** the browser downloads the mosaic's file, and its card no longer says "Unexported changes"
 
 #### Scenario: Remote mosaic
-- **WHEN** the explorer lists a sample mosaic
+- **WHEN** the explorer lists a mosaic the instance catalog lists
 - **THEN** its card has "Open" and "View", and no "Export"
 
 #### Scenario: Card buttons on a phone
@@ -920,19 +920,19 @@ A card of the mosaic explorer for a remote, instance or default mosaic SHALL hav
 - **THEN** its card and the viewer have "Export" and no "Download"
 
 #### Scenario: Download on a phone
-- **WHEN** the explorer lists a sample mosaic on a 360×740 viewport
+- **WHEN** the explorer lists a mosaic the instance catalog lists on a 360×740 viewport
 - **THEN** its card's "Open", "View" and "Download" are inside the card, at least 32px tall, and the page does not scroll sideways
 
 ### Requirement: What "Download" saves
 "Download" SHALL send `files.save` with the text `mosaics.inspect` answered as `content`, unchanged, typed `application/yaml`, named after the last segment of the mosaic's address, decoded, or `mosaic.yaml` when that segment is not a file name. A refusal SHALL be shown in the mod's status region; "Cancel" SHALL show nothing.
 
 #### Scenario: Download a sample from the explorer
-- **WHEN** the explorer lists "Nobel laureates on the map", and the user presses its card's "Download" and presses "Save"
-- **THEN** the browser downloads `nobel_laureates_map.yaml`, with exactly the text the sample's address serves
+- **WHEN** the explorer lists a mosaic the instance catalog lists, and the user presses its card's "Download" and presses "Save"
+- **THEN** the browser downloads a file named after the last segment of the mosaic's address, with exactly the text that address serves
 
 #### Scenario: Download from the viewer
-- **WHEN** the viewer shows "Nobel laureates on the map" and the user presses "Download" and presses "Save"
-- **THEN** the browser downloads `nobel_laureates_map.yaml`
+- **WHEN** the viewer shows a mosaic the instance catalog lists and the user presses "Download" and presses "Save"
+- **THEN** the browser downloads a file named after the last segment of the mosaic's address
 
 #### Scenario: No file name in the address
 - **WHEN** the user downloads a mosaic whose address ends with `/`

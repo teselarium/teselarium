@@ -236,12 +236,12 @@ The Mod permissions group SHALL also list the remembered decisions of mosaics (s
 The "List the default mosaics of mods" switch SHALL decide whether the catalog's mosaics also hold the default mosaics of the catalog's mods (see `catalog`). The group SHALL say that the switch helps when writing a mod. A change SHALL apply at once, to running mods too (see "Catalog changed event" in `mod-engine-api`), and SHALL NOT reload any frame.
 
 #### Scenario: Switched on, then the mosaic explorer opened
-- **WHEN** the user opened Mosaics, then switches "List the default mosaics of mods" on and opens Mosaics again
-- **THEN** the mosaic explorer lists the two sample mosaics, then the default mosaics of Book List, Flashcards and Country Map, and its frame was not reloaded
+- **WHEN** the catalog lists mosaics and mods with default mosaics, and the user opened Mosaics, then switches "List the default mosaics of mods" on and opens Mosaics again
+- **THEN** the mosaic explorer lists the catalog's mosaics, then the default mosaics of the catalog's mods, and its frame was not reloaded
 
 #### Scenario: Switched off again
 - **WHEN** the user switches it on, then off, and then opens Mosaics
-- **THEN** the mosaic explorer lists only the two sample mosaics
+- **THEN** the mosaic explorer lists only the catalog's mosaics
 
 ### Requirement: The default mosaics switch is remembered
 The "List the default mosaics of mods" switch SHALL be kept in the app's storage, under a key that no mod storage slot can use, and restored when the app is opened again. With no stored value, or a value that is not `true` or `false`, it SHALL be off. When the storage cannot be read or written, the switch SHALL still apply until the page is closed.

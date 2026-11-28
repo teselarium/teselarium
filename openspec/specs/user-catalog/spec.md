@@ -29,8 +29,8 @@ Each entry SHALL keep its provenance. A stored entry keeps the picked folder's n
 - **THEN** its provenance keeps the import time and has the update time
 
 #### Scenario: Copy
-- **WHEN** the user saves a copy of `https://example.org/samples/mosaics/nobel_laureates_map.yaml`
-- **THEN** the new entry's provenance has no folder, its file name as path, changed since export, and that address as the copy address
+- **WHEN** the user saves a copy of a mosaic the instance catalog lists
+- **THEN** the new entry's provenance has no folder, its file name as path, changed since export, and that mosaic's address as the copy address
 
 ### Requirement: Only the visible mod opens user catalog dialogs
 The `userCatalog.*` requests SHALL show action dialogs and follow their rules (see `mod-app-actions`): only the visible mod can send them, one dialog is shown at a time, and a mod that leaves gets `false`. Each SHALL resolve with `true` once the user confirmed and the change is done, and with `false` when the user cancels, closes the dialog with Escape, or nothing changes.
@@ -99,7 +99,7 @@ The review SHALL warn, under a file, for each relative `mod` or `collection` ref
 - **THEN** the review lists it as "Changed", and "Update" replaces the entry's file at the same address
 
 #### Scenario: Not a stored entry
-- **WHEN** a mod sends `userCatalog.update` with `{ "mosaic": "https://example.org/samples/mosaics/nobel_books_list.yaml" }`
+- **WHEN** a mod sends `userCatalog.update` with the address of a mosaic the instance catalog lists as its `mosaic`
 - **THEN** the response has an error with code `-32602` whose message says that the mosaic is not stored in this browser
 
 ### Requirement: Add by URL
@@ -110,7 +110,7 @@ The review SHALL warn, under a file, for each relative `mod` or `collection` ref
 - **THEN** the mosaic is in the catalog, listed by the user and remote, and the request resolves with `true`
 
 #### Scenario: Already listed
-- **WHEN** the user types the address of a sample mosaic of the instance catalog
+- **WHEN** the user types the address of a mosaic the instance catalog lists
 - **THEN** the dialog says that the catalog already lists this mosaic, and nothing is added
 
 #### Scenario: Missing file
