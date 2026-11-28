@@ -52,6 +52,12 @@ The app's interface and the layout of the default and sample mods work on a phon
 - Behavior that depends on touch or on a pointer that cannot hover gets e2e tests tagged `@mobile`, which run in the mobile project.
 - New or changed colors get a check in the light and the dark color scheme.
 
+## Tests
+
+- Instance content is what an instance owner may replace: the pages, the samples and the catalog's entries. The default mods, the theme and the icons are parts of the app.
+- The default test runs never read instance content. Their tests serve their own files, and guards in the e2e tests and in the unit tests' file helper fail a test that reads it.
+- A test of instance content checks its structure, not its wording. It is tagged `@instance-content` in e2e, or named `*.instance_content.test.ts` in unit tests, and runs only when that content changes, and before a release.
+
 ## OpenSpec changes
 
 What each artifact of a change must contain, on top of what the OpenSpec schema asks.
@@ -69,4 +75,4 @@ What each artifact of a change must contain, on top of what the OpenSpec schema 
 
 - When the change adds or changes the app's interface, or the layout of a default or sample mod, cover a phone viewport and both color schemes in its tests, as "Phones and color schemes" says.
 - Before the final verification task, add a task that adds `.changeset/<change-name>.md` with the bump that fits the change (patch, minor or major), following the "Bump rule" section of [releasing.md](releasing.md), and a one-line summary for the people who use or instantiate the app. A change that bumps the mod API bumps the app at least as much.
-- End tasks.md with a verification task: on a clean install (`npm ci`), run `npm run build`, `npm run test`, `npm run lint`, `npm run format:check` and `npm run test:e2e`. When the change touches `public/samples/` or the specs of the mod API (mod-engine-api, mod-loading's mod file format, mod-api-version, mod-theme's mount context and events, mod-app-actions), it also runs `npm run test:e2e:samples`.
+- End tasks.md with a verification task: on a clean install (`npm ci`), run `npm run build`, `npm run test`, `npm run lint`, `npm run format:check` and `npm run test:e2e`. When the change touches instance content (see "Tests") or the specs of the mod API (mod-engine-api, mod-loading's mod file format, mod-api-version, mod-theme's mount context and events, mod-app-actions), it also runs `npm run test:instance-content` and `npm run test:e2e:instance-content`.

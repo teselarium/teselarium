@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import type {
+  BrowserContext,
   Frame,
   FrameLocator,
   Locator,
@@ -49,6 +50,12 @@ export const PROBE_MOD_CODE = `export default function mount(engine, context) {
 }
 `;
 
+/**
+ * Where a test adds its routes: a page, or its browser context, whose routes
+ * also answer the tabs the app opens.
+ */
+export type RouteHost = Page | BrowserContext;
+
 /** Inline files of a test mod, keyed by their path under the mod host, e.g. `probe/mod_conf.yaml`. */
 export type ModFiles = Record<string, string>;
 
@@ -76,17 +83,17 @@ async function answerImage(seenUrls: string[], route: Route): Promise<void> {
 
 /** Answers every request under `pattern` with a 1×1 PNG. Returns the list of URLs the route saw. */
 export async function routeImages(
-  page: Page,
+  host: RouteHost,
   pattern: string,
 ): Promise<string[]> {
   const seenUrls: string[] = [];
-  await page.route(pattern, answerImage.bind(undefined, seenUrls));
+  await host.route(pattern, answerImage.bind(undefined, seenUrls));
   return seenUrls;
 }
 
 /** Answers every cover request with a 1×1 PNG. Returns the list of URLs the route saw. */
-export async function routeCovers(page: Page): Promise<string[]> {
-  const seenUrls = await routeImages(page, `${COVER_HOST}/**`);
+export async function routeCovers(host: RouteHost): Promise<string[]> {
+  const seenUrls = await routeImages(host, `${COVER_HOST}/**`);
   return seenUrls;
 }
 
@@ -156,11 +163,11 @@ async function answerRecorded(seenUrls: string[], route: Route): Promise<void> {
 
 /** Serves inline mod files under `/test-mods/` on the preview origin. Returns the URLs the route saw. */
 export async function serveAppOriginMod(
-  page: Page,
+  host: RouteHost,
   files: ModFiles,
 ): Promise<string[]> {
   const seenUrls: string[] = [];
-  await page.route(
+  await host.route(
     `**${APP_ORIGIN_MOD_PATH}**`,
     answerModFile.bind(undefined, files, APP_ORIGIN_MOD_PATH, {}, seenUrls),
   );

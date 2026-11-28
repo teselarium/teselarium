@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Locator, Page } from "@playwright/test";
 import {
   currentItem,

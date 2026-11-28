@@ -14,7 +14,8 @@ import { USER_CATALOG_METHODS } from "./user_catalog_methods.ts";
 
 const STORED_ADDRESS = "teselarium-browser:///r1/maps/nobel_map.yaml";
 const REMOTE_ADDRESS = "https://mosaics.example.net/maps/laureates.yml";
-const SAMPLE_MOSAIC = `${APP_BASE_URL}samples/mosaics/nobel_books_list.yaml`;
+/** A mosaic on the app's origin that the user catalog does not hold. */
+const APP_ORIGIN_MOSAIC = `${APP_BASE_URL}mosaics/items.yaml`;
 
 const STORED_ENTRY: UserCatalogEntry = {
   address: STORED_ADDRESS,
@@ -170,13 +171,13 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.update", {
-        mosaic: SAMPLE_MOSAIC,
+        mosaic: APP_ORIGIN_MOSAIC,
       }),
     );
 
     expect(error.code).toBe(INVALID_PARAMS);
     expect(error.message).toBe(
-      `userCatalog.update: the mosaic "${SAMPLE_MOSAIC}" is not stored in this browser`,
+      `userCatalog.update: the mosaic "${APP_ORIGIN_MOSAIC}" is not stored in this browser`,
     );
     expect(requestSpy).not.toHaveBeenCalled();
   });
@@ -199,11 +200,11 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.update", {
-        mosaic: "./samples/mosaics/nobel_books_list.yaml",
+        mosaic: "./mosaics/items.yaml",
       }),
     );
 
-    expect(error.message).toContain(`"${SAMPLE_MOSAIC}"`);
+    expect(error.message).toContain(`"${APP_ORIGIN_MOSAIC}"`);
   });
 
   it("Hidden mod with a stored entry", async function refusesHiddenUpdate(): Promise<void> {
@@ -276,13 +277,13 @@ describe("userCatalog.remove", function describeRemove(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.remove", {
-        mosaic: SAMPLE_MOSAIC,
+        mosaic: APP_ORIGIN_MOSAIC,
       }),
     );
 
     expect(error.code).toBe(INVALID_PARAMS);
     expect(error.message).toBe(
-      `userCatalog.remove: the mosaic "${SAMPLE_MOSAIC}" is not in the user catalog`,
+      `userCatalog.remove: the mosaic "${APP_ORIGIN_MOSAIC}" is not in the user catalog`,
     );
   });
 });
@@ -293,13 +294,13 @@ describe("user catalog requests in a check", function describeInCheck(): void {
     context.readUserCatalog = returnNoEntries;
 
     const result = await sendRequest(context, "userCatalog.remove", {
-      mosaic: SAMPLE_MOSAIC,
+      mosaic: APP_ORIGIN_MOSAIC,
     });
 
     expect(result).toBe(false);
     expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
       kind: "catalogRemove",
-      address: SAMPLE_MOSAIC,
+      address: APP_ORIGIN_MOSAIC,
     });
   });
 });
@@ -314,7 +315,7 @@ describe("userCatalog.save", function describeSave(): void {
 
     const result = await sendRequest(context, "userCatalog.save", {
       content: DRAFT,
-      copiedFrom: SAMPLE_MOSAIC,
+      copiedFrom: APP_ORIGIN_MOSAIC,
     });
 
     expect(result).toBe(SAVED_ADDRESS);
@@ -322,7 +323,7 @@ describe("userCatalog.save", function describeSave(): void {
       kind: "catalogSave",
       content: DRAFT,
       address: null,
-      copiedFrom: SAMPLE_MOSAIC,
+      copiedFrom: APP_ORIGIN_MOSAIC,
     });
   });
 

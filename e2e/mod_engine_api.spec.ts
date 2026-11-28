@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, Page, Route } from "@playwright/test";
 import { HOME_MOD_PREVIEW_URL } from "./app_servers.ts";
 import {

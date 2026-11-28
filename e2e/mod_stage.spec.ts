@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { TEST_CATALOG_PREVIEW_URL } from "./app_servers.ts";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Page, Request } from "@playwright/test";
 import {
   answerSiteConsent,
@@ -67,6 +66,34 @@ const SECOND_ITEM_REFERENCE = "./test-mods/tiles/items/second.md";
 /** The tiles mod opened with its second item as the link's `tile`. */
 const TILES_TILE_RUN_HASH = `${TILES_RUN_HASH}&tile=${SECOND_ITEM_REFERENCE}`;
 
+/**
+ * `uncatalogued_tiles`: a copy of the tiles mod in a folder the test catalog
+ * does not list, so the stage bar's lists never request its collection, and
+ * a request for it can only come from the mod's launch.
+ */
+const UNCATALOGUED_TILES_FOLDER = "uncatalogued_tiles";
+
+/** The run link of the uncatalogued tiles mod, without tiles. */
+const UNCATALOGUED_TILES_RUN_HASH = `#/run?mod=./test-mods/${UNCATALOGUED_TILES_FOLDER}/`;
+
+/** The collection of the uncatalogued tiles mod's default mosaic. */
+const UNCATALOGUED_COLLECTION_PATH = `/test-mods/${UNCATALOGUED_TILES_FOLDER}/item_collection.yaml`;
+
+/** Serves the uncatalogued tiles mod on the app's origin, and answers its images. */
+async function serveUncataloguedTilesMod(page: Page): Promise<void> {
+  await serveTilesMod(page, buildTilesModFiles(UNCATALOGUED_TILES_FOLDER));
+}
+
+/** Whether a request asked for the uncatalogued tiles mod's collection. */
+function hasRequestedUncataloguedCollection(requestedUrls: string[]): boolean {
+  for (const url of requestedUrls) {
+    if (new URL(url).pathname === UNCATALOGUED_COLLECTION_PATH) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** `#/run?mod=./test-mods/other/`: the run link of a second probe, `other`. */
 const OTHER_PROBE_HASH = "#/run?mod=./test-mods/other/";
 
@@ -119,18 +146,16 @@ test.describe("Open a mod from a run link", function describeRunLinks(): void {
     page,
   }): Promise<void> {
     const requestedUrls = collectRequestedUrls(page);
-    await serveTilesMod(page);
+    await serveUncataloguedTilesMod(page);
 
-    await page.goto(`/${TILES_RUN_HASH}`);
+    await page.goto(`/${UNCATALOGUED_TILES_RUN_HASH}`);
 
     await expect(
       page
         .frameLocator(`iframe[title="${TILES_TITLE}"]`)
         .getByText("There are no tiles to show."),
     ).toBeVisible();
-    for (const url of requestedUrls) {
-      expect(url).not.toContain("item_collection.yaml");
-    }
+    expect(hasRequestedUncataloguedCollection(requestedUrls)).toBe(false);
   });
 
   test("Encoded values", async function opensEncodedLink({
@@ -154,15 +179,15 @@ test.describe("Open a single tile", function describeSingleTile(): void {
     page,
   }): Promise<void> {
     const requestedUrls = collectRequestedUrls(page);
-    await serveTilesMod(page);
+    await serveUncataloguedTilesMod(page);
 
-    await page.goto(`/${TILES_TILE_RUN_HASH}`);
+    await page.goto(
+      `/${UNCATALOGUED_TILES_RUN_HASH}&tile=./test-mods/${UNCATALOGUED_TILES_FOLDER}/items/second.md`,
+    );
 
     const frame = page.frameLocator(`iframe[title="${TILES_TITLE}"]`);
     await expect(frame.getByRole("listitem")).toHaveText(["Second item"]);
-    for (const url of requestedUrls) {
-      expect(url).not.toContain("item_collection.yaml");
-    }
+    expect(hasRequestedUncataloguedCollection(requestedUrls)).toBe(false);
   });
 
   test("Media of the tile", async function loadsTileMedia({
@@ -454,7 +479,7 @@ test.describe("Close a sandbox", function describeClose(): void {
     page,
   }): Promise<void> {
     await serveExplorerOfTilesMod(page);
-    await page.goto(`${TEST_CATALOG_PREVIEW_URL}/${EXPLORER_LINK}`);
+    await page.goto(`/${EXPLORER_LINK}`);
     const explorer = await findModFrame(page, "Mods");
     await markFrame(explorer);
     await explorer.getByRole("button", { name: /Tiles/ }).click();

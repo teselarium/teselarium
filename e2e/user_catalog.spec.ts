@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import { strFromU8, unzipSync } from "fflate";
 import type { Frame, Locator, Page } from "@playwright/test";
 import { SMALL_PHONE_VIEWPORT } from "./layout_probes.ts";
@@ -18,6 +18,12 @@ import {
 } from "./mod_routes.ts";
 import type { ProbeAnswer } from "./mod_routes.ts";
 import { MINIMUM_TEXT_CONTRAST, readContrastRatio } from "./theme_probes.ts";
+import {
+  serveTestCatalog,
+  TILES_COLLECTION_REFERENCE,
+  TILES_COLLECTION_RUN_HASH,
+  TILES_MOD_REFERENCE,
+} from "./test_mods.ts";
 
 const PROBE_LINK = "/#/run?mod=./test-mods/probe/";
 
@@ -49,19 +55,15 @@ function writeProbeMosaic(page: Page, title: string): string {
   return text;
 }
 
-const FLASHCARDS_LAUREATES_LINK =
-  "/#/run?mod=./samples/mods/flashcards&collection=./samples/tiles/literature_nobel_laureates/collection.yaml";
+const STORED_ITEMS_TITLE = "Three items, my copy";
 
-const DECK_TITLE = "Laureates, my deck";
-
-/** A mosaic file of the Flashcards sample with the laureates, on the app's origin. */
-function writeFlashcardsMosaic(page: Page, title: string): string {
-  const samples = new URL("/samples/", page.url());
+/** A mosaic file of the tiles mod with Three items, both on the app's origin. */
+function writeTilesItemsMosaic(page: Page, title: string): string {
   const text = [
     "mosaic:",
     `  title: "${title}"`,
-    `  mod: "${new URL("mods/flashcards", samples).href}"`,
-    `  collection: "${new URL("tiles/literature_nobel_laureates/collection.yaml", samples).href}"`,
+    `  mod: "${new URL(TILES_MOD_REFERENCE, page.url()).href}"`,
+    `  collection: "${new URL(TILES_COLLECTION_REFERENCE, page.url()).href}"`,
     "",
   ].join("\n");
   return text;
@@ -860,8 +862,7 @@ test.describe(
         frame,
         writeProbeDraft(page, "Portraits", buildShowLines([PORTRAITS_HOST])),
         {
-          copiedFrom:
-            "https://example.org/samples/mosaics/nobel_laureates_map.yaml",
+          copiedFrom: "https://mosaics.example.net/maps/portraits.yaml",
         },
       );
 
@@ -884,16 +885,24 @@ test.describe(
       page,
     }): Promise<void> {
       const frame = await openProbe(page);
-      await saveDraft(page, frame, writeFlashcardsMosaic(page, DECK_TITLE));
+      // With the probe, so the mosaic's mod and collection can be read when saved.
+      await serveTestCatalog(page, buildProbeFiles("probe"));
+      await saveDraft(
+        page,
+        frame,
+        writeTilesItemsMosaic(page, STORED_ITEMS_TITLE),
+      );
 
-      await page.goto(FLASHCARDS_LAUREATES_LINK);
+      await page.goto(`/${TILES_COLLECTION_RUN_HASH}`);
       await stageBar(page)
         .getByRole("button", { name: /^Mosaic: / })
         .click();
       const list = page.locator("[data-slot=popover-content]");
-      const row = list.getByRole("option").filter({ hasText: DECK_TITLE });
+      const row = list
+        .getByRole("option")
+        .filter({ hasText: STORED_ITEMS_TITLE });
       // The row counts the matching tiles once the stored file is read.
-      await expect(row).toContainText("17/17");
+      await expect(row).toContainText("3/3");
       await expect(list).not.toContainText("Cannot load file");
     });
 

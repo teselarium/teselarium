@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { THEME_FRAME_STYLES } from "../../lib/core/theme/index.ts";
 import { waitForMessages } from "../../test/fake_frames.ts";
+import { FIXTURES_BASE_URL } from "../../test/sample_files.ts";
 import { fetchTestFile, testTexts } from "../../test/test_files.ts";
 import { MarkdownPage } from "./MarkdownPage.tsx";
 import type { PageFile } from "./page_links.ts";
@@ -96,9 +97,10 @@ describe("MarkdownPage", function describeMarkdownPage(): void {
   });
 
   it("Missing page", async function showsLoadError(): Promise<void> {
+    // Among the fixtures, which answer 404 for a missing file: the shipped pages are instance content.
     const missing: PageFile = {
       section: "guides",
-      url: "https://example.org/pages/guides/missing.md",
+      url: `${FIXTURES_BASE_URL}pages/guides/missing.md`,
     };
     render(
       <MarkdownPage file={missing} fetchOptions={{ fetch: fetchTestFile }} />,

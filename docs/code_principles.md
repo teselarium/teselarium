@@ -43,6 +43,8 @@ Do not hardcode fixes, search instead for robust solutions that prevents the pro
   level only for what the lower one cannot observe.
 - A module's tests protect that module and use their own fixtures. They never
   depend on examples, demos or other modules' fixtures.
+- Content a product ships for its users to replace, such as samples, pages or
+  default data, counts as an example.
 - Test effort follows importance: critical modules are tested thoroughly,
   examples and optional parts lightly.
 - The default run covers what every change can break. Tests of optional or

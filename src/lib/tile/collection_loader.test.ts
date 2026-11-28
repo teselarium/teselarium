@@ -243,13 +243,13 @@ describe("loadTileCollection", function describeLoadTileCollection(): void {
     it("Collection folder", async function loadsCollectionFolder(): Promise<void> {
       const testFetch = createTestFetch();
       const folderFileUrl =
-        "https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml";
+        "https://example.org/collections/items/collection.yaml";
       serveTestFile(folderFileUrl, EMPTY_COLLECTION_TEXT);
 
-      const collection = await loadTileCollection(
-        "./samples/tiles/literature_nobel_laureates",
-        { baseUrl: "https://example.org/", fetch: testFetch },
-      );
+      const collection = await loadTileCollection("./collections/items", {
+        baseUrl: "https://example.org/",
+        fetch: testFetch,
+      });
 
       expect(collection.source).toBe(folderFileUrl);
       expect(testFetch).toHaveBeenCalledExactlyOnceWith(folderFileUrl);

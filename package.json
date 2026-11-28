@@ -9,14 +9,15 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --project build --project lib --project app",
+    "test:instance-content": "vitest run --project instance-content",
     "test:e2e": "playwright test",
-    "test:e2e:samples": "E2E_RUN=samples playwright test",
+    "test:e2e:instance-content": "E2E_RUN=instance-content playwright test",
     "test:e2e:full": "E2E_RUN=full playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "changeset": "changeset",
-    "release:check": "npm run build && npm run test && npm run lint && npm run format:check && npm run test:e2e:full",
+    "release:check": "npm run build && npm run test && npm run test:instance-content && npm run lint && npm run format:check && npm run test:e2e:full",
     "version": "npm run release:check && changeset version && npm install --package-lock-only"
   },
   "dependencies": {

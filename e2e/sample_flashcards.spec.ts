@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, Locator, Page, Route } from "@playwright/test";
 import { findModFrame, reloadTiles } from "./mod_routes.ts";
 import {
@@ -317,7 +317,7 @@ async function openViewer(page: Page): Promise<Frame> {
 
 test.describe(
   "The sample in the app",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeSampleInApp(): void {
     test("Inspect the sample", async function inspectsSample({
       page,
@@ -360,7 +360,7 @@ test.describe(
 
 test.describe(
   "Explore and Study modes",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeModes(): void {
     test("Start in Explore", async function startsInExplore({
       page,
@@ -404,7 +404,7 @@ test.describe(
 
 test.describe(
   "Tile table",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeTileTable(): void {
     test("Click on the file cell", async function opensFromFileCell({
       page,
@@ -454,7 +454,7 @@ test.describe(
 
 test.describe(
   "Tile card",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeTileCard(): void {
     test("Open the card of Tables", async function opensTablesCard({
       page,
@@ -557,7 +557,7 @@ test.describe(
 
 test.describe(
   "Study session",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeStudySession(): void {
     test("Step with Enter", async function stepsWithEnter({
       page,
@@ -648,7 +648,7 @@ test.describe(
 
 test.describe(
   "Study card look",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeStudyCardLook(): void {
     for (const colorScheme of ["light", "dark"] as const) {
       test(`A flashcard (${colorScheme})`, async function showsFlashcard({
@@ -845,7 +845,7 @@ test.describe(
 
 test.describe(
   "Tiles changed during a session",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeTilesChanged(): void {
     test("Reload while studying", async function endsSessionOnReload({
       page,
@@ -905,7 +905,7 @@ test.describe(
 
 test.describe(
   "Remembered fields",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeRememberedFields(): void {
     test("Fields kept across starts", async function keepsFields({
       page,

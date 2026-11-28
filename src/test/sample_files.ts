@@ -43,6 +43,16 @@ const DEFAULT_MODS_DIRECTORY = join(PROJECT_DIRECTORY, "default_mods");
 /** The path, below `APP_BASE_URL`, where the app serves the default mods. */
 const DEFAULT_MODS_PATHNAME = "/default_mods/";
 
+/**
+ * The paths, below `APP_BASE_URL`, of the instance content the app ships:
+ * what an instance owner may replace. Only the `instance-content` Vitest
+ * project reads them (docs/code_conventions.md, "Tests").
+ */
+const INSTANCE_CONTENT_PATHNAMES = ["/samples/", "/pages/"];
+
+/** The `UNIT_RUN` of the Vitest project that tests the instance content (vite.config.ts). */
+const INSTANCE_CONTENT_RUN = "instance-content";
+
 /** The built files of each default mod, by mod name: each mod is built once per test run. */
 const builtDefaultMods = new Map<string, Promise<ServedModFile[]>>();
 
@@ -159,6 +169,28 @@ export async function fetchFixture(
   return fixtureResponse;
 }
 
+function isInstanceContentPathname(pathname: string): boolean {
+  for (const instanceContentPathname of INSTANCE_CONTENT_PATHNAMES) {
+    if (pathname.startsWith(instanceContentPathname)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Throws for instance content, unless the `instance-content` Vitest project runs. */
+function refuseInstanceContent(requestedUrl: URL, pathname: string): void {
+  const isInstanceContentRun = process.env.UNIT_RUN === INSTANCE_CONTENT_RUN;
+  if (isInstanceContentRun || !isInstanceContentPathname(pathname)) {
+    return;
+  }
+  throw new Error(
+    `fetchAppFile: ${requestedUrl.href} is instance content, which the default unit tests never read ` +
+      '(docs/code_conventions.md, "Tests"). Serve a fixture of src/test/fixtures/, or name a test ' +
+      "of that content *.instance_content.test.ts.",
+  );
+}
+
 /**
  * Test-only fetch: serves the file under `public/` for URLs below
  * `APP_BASE_URL`, like the built app does, and answers `404 Not Found` for
@@ -167,7 +199,9 @@ export async function fetchFixture(
  * `default_mods/`, as the app's build gives them. URLs below
  * `FIXTURES_BASE_URL` are served from `src/test/fixtures/`, at the same URLs
  * as `fetchFixture`. `public/` has no `fixtures/` folder, so no file is hidden.
- * Only the sample smoke test reads the shipped sample, at `${APP_BASE_URL}samples/`.
+ * It throws for the instance content of `public/` (its samples and pages),
+ * unless `UNIT_RUN` is `instance-content`: only the tests of that content,
+ * named `*.instance_content.test.ts`, read it.
  */
 export async function fetchAppFile(
   input: RequestInfo | URL,
@@ -181,6 +215,7 @@ export async function fetchAppFile(
     return buildNotFoundResponse();
   }
   const pathname = decodeURIComponent(requestedUrl.pathname);
+  refuseInstanceContent(requestedUrl, pathname);
   if (pathname.startsWith(DEFAULT_MODS_PATHNAME)) {
     const defaultModResponse = await readDefaultModResponse(
       pathname.slice(DEFAULT_MODS_PATHNAME.length),

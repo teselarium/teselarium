@@ -36,21 +36,33 @@ runs every check of the project, and stops at the first one that fails:
 
 1. `npm run build`
 2. `npm run test`: the unit tests
-3. `npm run lint`
-4. `npm run format:check`
-5. `npm run test:e2e:full`: every e2e test in Chromium, Firefox and WebKit
+3. `npm run test:instance-content`: the unit tests of the instance content, the samples and the vanilla catalog
+4. `npm run lint`
+5. `npm run format:check`
+6. `npm run test:e2e:full`: every e2e test in Chromium, Firefox and WebKit
 
 `npm run version` runs it first, so a release cannot skip it: a failure stops the release before any file changes. A flaky test stops it too: rerun it, or fix the flake.
 
-The e2e tests have three runs. `E2E_RUN` chooses one, and `playwright.config.ts` maps the tests' tags to engines:
+The e2e tests have three runs. `E2E_RUN` chooses one, and `playwright.config.ts` maps the tests' tags to engines and builds:
 
 | Run | Command | Tests |
 | --- | --- | --- |
-| default | `npm run test:e2e` | every test but `@sample` in Chromium, and the `@frames` tests in Firefox and WebKit |
-| samples | `npm run test:e2e:samples` | the shipped samples' own tests (`@sample`) in all three engines |
-| full | `npm run test:e2e:full` | every test in all three engines |
+| default | `npm run test:e2e` | every test but `@instance-content` in Chromium, the `@frames` and `@storage` tests in Firefox and WebKit, and the `@mobile` tests on a phone |
+| instance-content | `npm run test:e2e:instance-content` | the tests of the instance content (`@instance-content`) in all three engines |
+| full | `npm run test:e2e:full` | every test in all three engines, and the `@mobile` tests on a phone |
 
-`@frames` marks the tests whose result depends on how the engine treats frames. The default run is the one every change runs. A change that touches the samples or the mod API also runs the samples run. Only the full run checks the untagged tests in Firefox and WebKit, which is why a release runs it.
+The tags say what a test's result depends on:
+
+- `@frames`: how the engine treats frames.
+- `@storage`: the engine's storage, and how it picks and drops folders.
+- `@mobile`: the device, touch or a pointer that cannot hover.
+- `@instance-content`: the pages, samples and catalog the app ships, which an instance owner may replace (see "Tests" in [code_conventions.md](code_conventions.md)).
+
+The default run is the one every change runs. Its builds list a test catalog in place of the vanilla one, so its tests never depend on the instance content. The `@instance-content` tests run on the vanilla build.
+
+A change that touches the instance content also runs `npm run test:instance-content` and the instance-content run. So does a change to the mod API specs, since the samples are real mods that use the API and show when a change breaks one.
+
+Only the full run checks the untagged tests in Firefox and WebKit, which is why a release runs it.
 
 ## Apply the changesets
 

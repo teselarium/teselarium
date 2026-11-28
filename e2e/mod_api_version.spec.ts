@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Locator, Page } from "@playwright/test";
 import {
   APP_MOD_API_VERSION,
@@ -27,7 +27,6 @@ import {
   openTilesMod,
   TILES_TITLE,
 } from "./test_mods.ts";
-import { TEST_CATALOG_PREVIEW_URL } from "./app_servers.ts";
 
 /** A probe mod titled "Later API", written for `OTHER_API_RANGE`. */
 const LATER_API_HASH = "#/run?mod=./test-mods/later/";
@@ -73,8 +72,8 @@ function buildMixedCollectionFiles(): ModFiles {
 
 /**
  * A copy of the explorer whose viewer is the later-API mod, so picking a mod
- * opens it. It lists the catalog, so it lists the tiles mod on the
- * `e2e-test-catalog` build.
+ * opens it. It lists the catalog, so it lists the tiles mod of the test
+ * catalog.
  */
 function buildLaterExplorerFiles(): ModFiles {
   const files: ModFiles = {
@@ -237,9 +236,7 @@ test.describe("Cancelled mods do not start", function describeCancel(): void {
       ...buildLaterExplorerFiles(),
       ...buildTilesModFiles(),
     });
-    await page.goto(
-      `${TEST_CATALOG_PREVIEW_URL}/#/run?mod=./test-mods/explorer/`,
-    );
+    await page.goto("/#/run?mod=./test-mods/explorer/");
     const explorer = await findModFrame(page, "Later explorer");
     await explorer.getByRole("button", { name: /Tiles/ }).click();
     await expect(apiMismatchDialog(page)).toBeVisible();

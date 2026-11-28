@@ -1,8 +1,7 @@
-import { expect, test } from "@playwright/test";
-import type { Locator, Page, Route } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
+import type { Locator, Page } from "@playwright/test";
 import {
   currentItem,
-  externalLink,
   hamburgerButton,
   openSection,
   pageBody,
@@ -30,6 +29,7 @@ import {
   buildThemeProbeFiles,
   DARK_COLORS,
   LIGHT_COLORS,
+  readTokenAs,
 } from "./theme_probes.ts";
 
 /** The computed look of a heading, as a mod and a page are compared. */
@@ -425,42 +425,51 @@ test.describe("Page load failures", function describeFailures(): void {
   });
 });
 
-test.describe("Vanilla pages", function describeVanillaPages(): void {
-  const SHIPPED_PAGES = [
-    { section: "Home", hash: "" },
-    { section: "Guides", hash: "#/guides" },
-    { section: "About", hash: "#/about" },
-  ];
+// The shipped pages are instance content, so only the `@instance-content`
+// run opens them, on the vanilla build.
+test.describe(
+  "Vanilla pages",
+  { tag: "@instance-content" },
+  function describeVanillaPages(): void {
+    const SHIPPED_PAGES = [
+      { section: "Home", hash: "" },
+      { section: "Guides", hash: "#/guides" },
+      { section: "About", hash: "#/about" },
+    ];
 
-  for (const shipped of SHIPPED_PAGES) {
-    test(`Vanilla ${shipped.section}`, async function showsVanillaPage({
-      page,
-    }): Promise<void> {
-      const browserErrors = collectBrowserErrors(page);
+    for (const shipped of SHIPPED_PAGES) {
+      test(`Vanilla ${shipped.section}`, async function showsVanillaPage({
+        page,
+      }): Promise<void> {
+        const browserErrors = collectBrowserErrors(page);
 
-      await page.goto(`/${shipped.hash}`);
+        await page.goto(`/${shipped.hash}`);
 
-      await expect(
-        pageBody(page).getByRole("heading", { level: 1 }),
-      ).toBeVisible();
-      await expect(currentItem(page)).toHaveText(shipped.section);
-      expect(browserErrors).toEqual([]);
-    });
-  }
-});
+        await expect(
+          pageBody(page).getByRole("heading", { level: 1 }),
+        ).toBeVisible();
+        await expect(currentItem(page)).toHaveText(shipped.section);
+        expect(browserErrors).toEqual([]);
+      });
+    }
+  },
+);
 
-const REPOSITORY_URL = "https://github.com/teselarium/teselarium";
+/** A page whose link holds a tinted image, as a page links to a site with its mark. */
+const LINKED_MARK_PAGE = [
+  "# Linked mark",
+  "",
+  'The project is on [Repository <img src="../../icons/github.svg" alt="" data-tes-tint>](https://example.org/repository).',
+].join("\n");
 
-async function answerRepositoryPage(route: Route): Promise<void> {
-  await route.fulfill({
-    status: 200,
-    contentType: "text/html",
-    body: "<!doctype html><title>Repository</title>",
-  });
+/** Serves `LINKED_MARK_PAGE` as the Home page and opens it. */
+async function openLinkedMarkPage(page: Page): Promise<void> {
+  await servePage(page, "home/index", LINKED_MARK_PAGE);
+  await page.goto("/");
 }
 
-/** The About page's GitHub mark: a tinted image next to the link, in the text color. */
-function aboutMark(page: Page): Locator {
+/** The tinted image of `LINKED_MARK_PAGE`, drawn in its link's text color. */
+function linkedMark(page: Page): Locator {
   return pageBody(page).locator("[data-tes-tint]");
 }
 
@@ -477,82 +486,40 @@ function readMaskImage(element: Element): string {
   return getComputedStyle(element).maskImage;
 }
 
-function aboutRepositoryLink(page: Page): Locator {
-  return pageBody(page).getByRole("link", { name: "GitHub" });
+function markLink(page: Page): Locator {
+  return pageBody(page).getByRole("link", { name: "Repository" });
 }
 
-test.describe("Links to the repository in the vanilla pages", function describeRepositoryLinks(): void {
-  test("Home link opens the repository", async function opensFromHome({
-    page,
-    context,
-  }): Promise<void> {
-    await context.route(`${REPOSITORY_URL}**`, answerRepositoryPage);
-    await page.goto("/");
-    const link = pageBody(page).getByRole("link", { name: "GitHub" });
-    await expect(link).toHaveAttribute("href", REPOSITORY_URL);
-    await expect(externalLink(page, "GitHub")).toHaveAttribute(
-      "href",
-      REPOSITORY_URL,
-    );
-
-    const opening = context.waitForEvent("page");
-    await link.click();
-    const newPage = await opening;
-    await newPage.waitForLoadState();
-
-    expect(newPage.url()).toBe(REPOSITORY_URL);
-    await expect(currentItem(page)).toHaveText("Home");
-  });
-
-  test("About link opens the repository", async function opensFromAbout({
-    page,
-    context,
-  }): Promise<void> {
-    await context.route(`${REPOSITORY_URL}**`, answerRepositoryPage);
-    await page.goto("/#/about");
-    const link = aboutRepositoryLink(page);
-    await expect(link).toHaveAttribute("href", REPOSITORY_URL);
-    await expect(externalLink(page, "GitHub")).toHaveAttribute(
-      "href",
-      REPOSITORY_URL,
-    );
-
-    const opening = context.waitForEvent("page");
-    await link.click();
-    const newPage = await opening;
-    await newPage.waitForLoadState();
-
-    expect(newPage.url()).toBe(REPOSITORY_URL);
-    await expect(currentItem(page)).toHaveText("About");
-  });
-
+test.describe("Tinted images in pages", function describeTintedImages(): void {
   for (const scheme of ["light", "dark"] as const) {
-    test(`About mark follows the text in the ${scheme} color scheme`, async function showsMark({
+    test(`Mark in a link follows the text in the ${scheme} color scheme`, async function showsMark({
       page,
     }): Promise<void> {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto("/#/about");
+      await openLinkedMarkPage(page);
 
-      const mark = aboutMark(page);
+      const mark = linkedMark(page);
 
       await expect(mark).toBeVisible();
       expect(await mark.evaluate(readMaskImage)).toContain("icons/github.svg");
       const textColor = await mark.evaluate(readParentTextColor);
       expect(await mark.evaluate(readBackgroundColor)).toBe(textColor);
-      const colors = scheme === "light" ? LIGHT_COLORS : DARK_COLORS;
-      expect(textColor).toBe(colors.foreground.computed);
+      // Inside its link, the mark's text is the link's, in this scheme.
+      expect(textColor).toBe(
+        await page.evaluate(readTokenAs, ["--tes-secondary", "color"]),
+      );
     });
   }
 
-  test("About mark on a phone viewport", async function showsMarkOnPhone({
+  test("Mark in a link on a phone viewport", async function showsMarkOnPhone({
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await page.goto("/#/about");
+    await openLinkedMarkPage(page);
 
-    await expect(aboutMark(page)).toBeVisible();
-    expect(await aboutRepositoryLink(page).evaluate(isFullyShown)).toBe(true);
-    const mark = await aboutMark(page).boundingBox();
+    await expect(linkedMark(page)).toBeVisible();
+    expect(await markLink(page).evaluate(isFullyShown)).toBe(true);
+    const mark = await linkedMark(page).boundingBox();
     expect(mark).not.toBeNull();
     expect(mark!.x).toBeGreaterThanOrEqual(0);
     expect(mark!.x + mark!.width).toBeLessThanOrEqual(

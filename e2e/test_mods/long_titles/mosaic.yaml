@@ -1,0 +1,5 @@
+mosaic:
+  title: "Three items on the tiles mod, in a mosaic whose title is long too"
+  description: "The long-titled mod on the long-titled collection."
+  mod: "./"
+  collection: "./collection.yaml"

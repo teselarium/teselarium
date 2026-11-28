@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type {
   FrameLocator,
   Locator,
@@ -34,9 +34,15 @@ import {
 import {
   buildLabelsMosaicFiles,
   LABELS_COLLECTION_FILE,
+  LABELS_COLLECTION_GLOB,
+  LABELS_MOSAIC_GLOB,
   LABELS_MOSAIC_PATH,
   LABELS_MOSAIC_REFERENCE,
   LABELS_MOSAIC_TITLE,
+  PINNED_MOSAIC_PATH,
+  PINNED_MOSAIC_TITLE,
+  buildTestCatalogFiles,
+  serveTestCatalog,
   readTilesModSource,
   readTilesMosaicSource,
   serveExplorerOfTilesMod,
@@ -44,6 +50,8 @@ import {
   serveTilesMod,
   TILES_CASE_NAMES,
   TILES_COLLECTION_GLOB,
+  TILES_COLLECTION_PATH,
+  TILES_FOLDER_PATH,
   TILES_MOD_REFERENCE,
   TILES_MOSAIC_PATH,
   TILES_TITLE,
@@ -54,11 +62,16 @@ import {
   openSection,
   pageBody,
 } from "./app_layout.ts";
+import { EXPLORER_OFF_PREVIEW_URL } from "./app_servers.ts";
 import {
-  EXPLORER_OFF_PREVIEW_URL,
-  TEST_CATALOG_PREVIEW_URL,
-} from "./app_servers.ts";
-import { readVanillaMosaicTitles } from "./vanilla_mosaics.ts";
+  readVanillaCollections,
+  readVanillaDefaultMosaics,
+  readVanillaDefaultMosaicTitles,
+  readVanillaMosaicDetails,
+  readVanillaMosaics,
+  readVanillaMosaicTitles,
+} from "./vanilla_catalog.ts";
+import type { VanillaMosaicDetails } from "./vanilla_catalog.ts";
 import { buildStoredSeedEntry, seedUserCatalog } from "./user_catalog_seeds.ts";
 import type { UserCatalogSeed } from "./user_catalog_seeds.ts";
 import {
@@ -128,7 +141,7 @@ test.describe(
       page,
     }): Promise<void> {
       await serveExplorerOfTilesMod(page);
-      await page.goto(`${TEST_CATALOG_PREVIEW_URL}/`);
+      await page.goto("/");
       await openModsSection(page);
       const explorer = await findModFrame(page, "Mods");
 
@@ -177,22 +190,23 @@ function vanillaExplorerCards(page: Page): Locator {
   return page.frameLocator('iframe[title="Mods"]').getByRole("article");
 }
 
-// The tests tagged `@sample` check how the app ships the samples, so they
-// need them (design.md of isolate-tests-from-samples, decision 4).
+// The tests tagged `@instance-content` check the instance content the app
+// ships, so they need it, and run on the vanilla build (design.md of
+// isolate-tests-from-instance-content, D3).
 test.describe(
   "Mod explorer",
   { tag: "@frames" },
   function describeExplorer(): void {
     test("Select a mod", async function selectsMod({ page }): Promise<void> {
       await serveExplorerOfTilesMod(page);
-      await page.goto(`${TEST_CATALOG_PREVIEW_URL}${EXPLORER_RUN_LINK}`);
+      await page.goto(EXPLORER_RUN_LINK);
 
       await expectExplorerOpensMod(page, TILES_TITLE, readTilesModSource(page));
     });
 
     test(
       "Vanilla explorer lists the sample",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsBookListSample({ page }): Promise<void> {
         await page.goto(EXPLORER_RUN_LINK);
         const cards = vanillaExplorerCards(page);
@@ -206,7 +220,7 @@ test.describe(
 
     test(
       "Vanilla explorer lists the flashcards sample",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsFlashcardsSample({ page }): Promise<void> {
         await page.goto(EXPLORER_RUN_LINK);
         const cards = vanillaExplorerCards(page);
@@ -224,7 +238,7 @@ test.describe(
 
     test(
       "Vanilla explorer lists the country map sample",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsCountryMapSample({ page }): Promise<void> {
         await page.goto(EXPLORER_RUN_LINK);
         const cards = vanillaExplorerCards(page);
@@ -249,7 +263,7 @@ test.describe(
     test(
       "Select the flashcards sample",
       {
-        tag: "@sample",
+        tag: "@instance-content",
       },
       async function selectsFlashcards({ page }): Promise<void> {
         await page.goto(EXPLORER_RUN_LINK);
@@ -962,7 +976,7 @@ test.describe(
   function describeCollectionViewer(): void {
     test(
       "View a sample collection",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function viewsSampleCollection({ page }): Promise<void> {
         const tileUrls = recordTileRequests(page);
         await page.goto(
@@ -1005,11 +1019,7 @@ test.describe(
 
 const COLLECTION_EXPLORER_RUN_LINK = "/#/run?mod=collection_explorer";
 
-/** The first collection of the vanilla explorer's config, wherever the app is served. */
-const LAUREATES_COLLECTION_GLOB =
-  "**/samples/tiles/literature_nobel_laureates/collection.yaml";
-
-/** What the tests serve at the first collection of the vanilla config, so they need no samples. */
+/** What the tests serve at the test catalog's first collection, so they need no samples. */
 const ROUTED_COLLECTION_TEXT = `collection:
   title: "Routed collection"
   description: "A collection the e2e tests serve."
@@ -1017,8 +1027,6 @@ const ROUTED_COLLECTION_TEXT = `collection:
     - path: "./first.md"
     - path: "./second.md"
 `;
-
-const LAUREATES_TITLE = "Nobel Prize in Literature laureates";
 
 /** A fixture collection of the collection viewer, which every built app serves. */
 const VIEWER_FIXTURE_REFERENCE =
@@ -1051,33 +1059,39 @@ test.describe(
   function describeCollectionExplorer(): void {
     test(
       "Vanilla explorer lists the Nobel laureates",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsLaureates({ page }): Promise<void> {
+        const vanillaCollections = await readVanillaCollections();
         await page.goto(COLLECTION_EXPLORER_RUN_LINK);
         const cards = vanillaCollectionCards(page);
 
-        await expect(cards.nth(0).getByRole("heading")).toHaveText(
-          LAUREATES_TITLE,
-        );
-        await expect(cards.nth(0)).toContainText(
-          "Nobel Prize in Literature laureates from 2010 to 2026, ordered by award year.",
-        );
-        await expect(cards.nth(0)).toContainText("17 tiles");
+        await expect(cards).toHaveCount(vanillaCollections.length);
+        for (const [index, collection] of vanillaCollections.entries()) {
+          await expect(cards.nth(index).getByRole("heading")).toHaveText(
+            collection.title,
+          );
+          await expect(cards.nth(index)).toContainText(collection.description);
+          await expect(cards.nth(index)).toContainText(
+            `${collection.tileCount} tiles`,
+          );
+        }
       },
     );
 
     test(
       "Vanilla explorer lists the books after the laureates",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsBooksAfterLaureates({ page }): Promise<void> {
+        const titles: string[] = [];
+        for (const collection of await readVanillaCollections()) {
+          titles.push(collection.title);
+        }
         await page.goto(COLLECTION_EXPLORER_RUN_LINK);
 
+        // In catalog order.
         await expect(
           vanillaCollectionCards(page).getByRole("heading"),
-        ).toHaveText([
-          LAUREATES_TITLE,
-          "Nobel Prize in Literature laureates books",
-        ]);
+        ).toHaveText(titles);
       },
     );
 
@@ -1095,7 +1109,7 @@ test.describe(
     test("Select a collection", async function selectsCollection({
       page,
     }): Promise<void> {
-      await page.route(LAUREATES_COLLECTION_GLOB, serveRoutedCollection);
+      await page.route(TILES_COLLECTION_GLOB, serveRoutedCollection);
       await page.goto("/");
       await openSection(page, "Tiles");
 
@@ -1109,10 +1123,7 @@ test.describe(
           name: "Routed collection",
         }),
       ).toBeVisible();
-      const source = new URL(
-        "./samples/tiles/literature_nobel_laureates/collection.yaml",
-        page.url(),
-      ).href;
+      const source = new URL(TILES_COLLECTION_PATH, page.url()).href;
       expect(new URL(page.url()).hash).toBe(
         `#/run?mod=collection_viewer&target=${encodeURIComponent(source)}`,
       );
@@ -1121,11 +1132,14 @@ test.describe(
 
     test(
       "Collection explorer lists collections as cards",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function drawsCollectionCards({ page }): Promise<void> {
+        const [firstCollection] = await readVanillaCollections();
         await page.goto(COLLECTION_EXPLORER_RUN_LINK);
         const card = vanillaCollectionCards(page).nth(0);
-        await expect(card.getByRole("heading")).toHaveText(LAUREATES_TITLE);
+        await expect(card.getByRole("heading")).toHaveText(
+          firstCollection.title,
+        );
         const explorer = await findModFrame(page, "Tiles");
 
         await expect(card).toHaveCSS(
@@ -1133,7 +1147,7 @@ test.describe(
           await explorer.evaluate(readTokenAs, ["--tes-card", "color"]),
         );
         await expect(
-          card.getByRole("button", { name: new RegExp(LAUREATES_TITLE) }),
+          card.getByRole("button", { name: firstCollection.title }),
         ).toBeVisible();
       },
     );
@@ -1141,15 +1155,12 @@ test.describe(
     test("Collection explorer shows a failure as an alert", async function drawsFailureAlert({
       page,
     }): Promise<void> {
-      await page.route(LAUREATES_COLLECTION_GLOB, answerNotFound);
+      await page.route(TILES_COLLECTION_GLOB, answerNotFound);
       await page.goto(COLLECTION_EXPLORER_RUN_LINK);
       const alert = collectionExplorerFrame(page).getByRole("alert").first();
 
       await expect(alert).toContainText(
-        new URL(
-          "./samples/tiles/literature_nobel_laureates/collection.yaml",
-          page.url(),
-        ).href,
+        new URL(TILES_COLLECTION_PATH, page.url()).href,
       );
       await expect(alert).toContainText("404");
       const explorer = await findModFrame(page, "Tiles");
@@ -1188,7 +1199,7 @@ test.describe(
     test("Viewer switched off", async function showsSwitchedOffViewer({
       page,
     }): Promise<void> {
-      await page.route(LAUREATES_COLLECTION_GLOB, serveRoutedCollection);
+      await page.route(TILES_COLLECTION_GLOB, serveRoutedCollection);
       await page.goto(
         `${EXPLORER_OFF_PREVIEW_URL}${COLLECTION_EXPLORER_RUN_LINK}`,
       );
@@ -1397,10 +1408,10 @@ test.describe(
   },
 );
 
-/** The name of the collection the tile tests serve in place of the laureates. */
+/** The name of the collection the tile tests serve at the test catalog's first collection. */
 const ROUTED_TILES_NAME = "Routed tiles";
 
-/** Serves, at the laureates' collection, a collection of the tile viewer's first two fixture tiles, by address. */
+/** Serves, at the test catalog's first collection, a collection of the tile viewer's first two fixture tiles, by address. */
 async function serveRoutedTiles(route: Route): Promise<void> {
   const origin = new URL(route.request().url()).origin;
   const body = [
@@ -1413,10 +1424,10 @@ async function serveRoutedTiles(route: Route): Promise<void> {
   await route.fulfill({ status: 200, body });
 }
 
-/** The name of the collection the stage bar switch test serves in place of the laureates' books. */
+/** The name of the collection the stage bar switch test serves at the test catalog's second collection. */
 const ROUTED_BOOKS_NAME = "Routed books";
 
-/** Serves, at the laureates' books collection, a collection of the tile viewer's three fixture tiles, by address. */
+/** Serves, at the test catalog's second collection, a collection of the tile viewer's three fixture tiles, by address. */
 async function serveRoutedBooks(route: Route): Promise<void> {
   const origin = new URL(route.request().url()).origin;
   const body = [
@@ -1429,9 +1440,6 @@ async function serveRoutedBooks(route: Route): Promise<void> {
   ].join("\n");
   await route.fulfill({ status: 200, body });
 }
-
-const LAUREATES_BOOKS_COLLECTION_GLOB =
-  "**/samples/tiles/literature_nobel_laureates_books/collection.yaml";
 
 /** Opens the stage bar's collection list, from its capsule named `name`, and chooses the entry that says `text`. */
 async function chooseStageCollection(
@@ -1452,7 +1460,7 @@ test.describe(
     test("Open a tile from the list", async function opensTileFromList({
       page,
     }): Promise<void> {
-      await page.route(LAUREATES_COLLECTION_GLOB, serveRoutedTiles);
+      await page.route(TILES_COLLECTION_GLOB, serveRoutedTiles);
       await page.goto("/");
       await openSection(page, "Tiles");
       await collectionExplorerFrame(page)
@@ -1470,10 +1478,7 @@ test.describe(
       await expect(
         viewer.getByRole("navigation", { name: "Collection" }),
       ).toContainText("1 of 2");
-      const collectionSource = new URL(
-        "./samples/tiles/literature_nobel_laureates/collection.yaml",
-        page.url(),
-      ).href;
+      const collectionSource = new URL(TILES_COLLECTION_PATH, page.url()).href;
       expect(new URL(page.url()).hash).toBe(
         buildTileViewerLink(
           readTileFixtureUrl(page, "tiles/kallocain.md"),
@@ -1486,8 +1491,8 @@ test.describe(
     test("Another collection chosen in the stage bar", async function switchesCollection({
       page,
     }): Promise<void> {
-      await page.route(LAUREATES_COLLECTION_GLOB, serveRoutedTiles);
-      await page.route(LAUREATES_BOOKS_COLLECTION_GLOB, serveRoutedBooks);
+      await page.route(TILES_COLLECTION_GLOB, serveRoutedTiles);
+      await page.route(LABELS_COLLECTION_GLOB, serveRoutedBooks);
       await page.goto("/");
       await openSection(page, "Tiles");
       await collectionExplorerFrame(page)
@@ -1561,18 +1566,6 @@ test.describe(
 
 const MOSAIC_EXPLORER_RUN_LINK = "/#/run?mod=mosaic_explorer";
 
-/** Sample mosaics the tests need as data: the books and the map. */
-const BOOKS_MOSAIC_REFERENCE = "./samples/mosaics/nobel_books_list.yaml";
-const BOOKS_MOSAIC_TITLE = "Books by Nobel laureates";
-const MAP_MOSAIC_TITLE = "Nobel laureates on the map";
-
-/** The default mosaics of the vanilla catalog's mods, in mod order: Book List, Flashcards, Country Map. */
-const DEFAULT_MOSAIC_TITLES = [
-  "Science fiction books",
-  "Markdown flashcards",
-  "UNESCO World Heritage Sites Example",
-];
-
 const CATALOG_SWITCH_LABEL = "List the default mosaics of mods";
 
 /** Opens Settings and turns "List the default mosaics of mods" to `isOn`, as a user clicks it. */
@@ -1594,7 +1587,7 @@ async function readMosaicTitles(page: Page): Promise<string[]> {
   return titles;
 }
 
-/** What a test serves at the first mosaic of the vanilla catalog, so it needs no samples. The mosaic is only inspected. */
+/** What a test serves at the test catalog's first mosaic, in place of the labels mosaic. The mosaic is only inspected. */
 const ROUTED_MOSAIC_TEXT = `mosaic:
   title: "Routed mosaic"
   description: "A mosaic the e2e tests serve."
@@ -1651,26 +1644,20 @@ test.describe(
   function describeMosaicExplorer(): void {
     test(
       "Vanilla explorer lists the sample mosaics",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsSampleMosaics({ page }): Promise<void> {
-        const vanillaTitles = await readVanillaMosaicTitles();
+        const vanillaMosaics = await readVanillaMosaics();
         const bundleUrls = recordBundleRequests(page);
         await page.goto(MOSAIC_EXPLORER_RUN_LINK);
         const cards = mosaicExplorerCards(page);
 
-        await expect(cards.getByRole("heading")).toHaveText(vanillaTitles);
-        await expect(cards.getByRole("heading").nth(0)).toHaveText(
-          BOOKS_MOSAIC_TITLE,
-        );
-        await expect(cards.getByRole("heading").nth(1)).toHaveText(
-          MAP_MOSAIC_TITLE,
-        );
-        await expect(cards.nth(0)).toContainText(
-          "The book list with the books of the Nobel Prize in Literature laureates, eight per row.",
-        );
-        await expect(cards.nth(1)).toContainText(
-          "The Nobel Prize in Literature laureates on the country map, by their country of birth.",
-        );
+        await expect(cards).toHaveCount(vanillaMosaics.length);
+        for (const [index, mosaic] of vanillaMosaics.entries()) {
+          await expect(cards.nth(index).getByRole("heading")).toHaveText(
+            mosaic.title,
+          );
+          await expect(cards.nth(index)).toContainText(mosaic.description);
+        }
         await waitForMosaicList(page);
         expect(bundleUrls).toEqual([]);
       },
@@ -1678,7 +1665,7 @@ test.describe(
 
     test(
       "Only the sample mosaics",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsOnlySampleMosaics({ page }): Promise<void> {
         const vanillaTitles = await readVanillaMosaicTitles();
         await page.goto(MOSAIC_EXPLORER_RUN_LINK);
@@ -1688,7 +1675,7 @@ test.describe(
           .getByRole("heading")
           .allTextContents();
         expect(titles).toEqual(vanillaTitles);
-        for (const defaultMosaicTitle of DEFAULT_MOSAIC_TITLES) {
+        for (const defaultMosaicTitle of await readVanillaDefaultMosaicTitles()) {
           expect(titles).not.toContain(defaultMosaicTitle);
         }
       },
@@ -1696,20 +1683,24 @@ test.describe(
 
     test(
       "Vanilla default mosaics",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function listsDefaultMosaics({ page }): Promise<void> {
         const vanillaTitles = await readVanillaMosaicTitles();
+        const defaultMosaics = await readVanillaDefaultMosaics();
+        const defaultTitles = await readVanillaDefaultMosaicTitles();
         await page.goto("/#/settings");
         await switchDefaultMosaics(page, true);
         await openSection(page, "Mosaics");
 
         await expect(mosaicExplorerCards(page).getByRole("heading")).toHaveText(
-          [...vanillaTitles, ...DEFAULT_MOSAIC_TITLES],
+          [...vanillaTitles, ...defaultTitles],
         );
         const cards = mosaicExplorerCards(page);
-        await expect(
-          cards.nth(vanillaTitles.length).locator("small"),
-        ).toHaveText("Default mosaic of Book List");
+        for (const [index, defaultMosaic] of defaultMosaics.entries()) {
+          await expect(
+            cards.nth(vanillaTitles.length + index).locator("small"),
+          ).toHaveText(`Default mosaic of ${defaultMosaic.modTitle}`);
+        }
         for (let index = 0; index < vanillaTitles.length; index += 1) {
           await expect(cards.nth(index).locator("small")).toHaveCount(0);
         }
@@ -1718,9 +1709,10 @@ test.describe(
 
     test(
       "Switch turned on behind the explorer",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function followsSwitch({ page }): Promise<void> {
         const vanillaTitles = await readVanillaMosaicTitles();
+        const defaultTitles = await readVanillaDefaultMosaicTitles();
         await page.goto("/");
         await openSection(page, "Mosaics");
         expect(await readMosaicTitles(page)).toEqual(vanillaTitles);
@@ -1731,7 +1723,7 @@ test.describe(
         await openSection(page, "Mosaics");
 
         await expect(mosaicExplorerCards(page).getByRole("heading")).toHaveText(
-          [...vanillaTitles, ...DEFAULT_MOSAIC_TITLES],
+          [...vanillaTitles, ...defaultTitles],
         );
         expect(await isFrameMarked(explorer)).toBe(true);
 
@@ -1759,19 +1751,19 @@ test.describe(
     test("Mosaic that cannot be inspected", async function drawsMosaicFailure({
       page,
     }): Promise<void> {
-      await page.route(`**${BOOKS_MOSAIC_REFERENCE.slice(1)}`, answerNotFound);
+      await page.route(LABELS_MOSAIC_GLOB, answerNotFound);
       await page.goto(MOSAIC_EXPLORER_RUN_LINK);
       const alert = mosaicExplorerFrame(page).getByRole("alert").first();
 
       await expect(alert).toContainText(
-        new URL(BOOKS_MOSAIC_REFERENCE, page.url()).href,
+        new URL(LABELS_MOSAIC_PATH, page.url()).href,
       );
       await expect(alert).toContainText("404");
     });
 
     test("Open a mosaic", async function opensMosaic({ page }): Promise<void> {
       await serveMosaicExplorerOfLabels(page);
-      await page.goto(`${TEST_CATALOG_PREVIEW_URL}/`);
+      await page.goto("/");
       await openSection(page, "Mosaics");
 
       await mosaicExplorerFrame(page)
@@ -1792,7 +1784,7 @@ test.describe(
 
     test("View a mosaic", async function viewsMosaic({ page }): Promise<void> {
       await serveMosaicExplorerOfLabels(page);
-      await page.goto(`${TEST_CATALOG_PREVIEW_URL}/`);
+      await page.goto("/");
       await openSection(page, "Mosaics");
 
       await mosaicExplorerFrame(page)
@@ -1816,10 +1808,7 @@ test.describe(
     test("Mosaic viewer switched off", async function showsSwitchedOffMosaicViewer({
       page,
     }): Promise<void> {
-      await page.route(
-        `**${BOOKS_MOSAIC_REFERENCE.slice(1)}`,
-        serveRoutedMosaic,
-      );
+      await page.route(LABELS_MOSAIC_GLOB, serveRoutedMosaic);
       await page.goto(`${EXPLORER_OFF_PREVIEW_URL}${MOSAIC_EXPLORER_RUN_LINK}`);
       const explorer = mosaicExplorerFrame(page);
 
@@ -1836,7 +1825,35 @@ test.describe(
   },
 );
 
-const MAP_MOSAIC_REFERENCE = "./samples/mosaics/nobel_laureates_map.yaml";
+function hasAliases(mosaic: VanillaMosaicDetails): boolean {
+  return Object.keys(mosaic.aliases).length > 0;
+}
+
+function hasConfigWithoutAliases(mosaic: VanillaMosaicDetails): boolean {
+  return mosaic.configKeys.length > 0 && !hasAliases(mosaic);
+}
+
+/** The first mosaic of the vanilla catalog that `matches`, which has `property`. */
+async function findVanillaMosaic(
+  matches: (mosaic: VanillaMosaicDetails) => boolean,
+  property: string,
+): Promise<VanillaMosaicDetails> {
+  for (const mosaic of await readVanillaMosaicDetails()) {
+    if (matches(mosaic)) {
+      return mosaic;
+    }
+  }
+  throw new Error(`Expected a mosaic of the vanilla catalog with ${property}`);
+}
+
+/** The items the mosaic viewer's "Aliases" section shows for a mosaic: `field ← name, name`. */
+function buildAliasItems(mosaic: VanillaMosaicDetails): string[] {
+  const items: string[] = [];
+  for (const [field, names] of Object.entries(mosaic.aliases)) {
+    items.push(`${field} ← ${names.join(", ")}`);
+  }
+  return items;
+}
 
 function buildMosaicViewerLink(target: string): string {
   const link = `/#/run?mod=mosaic_viewer&target=${encodeURIComponent(target)}`;
@@ -1883,69 +1900,81 @@ test.describe(
   function describeMosaicViewer(): void {
     test(
       "View the laureates' map",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function viewsLaureatesMap({ page }): Promise<void> {
+        const mosaic = await findVanillaMosaic(hasAliases, "aliases");
         const tileUrls = recordTileRequests(page);
 
-        await openMosaicViewer(page, MAP_MOSAIC_REFERENCE);
+        await openMosaicViewer(page, mosaic.reference);
 
         const viewer = mosaicViewerFrame(page);
         const card = viewer.getByRole("article");
         await expect(card.getByRole("heading", { level: 1 })).toHaveText(
-          MAP_MOSAIC_TITLE,
+          mosaic.title,
         );
+        await expect(card).toContainText(mosaic.description);
         await expect(card).toContainText(
-          "The Nobel Prize in Literature laureates on the country map, by their country of birth.",
-        );
-        await expect(card).toContainText(
-          new URL(MAP_MOSAIC_REFERENCE, page.url()).href,
+          new URL(mosaic.reference, page.url()).href,
         );
         await expect(
           mosaicViewerSection(page, "Aliases").getByRole("listitem"),
-        ).toHaveText(["title ← name", "country ← birth_country"]);
-        const permission = mosaicViewerSection(page, "Permissions")
-          .getByRole("row")
-          .filter({ hasText: "https://upload.wikimedia.org" });
-        await expect(permission).toContainText(
-          "Shows the laureates' portraits",
-        );
-        await expect(permission).toContainText("granted");
-        await expect(permission).not.toContainText("not granted");
+        ).toHaveText(buildAliasItems(mosaic));
+        for (const line of mosaic.show) {
+          const permission = mosaicViewerSection(page, "Permissions")
+            .getByRole("row")
+            .filter({ hasText: line.host });
+          await expect(permission).toContainText(line.reason);
+          await expect(permission).toContainText("granted");
+          await expect(permission).not.toContainText("not granted");
+        }
         expect(tileUrls).toEqual([]);
       },
     );
 
     test(
       "Mod and collection of the laureates' map",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function showsLaureatesBundle({ page }): Promise<void> {
-        await openMosaicViewer(page, MAP_MOSAIC_REFERENCE);
+        const mosaic = await findVanillaMosaic(hasAliases, "aliases");
+
+        await openMosaicViewer(page, mosaic.reference);
 
         const modSection = mosaicViewerSection(page, "Mod");
         await expect(
-          modSection.getByRole("button", { name: "Country Map" }),
+          modSection.getByRole("button", { name: mosaic.mod.title }),
         ).toBeVisible();
-        await expect(modSection).toContainText("1.0.1");
-        await expect(modSection).toContainText("^0.2.0");
+        await expect(modSection).toContainText(mosaic.mod.version);
+        await expect(modSection).toContainText(mosaic.mod.api);
         await expect(modSection).toContainText("matches");
         await expect(modSection).not.toContainText("does not match");
         const collectionSection = mosaicViewerSection(page, "Collection");
         await expect(
-          collectionSection.getByRole("button", { name: LAUREATES_TITLE }),
+          collectionSection.getByRole("button", {
+            name: mosaic.collection.title,
+          }),
         ).toBeVisible();
-        await expect(collectionSection).toContainText("17 tiles");
+        await expect(collectionSection).toContainText(
+          `${mosaic.collection.tileCount} tiles`,
+        );
       },
     );
 
     test(
       "View the books mosaic",
-      { tag: "@sample" },
+      { tag: "@instance-content" },
       async function viewsBooksMosaic({ page }): Promise<void> {
-        await openMosaicViewer(page, BOOKS_MOSAIC_REFERENCE);
-
-        await expect(mosaicViewerSection(page, "Config")).toContainText(
-          "columns: 8",
+        const mosaic = await findVanillaMosaic(
+          hasConfigWithoutAliases,
+          "a config and no aliases",
         );
+
+        await openMosaicViewer(page, mosaic.reference);
+
+        for (const key of mosaic.configKeys) {
+          await expect(mosaicViewerSection(page, "Config")).toContainText(
+            `${key}:`,
+          );
+        }
         await expect(mosaicViewerSection(page, "Aliases")).toContainText(
           "(none)",
         );
@@ -2396,15 +2425,15 @@ test.describe("Tile viewer keeps its position on one line", function describePla
   });
 });
 
-/** A mosaic of the sample book list, on the app's origin, so opening and inspecting it asks nothing. */
-function writeBookListMosaic(page: Page, title: string): string {
-  const modAddress = new URL("/samples/mods/book_list/", page.url()).href;
+/** A mosaic of the tiles mod, on the app's origin, so opening and inspecting it asks nothing. */
+function writeTilesMosaic(page: Page, title: string): string {
+  const modAddress = new URL(`${TILES_FOLDER_PATH}/`, page.url()).href;
   const text = ["mosaic:", `  title: "${title}"`, `  mod: "${modAddress}"`, ""];
   return text.join("\n");
 }
 
-/** A stored mosaic of the sample book list, seeded under `path` of `my-mosaics`. */
-function buildStoredBookListSeed(
+/** A stored mosaic of the tiles mod, seeded under `path` of `my-mosaics`. */
+function buildStoredTilesSeed(
   page: Page,
   title: string,
   path: string,
@@ -2412,7 +2441,7 @@ function buildStoredBookListSeed(
   const entry = buildStoredSeedEntry(path);
   const seed: UserCatalogSeed = {
     entries: [entry],
-    files: { [entry.address]: writeBookListMosaic(page, title) },
+    files: { [entry.address]: writeTilesMosaic(page, title) },
   };
   return seed;
 }
@@ -2494,7 +2523,7 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
     await dialog.getByLabel("Mosaic files").setInputFiles({
       name: "nobel_map.yaml",
       mimeType: "application/yaml",
-      buffer: Buffer.from(writeBookListMosaic(page, "Imported books")),
+      buffer: Buffer.from(writeTilesMosaic(page, "Imported books")),
     });
     await expect(dialog.getByText("New")).toBeVisible();
     await dialog.getByRole("button", { name: "Import" }).click();
@@ -2509,7 +2538,7 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
     page,
   }): Promise<void> {
     await page.goto("/#/");
-    const seed = buildStoredBookListSeed(
+    const seed = buildStoredTilesSeed(
       page,
       "Stored books",
       "maps/stored_books.yaml",
@@ -2542,8 +2571,9 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await serveTestCatalog(page);
     await page.goto("/#/");
-    const seed = buildStoredBookListSeed(
+    const seed = buildStoredTilesSeed(
       page,
       "A stored mosaic with a rather long title that wraps on a phone",
       "maps/a/rather/long/path/to/a/stored_mosaic_with_a_long_name.yaml",
@@ -2579,10 +2609,12 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
     page,
   }): Promise<void> {
     await page.emulateMedia({ colorScheme: "light" });
+    // The test catalog's mosaics, served, are the "Remote" ones.
+    await serveTestCatalog(page);
     await page.goto("/#/");
     await seedUserCatalog(
       page,
-      buildStoredBookListSeed(page, "Stored books", "stored_books.yaml"),
+      buildStoredTilesSeed(page, "Stored books", "stored_books.yaml"),
     );
     await openSection(page, "Mosaics");
     await waitForMosaicList(page);
@@ -2604,16 +2636,20 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
   });
 });
 
-/** Opens the mosaic viewer in edit mode for a copy of the sample map, and waits for its form. */
-async function openMapCopy(page: Page): Promise<FrameLocator> {
+/** `./test-mods/mosaics/pinned.yaml`: Pinned items, a mosaic of the test catalog with a relative `mod` and `collection`. */
+const PINNED_MOSAIC_REFERENCE = `.${PINNED_MOSAIC_PATH}`;
+
+/** Opens the mosaic viewer in edit mode for a copy of Pinned items, and waits for its form. */
+async function openPinnedCopy(page: Page): Promise<FrameLocator> {
+  await serveTestCatalog(page);
   await page.goto(
-    `/#/run?mod=mosaic_viewer&target=${encodeURIComponent(MAP_MOSAIC_REFERENCE)}&mode=copy`,
+    `/#/run?mod=mosaic_viewer&target=${encodeURIComponent(PINNED_MOSAIC_REFERENCE)}&mode=copy`,
   );
   const viewer = mosaicViewerFrame(page);
   await expect(viewer.getByRole("heading", { level: 1 })).toHaveText(
-    `Copy of "${MAP_MOSAIC_TITLE}"`,
+    `Copy of "${PINNED_MOSAIC_TITLE}"`,
   );
-  await expect(viewer.locator('input[name="alias-country"]')).toBeVisible();
+  await expect(viewer.locator('input[name="alias-place"]')).toBeVisible();
   return viewer;
 }
 
@@ -2649,13 +2685,13 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
   test("Edit a copy of a sample", async function savesEditedCopy({
     page,
   }): Promise<void> {
-    const viewer = await openMapCopy(page);
-    const aliasRow = viewer.locator('input[name="alias-country"]');
+    const viewer = await openPinnedCopy(page);
+    const aliasRow = viewer.locator('input[name="alias-place"]');
 
-    await aliasRow.fill("birth_country, country_of_birth");
+    await aliasRow.fill("title, name");
     await aliasRow.blur();
     await expect(viewer.locator('textarea[name="content"]')).toHaveValue(
-      /country: \["birth_country", "country_of_birth"\]/,
+      /place: \["title", "name"\]/,
     );
     await viewer.getByRole("button", { name: "Save", exact: true }).click();
     const dialog = page.locator("dialog[open]");
@@ -2680,7 +2716,7 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
     const copy = mosaicExplorerCards(page).filter({
       hasText: "Unexported changes",
     });
-    await expect(copy.getByRole("heading")).toHaveText(MAP_MOSAIC_TITLE);
+    await expect(copy.getByRole("heading")).toHaveText(PINNED_MOSAIC_TITLE);
     await expect(copy.getByText("Added by you")).toBeVisible();
     await expect(copy.getByText("Browser", { exact: true })).toBeVisible();
     await expect(copy.getByRole("button", { name: /^Download / })).toHaveCount(
@@ -2689,14 +2725,14 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
 
     // Export from the list: the app's confirmation, the download, and no badge after it.
     await copy
-      .getByRole("button", { name: `Export ${MAP_MOSAIC_TITLE}` })
+      .getByRole("button", { name: `Export ${PINNED_MOSAIC_TITLE}` })
       .click();
     const exportDialog = page.locator("dialog[open]");
     const downloading = page.waitForEvent("download");
     await exportDialog.getByRole("button", { name: "Save" }).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toMatch(/\.yaml$/);
-    const exported = mosaicCard(page, MAP_MOSAIC_TITLE).filter({
+    const exported = mosaicCard(page, PINNED_MOSAIC_TITLE).filter({
       hasText: "Added by you",
     });
     await expect(exported).not.toContainText("Unexported changes");
@@ -2706,7 +2742,7 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    const viewer = await openMapCopy(page);
+    const viewer = await openPinnedCopy(page);
     await viewer.getByRole("button", { name: "Add a site" }).click();
 
     const frame = await findModFrame(page, "Mosaic Viewer");
@@ -2748,7 +2784,7 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
   }): Promise<void> {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/#/");
-    const seed = buildStoredBookListSeed(
+    const seed = buildStoredTilesSeed(
       page,
       "Edited books",
       "edited_books.yaml",
@@ -2782,12 +2818,13 @@ async function expectButtonsInsideCard(card: Locator): Promise<void> {
   }
 }
 
-/** The text the app serves at the sample map's address. */
-async function readServedMapText(page: Page): Promise<string> {
-  const response = await page.request.get(
-    new URL(MAP_MOSAIC_REFERENCE, page.url()).href,
-  );
-  return response.text();
+/** `pinned.yaml`: the last segment of Pinned items' address, which names its download. */
+const PINNED_MOSAIC_FILE_NAME = "pinned.yaml";
+
+/** The text `serveTestCatalog` serves at Pinned items' address. */
+function readServedPinnedText(): string {
+  const text = buildTestCatalogFiles()[`mosaics/${PINNED_MOSAIC_FILE_NAME}`];
+  return text;
 }
 
 /** Presses Save in the app's save confirmation, and reads the downloaded file. */
@@ -2811,10 +2848,11 @@ test.describe("Exporting and downloading mosaics", function describeExplorerExpo
   test("Download a sample from the explorer", async function downloadsFromCard({
     page,
   }): Promise<void> {
+    await serveTestCatalog(page);
     await page.goto("/#/");
     await openSection(page, "Mosaics");
     await waitForMosaicList(page);
-    const card = mosaicCard(page, MAP_MOSAIC_TITLE);
+    const card = mosaicCard(page, PINNED_MOSAIC_TITLE);
     await expect(card.getByRole("button")).toHaveText([
       "Open",
       "View",
@@ -2822,43 +2860,43 @@ test.describe("Exporting and downloading mosaics", function describeExplorerExpo
     ]);
 
     await card
-      .getByRole("button", { name: `Download ${MAP_MOSAIC_TITLE}` })
+      .getByRole("button", { name: `Download ${PINNED_MOSAIC_TITLE}` })
       .click();
 
     const saved = await saveDownload(page);
-    expect(saved.name).toBe("nobel_laureates_map.yaml");
-    expect(saved.text).toBe(await readServedMapText(page));
+    expect(saved.name).toBe(PINNED_MOSAIC_FILE_NAME);
+    expect(saved.text).toBe(readServedPinnedText());
   });
 
   test("Download from the viewer", async function downloadsFromViewer({
     page,
   }): Promise<void> {
-    await page.goto(
-      `/#/run?mod=mosaic_viewer&target=${encodeURIComponent(MAP_MOSAIC_REFERENCE)}`,
-    );
+    await serveTestCatalog(page);
+    await page.goto(buildMosaicViewerLink(PINNED_MOSAIC_REFERENCE));
     const viewer = mosaicViewerFrame(page);
 
     await viewer.getByRole("button", { name: "Download", exact: true }).click();
 
     const saved = await saveDownload(page);
-    expect(saved.name).toBe("nobel_laureates_map.yaml");
-    expect(saved.text).toBe(await readServedMapText(page));
+    expect(saved.name).toBe(PINNED_MOSAIC_FILE_NAME);
+    expect(saved.text).toBe(readServedPinnedText());
   });
 
   test("Card buttons on a phone", async function laysOutCardButtons({
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await serveTestCatalog(page);
     await page.goto("/#/");
     await seedUserCatalog(
       page,
-      buildStoredBookListSeed(page, "Edited books", "edited_books.yaml"),
+      buildStoredTilesSeed(page, "Edited books", "edited_books.yaml"),
     );
     await openSection(page, "Mosaics");
     await waitForMosaicList(page);
 
     const stored = mosaicCard(page, "Edited books");
-    const sample = mosaicCard(page, MAP_MOSAIC_TITLE);
+    const sample = mosaicCard(page, PINNED_MOSAIC_TITLE);
     await expect(stored.getByRole("button")).toHaveText([
       "Open",
       "View",

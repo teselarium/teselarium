@@ -346,8 +346,7 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
   it("Saved copy", async function listsSavedCopy(): Promise<void> {
     const recording = buildRecordingFetch();
-    const sampleAddress =
-      "https://example.org/samples/mosaics/nobel_laureates_map.yaml";
+    const copiedAddress = "https://example.org/mosaics/items.yaml";
     const copy: UserCatalogEntry = {
       ...STORED_ENTRY,
       address: "teselarium-browser:///r9/laureates_my_way.yaml",
@@ -356,7 +355,7 @@ describe("buildCatalog", function describeBuildCatalog(): void {
         folder: null,
         path: "laureates_my_way.yaml",
         changedSinceExport: true,
-        copiedFrom: sampleAddress,
+        copiedFrom: copiedAddress,
       },
       syncedAt: null,
     };
@@ -374,7 +373,7 @@ describe("buildCatalog", function describeBuildCatalog(): void {
       addedAt: STORED_ENTRY.provenance.addedAt,
       updatedAt: null,
       changedSinceExport: true,
-      copiedFrom: sampleAddress,
+      copiedFrom: copiedAddress,
     });
     expect(catalog.mosaics[0]).not.toHaveProperty("syncedAt");
   });

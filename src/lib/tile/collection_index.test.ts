@@ -139,11 +139,11 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
     it("Index of a folder", async function readsFolderIndex(): Promise<void> {
       const testFetch = createTestFetch();
       const folderFileUrl =
-        "https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml";
+        "https://example.org/collections/items/collection.yaml";
       serveTestFile(folderFileUrl, EMPTY_COLLECTION_TEXT);
 
       const collectionIndex = await readTileCollectionIndex(
-        "./samples/tiles/literature_nobel_laureates",
+        "./collections/items",
         { baseUrl: "https://example.org/", fetch: testFetch },
       );
 

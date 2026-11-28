@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, Page, Request } from "@playwright/test";
 import { isFrameMarked, markFrame } from "./mod_routes.ts";
 import { openBodyProbe } from "./tile_body_routes.ts";

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Locator, Page, Route } from "@playwright/test";
 import {
   currentItem,
@@ -25,7 +25,6 @@ import {
 import {
   EXPLORER_OFF_PREVIEW_URL,
   HOME_MOD_PREVIEW_URL,
-  TEST_CATALOG_PREVIEW_URL,
 } from "./app_servers.ts";
 import {
   buildProbeFiles,
@@ -39,7 +38,13 @@ import {
   waitForProbe,
 } from "./mod_routes.ts";
 import { servePage } from "./page_routes.ts";
-import { openProbe, serveExplorerOfTilesMod } from "./test_mods.ts";
+import {
+  openProbe,
+  PINNED_MOSAIC_HASH,
+  PINNED_MOSAIC_TITLE,
+  serveExplorerOfTilesMod,
+  serveTestCatalog,
+} from "./test_mods.ts";
 import { DARK_COLORS, LIGHT_COLORS } from "./theme_probes.ts";
 
 const SIDEBAR_LAYOUT_KEY = "teselarium.sidebar";
@@ -326,7 +331,7 @@ test.describe("Section navigation", function describeNavigation(): void {
     page,
   }): Promise<void> {
     await serveExplorerOfTilesMod(page);
-    await page.goto(`${TEST_CATALOG_PREVIEW_URL}/`);
+    await page.goto("/");
     await openModsSection(page);
     const explorer = await findModFrame(page, "Mods");
     await explorer.getByRole("button", { name: /Tiles/ }).click();
@@ -346,7 +351,7 @@ test.describe("Section navigation", function describeNavigation(): void {
     page,
   }): Promise<void> {
     await serveExplorerOfTilesMod(page);
-    await page.goto(`${TEST_CATALOG_PREVIEW_URL}/`);
+    await page.goto("/");
     await openModsSection(page);
     const explorer = await findModFrame(page, "Mods");
     await markFrame(explorer);
@@ -384,7 +389,7 @@ test.describe("Active section", function describeActiveSection(): void {
     page,
   }): Promise<void> {
     await serveExplorerOfTilesMod(page);
-    await page.goto(`${TEST_CATALOG_PREVIEW_URL}/`);
+    await page.goto("/");
     await openModsSection(page);
     const explorer = await findModFrame(page, "Mods");
     await explorer.getByRole("button", { name: /Tiles/ }).click();
@@ -1041,10 +1046,6 @@ test.describe(
   },
 );
 
-const NOBEL_MAP_MOSAIC_LINK =
-  "/#/run?mosaic=./samples/mosaics/nobel_laureates_map.yaml";
-const MAP_MOSAIC_TITLE = "Nobel laureates on the map";
-
 /** The viewport's height in the compact viewports' scenarios. */
 const COMPACT_HEIGHT = 800;
 
@@ -1067,11 +1068,18 @@ async function resizeWindowTo(
   await page.setViewportSize({ width, height: COMPACT_HEIGHT });
 }
 
-/** Opens the app on the Nobel map mosaic, and waits for its mosaic capsule. */
-async function openNobelMap(page: Page): Promise<void> {
-  await page.goto(NOBEL_MAP_MOSAIC_LINK);
+/**
+ * Opens the app on Pinned items, a mosaic of the test catalog whose three
+ * capsules fit beside the icon rail on an 860px window, and waits for its
+ * mosaic capsule.
+ */
+async function openCompactMosaic(page: Page): Promise<void> {
+  await serveTestCatalog(page);
+  await page.goto(`/${PINNED_MOSAIC_HASH}`);
   await expect(
-    stageBar(page).getByRole("button", { name: `Mosaic: ${MAP_MOSAIC_TITLE}` }),
+    stageBar(page).getByRole("button", {
+      name: `Mosaic: ${PINNED_MOSAIC_TITLE}`,
+    }),
   ).toBeVisible();
 }
 
@@ -1081,7 +1089,7 @@ async function expectThreeCapsules(page: Page): Promise<void> {
   for (const name of [
     /^Mod: /,
     /^Collection: /,
-    `Mosaic: ${MAP_MOSAIC_TITLE}`,
+    `Mosaic: ${PINNED_MOSAIC_TITLE}`,
   ]) {
     await expect(stageBar(page).getByRole("button", { name })).toBeVisible();
   }
@@ -1143,7 +1151,7 @@ test.describe("Compact viewports", function describeCompact(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize({ width: 1280, height: COMPACT_HEIGHT });
-    await openNobelMap(page);
+    await openCompactMosaic(page);
     await expect(sidebar(page)).toHaveAttribute("data-state", "expanded");
     const frame = await findVisibleFrame(page);
     await markFrame(frame);
@@ -1161,7 +1169,7 @@ test.describe("Compact viewports", function describeCompact(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize({ width: 767, height: COMPACT_HEIGHT });
-    await openNobelMap(page);
+    await openCompactMosaic(page);
     await startLayoutWatch(page);
 
     await resizeWindowTo(page, 984, 1);
@@ -1178,7 +1186,7 @@ test.describe("Compact viewports", function describeCompact(): void {
   }): Promise<void> {
     await page.setViewportSize({ width: 860, height: COMPACT_HEIGHT });
 
-    await openNobelMap(page);
+    await openCompactMosaic(page);
 
     await expect(sidebar(page)).toHaveAttribute("data-state", "collapsed");
     await expectThreeCapsules(page);
@@ -1188,7 +1196,7 @@ test.describe("Compact viewports", function describeCompact(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize({ width: 860, height: COMPACT_HEIGHT });
-    await openNobelMap(page);
+    await openCompactMosaic(page);
     const frame = await findVisibleFrame(page);
     await markFrame(frame);
     await page.evaluate(blurActiveElement);

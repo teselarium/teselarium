@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 import {
   expectNoIssues,
@@ -163,7 +163,7 @@ async function expectPassingReport(report: Locator): Promise<void> {
 
 test.describe(
   "Books by Nobel laureates",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeBooksMosaic(): void {
     test("Open the books", async function opensBooks({ page }): Promise<void> {
       await page.setViewportSize({ width: 1600, height: 900 });
@@ -213,7 +213,7 @@ const OPEN_LIBRARY_COVER_URL =
 
 test.describe(
   "The books' sites for another mod",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeBooksSites(): void {
     test("Covers kept for another mod", async function keepsCovers({
       page,
@@ -236,7 +236,7 @@ test.describe(
 
 test.describe(
   "Nobel laureates on the map",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeMapMosaic(): void {
     test("Every laureate reaches the map", async function placesLaureates({
       page,
@@ -285,7 +285,7 @@ test.describe(
 
 test.describe(
   "The mosaic viewer opens the laureates' map",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeViewerOpensMap(): void {
     test("Open the mosaic", async function opensMapFromViewer({
       page,
@@ -314,7 +314,7 @@ test.describe(
 
 test.describe(
   "The sample mosaics pass their checks",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeSampleChecks(): void {
     test("Check the laureates' map", async function checksMapMosaic({
       page,
