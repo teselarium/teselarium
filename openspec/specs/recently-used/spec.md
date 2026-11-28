@@ -10,8 +10,8 @@ Remembers the mods, collections and mosaics the user tried in combination sandbo
 For a sandbox opened from a mosaic, a collection or a tile, the app SHALL record as recently used its mod once the mod file is loaded, its collection once the collection file is loaded, and its mosaic once the mosaic file is loaded, and its combination as "Tried combinations are recorded" says. Tiles, the mosaic named by `sites`, and sandboxes opened from a mod link without a collection or tile SHALL NOT be recorded. A recently used mod, collection or mosaic that the catalog does not list, and every recently used combination, is what the stage bar's lists mark as tried recently and not saved in the app.
 
 #### Scenario: Run link with a collection
-- **WHEN** the user opens a run link with a mod outside the catalog and the laureates' collection
-- **THEN** that mod and the laureates' collection are recently used
+- **WHEN** the user opens a run link with a mod outside the catalog and a collection
+- **THEN** that mod and that collection are recently used
 
 #### Scenario: Explorer not recorded
 - **WHEN** the user opens Mods, whose mod explorer runs without a collection
@@ -33,8 +33,8 @@ Each kind, mods, collections, mosaics and combinations, SHALL keep at most 10 en
 - **THEN** the oldest of the ten is no longer recently used
 
 #### Scenario: Combination tried again
-- **WHEN** the user tried Flashcards with collection A, then Book List with collection A, then Flashcards with collection A again
-- **THEN** the recently used combinations are Flashcards with A, then Book List with A
+- **WHEN** the user tried mod M with collection A, then mod N with collection A, then M with collection A again
+- **THEN** the recently used combinations are M with A, then N with A
 
 ### Requirement: Recently used is remembered
 Recently used entries SHALL be kept in the app's storage, under a key that no mod storage slot can use, and restored when the app is opened again. A stored entry that is not a valid source, or a combination without a valid mod and collection source, SHALL be ignored and dropped. When the storage cannot be read or written, recently used SHALL still work until the page is closed.
@@ -44,7 +44,7 @@ Recently used entries SHALL be kept in the app's storage, under a key that no mo
 - **THEN** the stage bar's mod list still holds that mod, marked with the ring
 
 #### Scenario: Combinations kept after a reload
-- **WHEN** the user tried Flashcards with the laureates' collection and reloads the app page
+- **WHEN** the user tried a mod with a collection that no mosaic pairs it with, and reloads the app page
 - **THEN** the mosaic list still holds that "Unsaved combination", marked with the ring
 
 #### Scenario: Stored before combinations were recorded
@@ -63,26 +63,26 @@ Clearing recently used SHALL drop every entry of the four kinds at once, from th
 - **THEN** no entry is marked with the ring, and the mod outside the catalog is not listed
 
 #### Scenario: Combinations cleared
-- **WHEN** the user tried Flashcards with the laureates' collection, clears recently used in Settings, and opens the mosaic list of "Books by Nobel laureates"
+- **WHEN** the user tried a mod with a collection that no mosaic pairs it with, clears recently used in Settings, and opens the mosaic list of a mosaic
 - **THEN** the list holds no "Unsaved combination"
 
 ### Requirement: Tried combinations are recorded
 For a sandbox opened with a collection and not from a mosaic, the app SHALL record its mod and collection as a recently used combination once both the mod file and the collection file are loaded, with `sites` or without. A sandbox opened with a tile or without a collection SHALL NOT record a combination. Two combinations SHALL be the same when their mods and their collections have the same resolved sources.
 
 #### Scenario: Tried pair
-- **WHEN** a run link opens Flashcards with the laureates' collection
-- **THEN** Flashcards with the laureates' collection is a recently used combination
+- **WHEN** a run link opens a mod with a collection
+- **THEN** that mod with that collection is a recently used combination
 
 #### Scenario: Mosaic not recorded as a combination
-- **WHEN** the user opens "Nobel laureates on the map"
+- **WHEN** the user opens a mosaic
 - **THEN** no combination is recorded
 
 #### Scenario: Mod without a collection
-- **WHEN** the user chooses "None" in the collection list of a Flashcards sandbox
+- **WHEN** the user chooses "None" in the collection list of a sandbox with a collection
 - **THEN** no combination is recorded for the new sandbox
 
 #### Scenario: Collection that fails to load
-- **WHEN** a run link opens Flashcards with a collection that answers HTTP 404
+- **WHEN** a run link opens a mod with a collection that answers HTTP 404
 - **THEN** no combination is recorded
 
 ### Requirement: Removed user mosaics are forgotten

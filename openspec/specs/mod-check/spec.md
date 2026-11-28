@@ -62,7 +62,7 @@ The report SHALL be plain data with `source` (the resolved mod file address, or 
 - **THEN** the report's status is `"fail"`, its tests list `lists books` with status `"fail"`, and it has a `test` error whose message names `lists books`
 
 #### Scenario: Plain data
-- **WHEN** the sample mod is checked and a structured clone of the report is made
+- **WHEN** a mod is checked and a structured clone of the report is made
 - **THEN** the clone deep-equals the report
 
 ### Requirement: Bundle check

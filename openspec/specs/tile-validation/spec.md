@@ -163,7 +163,7 @@ The system SHALL NOT change the tile it validates, whatever the outcome. It SHAL
 The system SHALL let one tile validator check any number of tiles, in any order, and the result for a tile SHALL NOT depend on the tiles checked before it.
 
 #### Scenario: Matching tile after a tile that does not match
-- **WHEN** a tile without `country` is validated with the book validator, and then the Kallocain sample tile is validated with the same validator
+- **WHEN** a tile without `country` is validated with the book validator, and then the Kallocain fixture tile is validated with the same validator
 - **THEN** the first validation fails and the second returns `"book"`
 
 #### Scenario: Two errors from one validator

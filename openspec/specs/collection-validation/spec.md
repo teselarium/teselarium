@@ -10,7 +10,7 @@ Validates every tile of a loaded tile collection with a tile validator, adding t
 The system SHALL validate each tile of a tile collection with a tile validator and return a new tile collection with the same `source`, `name` and `description`, and the same tiles in the same order.
 
 #### Scenario: Validate the sample collection
-- **WHEN** the sample collection loaded from `fixtures/tiles/books_collection.yaml` is validated with the validator built from `fixtures/types/book.md`
+- **WHEN** the books fixture collection loaded from `fixtures/tiles/books_collection.yaml` is validated with the validator built from `fixtures/types/book.md`
 - **THEN** the result has the collection's source, name and description
 - **AND** tiles has the three tiles in the same order, each with types `["book"]`
 - **AND** issues is an empty list
@@ -58,7 +58,7 @@ The system SHALL keep the collection's existing issues, in their order, and SHAL
 The system SHALL return, when it validates its own result again with the same validator, a collection that deep-equals that result. It SHALL NOT add a type name a tile already has, nor an issue equal to an existing one (same level, source and message).
 
 #### Scenario: Validate the sample collection twice
-- **WHEN** the sample collection is validated with the book validator, and the result is validated again with the same validator
+- **WHEN** the books fixture collection is validated with the book validator, and the result is validated again with the same validator
 - **THEN** the second result deep-equals the first, and each tile's types is `["book"]`
 
 #### Scenario: Tile that does not match, validated twice
@@ -69,7 +69,7 @@ The system SHALL return, when it validates its own result again with the same va
 The system SHALL let a collection be validated with several validators in turn. Each validator SHALL add its own type name to the tiles that match it, and its own warning to the tiles that do not.
 
 #### Scenario: Two types that match
-- **WHEN** the sample collection is validated with the book validator, and the result is validated with a validator whose `simple_event` type requires only `title` and `date`
+- **WHEN** the books fixture collection is validated with the book validator, and the result is validated with a validator whose `simple_event` type requires only `title` and `date`
 - **THEN** each tile's types is `["book", "simple_event"]`
 
 #### Scenario: Two types that do not match
@@ -81,13 +81,13 @@ The system SHALL let a collection be validated with several validators in turn. 
 The system SHALL leave the collection it validates unchanged, and SHALL return a collection that does not share objects with it. The result SHALL be plain data.
 
 #### Scenario: Input unchanged
-- **WHEN** the sample collection is validated with the book validator
+- **WHEN** the books fixture collection is validated with the book validator
 - **THEN** the input collection deep-equals a copy taken before validation, and its tiles still have types `[]`
 
 #### Scenario: Result independent of the input
-- **WHEN** the sample collection is validated and the first tile of the result has its metadata.title changed
+- **WHEN** the books fixture collection is validated and the first tile of the result has its metadata.title changed
 - **THEN** the first tile of the input collection still has its original metadata.title
 
 #### Scenario: Structured clone of the result
-- **WHEN** the sample collection is validated and a structured clone of the result is made
+- **WHEN** the books fixture collection is validated and a structured clone of the result is made
 - **THEN** the clone deep-equals the result
