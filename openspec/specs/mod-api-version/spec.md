@@ -21,7 +21,7 @@ The app SHALL have one mod API version, a semver version that covers the engine 
 The mount context SHALL have `api` with `version`, the app's mod API version as a string.
 
 #### Scenario: Sample mod reads the version
-- **WHEN** the sample book list mod is mounted
+- **WHEN** a mod whose `api` range matches the app's mod API version is mounted
 - **THEN** its mount context's `api` has exactly one property, `version`, which is the app's mod API version
 
 #### Scenario: Mod without a range reads the version
@@ -29,7 +29,7 @@ The mount context SHALL have `api` with `version`, the app's mod API version as 
 - **THEN** the mod's mount context's `api.version` is the app's mod API version
 
 #### Scenario: Plain data
-- **WHEN** the mount context of the sample book list mod is built and a structured clone of its `api` is made
+- **WHEN** the mount context of a mod is built and a structured clone of its `api` is made
 - **THEN** the clone deep-equals the context's `api`
 
 ### Requirement: Ranges follow npm's semver rules
@@ -102,8 +102,8 @@ When the user presses "Cancel" or closes the dialog with Escape, the sandbox SHA
 The result of `mods.inspect` SHALL also have `api`, the mod's range or `null` when it declares none, and `apiCompatible`: `true` when the range matches the app's mod API version, `false` when it does not, and `null` when there is no range. Inspecting SHALL NOT show the dialog.
 
 #### Scenario: Inspect the sample mod
-- **WHEN** a mod with `open` granted for the app's origin inspects the sample book list mod
-- **THEN** the result has `api` `"^0.2.0"` and `apiCompatible` `true`
+- **WHEN** a mod with `open` granted for the app's origin inspects a mod whose `api` range matches the app's mod API version
+- **THEN** the result has that range as `api` and `apiCompatible` `true`
 
 #### Scenario: Inspect a mod for another API
 - **WHEN** a mod with `open` granted for the app's origin inspects a mod with `api: "^0.3.0"`

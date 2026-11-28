@@ -10,7 +10,7 @@ Gives every running mod the app's theme: the color scheme and the resolved token
 The mount context SHALL have `theme` with `colorScheme` (`"light"` or `"dark"`) and `tokens`, a mapping from each theme token name to its value for that color scheme. The theme SHALL be the one current when the mod's frame connects, not when the mod started loading.
 
 #### Scenario: Dark mount context
-- **WHEN** the color scheme is `dark` and the sample book list mod is opened
+- **WHEN** the color scheme is `dark` and a mod is opened
 - **THEN** the context's `theme.colorScheme` is `"dark"` and `theme.tokens["--tes-background"]` is the dark value of `--tes-background`
 
 #### Scenario: Color scheme changed while the mod loads
@@ -18,7 +18,7 @@ The mount context SHALL have `theme` with `colorScheme` (`"light"` or `"dark"`) 
 - **THEN** the context's `theme.colorScheme` is `"dark"`
 
 #### Scenario: Structured clone of the theme
-- **WHEN** the mount context of the sample book list mod is built and a structured clone of its `theme` is made
+- **WHEN** the mount context of a mod is built and a structured clone of its `theme` is made
 - **THEN** the clone deep-equals the context's `theme`
 
 ### Requirement: Theme changed event
