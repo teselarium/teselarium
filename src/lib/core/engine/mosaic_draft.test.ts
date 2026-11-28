@@ -39,7 +39,7 @@ const NAMED_BOOKS_DRAFT = buildDraft([
   `collection: "${NAMED_BOOKS_SOURCE}"`,
   "aliases:",
   '  title: ["name"]',
-  '  country: ["origin"]',
+  '  country: ["birth_country"]',
 ]);
 
 function createTestFetch(): Mock<typeof fetch> {
@@ -100,10 +100,10 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     });
     expect(validation.collectionFields).toEqual([
       "authors",
+      "birth_country",
       "date",
       "genres",
       "name",
-      "origin",
     ]);
     expect(validation.tiles).toEqual({ matching: 1, total: 1 });
     expect(validation.draft).toEqual({
@@ -112,7 +112,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
       mod: SAMPLE_MOD_SOURCE,
       collection: NAMED_BOOKS_SOURCE,
       config: {},
-      aliases: { title: ["name"], country: ["origin"] },
+      aliases: { title: ["name"], country: ["birth_country"] },
       show: [],
     });
   });

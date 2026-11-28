@@ -242,11 +242,10 @@ describe("loadTileCollection", function describeLoadTileCollection(): void {
 
     it("Collection folder", async function loadsCollectionFolder(): Promise<void> {
       const testFetch = createTestFetch();
-      const folderFileUrl =
-        "https://example.org/collections/items/collection.yaml";
+      const folderFileUrl = "https://example.org/tiles/notes/collection.yaml";
       serveTestFile(folderFileUrl, EMPTY_COLLECTION_TEXT);
 
-      const collection = await loadTileCollection("./collections/items", {
+      const collection = await loadTileCollection("./tiles/notes", {
         baseUrl: "https://example.org/",
         fetch: testFetch,
       });

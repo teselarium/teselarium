@@ -539,7 +539,7 @@ describe("mosaic list", function describeMosaicList(): void {
 
     const aliased = findOption(list, ALIASED_MOSAIC_SOURCE);
     expect(aliased).toHaveTextContent("title <- name");
-    expect(aliased).toHaveTextContent("country <- origin");
+    expect(aliased).toHaveTextContent("country <- birth_country");
   });
 
   it("No mosaic for the pair", async function saysNoMosaic(): Promise<void> {

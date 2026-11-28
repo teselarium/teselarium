@@ -177,7 +177,7 @@ The mosaic viewer SHALL have an "Open mosaic" button, its primary action, that s
 When its frame is narrower than 30rem, the collection viewer's tile table and the mod viewer's and mosaic viewer's permission tables SHALL show each row as a block, its values one under the other, without the header row. A tile SHALL show its label, then its address. A permission SHALL show its category and status, then its host, then its reason. No table SHALL be wider than its frame. In a frame 30rem or wider, the tables SHALL keep their columns.
 
 #### Scenario: Collection viewer on a phone
-- **WHEN** the collection viewer shows a collection with a tile named `a_tile_with_a_long_file_name.md` on a 412×915 viewport
+- **WHEN** the collection viewer shows a collection with a tile named `a_tile_with_a_long_name.md` on a 412×915 viewport
 - **THEN** that item shows its label on one line, with its address below it
 - **AND** the viewer's document cannot scroll sideways
 

@@ -458,7 +458,7 @@ export function serveTestMosaic(source: string, mosaicLines: string[]): void {
   testTexts.set(source, `${lines.join("\n")}\n`);
 }
 
-/** Serves a collection of one book whose title is under `name` and whose country is under `origin`. */
+/** Serves a collection of one book whose title is under `name` and whose country is under `birth_country`. */
 export function serveNamedBooks(): void {
   testTexts.set(
     NAMED_BOOKS_SOURCE,
@@ -476,7 +476,7 @@ export function serveNamedBooks(): void {
       'date: "1940-01-01"',
       "authors:",
       '  - "Karin Boye"',
-      'origin: "Sweden"',
+      'birth_country: "Sweden"',
       "genres:",
       '  - "Dystopia"',
     ]),
@@ -485,7 +485,7 @@ export function serveNamedBooks(): void {
 
 /**
  * Serves the mosaic `ALIASED_MOSAIC_SOURCE` of the sample mod with the named
- * books, whose `name` and `origin` its aliases rename to `title` and `country`.
+ * books, whose `name` and `birth_country` its aliases rename to `title` and `country`.
  */
 export function serveAliasedMosaic(): void {
   serveNamedBooks();
@@ -495,6 +495,6 @@ export function serveAliasedMosaic(): void {
     'collection: "../../tiles/named_books"',
     "aliases:",
     '  title: ["name"]',
-    '  country: ["origin"]',
+    '  country: ["birth_country"]',
   ]);
 }

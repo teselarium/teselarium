@@ -15,8 +15,8 @@ import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
 import { readSiteDecisionsSnapshot } from "../settings/site_decisions.ts";
 import { readUserCatalogSnapshot } from "./user_catalog_store.ts";
 
-const SAMPLE_ADDRESS =
-  "https://example.org/samples/mosaics/nobel_laureates_map.yaml";
+/** The address of the mosaic a saved copy was copied from. */
+const COPIED_ADDRESS = "https://example.org/mosaics/notes.yaml";
 const STORED_ADDRESS = "teselarium-browser:///r1/books.yaml";
 const PORTRAITS_HOST = "https://upload.wikimedia.org";
 
@@ -178,7 +178,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
       kind: "catalogSave",
       content: copy,
       address: null,
-      copiedFrom: SAMPLE_ADDRESS,
+      copiedFrom: COPIED_ADDRESS,
     });
 
     const list = await screen.findByRole("list", { name: "Changes" });
@@ -201,7 +201,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
       folder: null,
       path: "laureates_my_way.yaml",
       changedSinceExport: true,
-      copiedFrom: SAMPLE_ADDRESS,
+      copiedFrom: COPIED_ADDRESS,
     });
   });
 

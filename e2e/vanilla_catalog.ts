@@ -31,30 +31,12 @@ export interface VanillaMosaic {
   description: string;
 }
 
-/** A `show` line of a mosaic's permissions. */
-export interface VanillaShowLine {
-  host: string;
-  reason: string;
-}
-
-/** A mod as the mosaic viewer's "Mod" section shows it. */
-export interface VanillaMod {
+/** A mod of the vanilla catalog, as the mod explorer shows it. */
+export interface VanillaCatalogMod {
   title: string;
-  version: string;
-  api: string;
-}
-
-/** A mosaic of the vanilla catalog, with what the mosaic viewer shows of it. */
-export interface VanillaMosaicDetails extends VanillaMosaic {
-  /** Its reference in the catalog, relative to the app's address. */
-  reference: string;
-  /** Its aliases, each field with the names that rename to it. */
-  aliases: Record<string, string[]>;
-  /** The keys of its own config. */
-  configKeys: string[];
-  show: VanillaShowLine[];
-  mod: VanillaMod;
-  collection: VanillaCollection;
+  description: string;
+  /** The path of its mod file below the app's address, e.g. `/samples/mods/a/mod_conf.yaml`. */
+  path: string;
 }
 
 /** The default mosaic of a mod of the vanilla catalog, with that mod's title. */
@@ -164,84 +146,6 @@ async function readCollectionFile(
   return collection;
 }
 
-/** A mod file, or the `mod_conf.yaml` of a mod folder, at `location`. */
-async function readModFile(location: string): Promise<VanillaMod> {
-  const file = resolveFolderFile(location, "mod_conf.yaml");
-  const entry = await readYamlEntry(file, "mod");
-  const mod: VanillaMod = {
-    title: readText(entry, "title", file),
-    version: readText(entry, "version", file),
-    api: readText(entry, "api", file),
-  };
-  return mod;
-}
-
-/** The map under `field` of an entry, or an empty map when it has none. */
-function readMap(
-  entry: Record<string, unknown>,
-  field: string,
-): Record<string, unknown> {
-  const value = entry[field];
-  if (typeof value !== "object" || value === null) {
-    const empty: Record<string, unknown> = {};
-    return empty;
-  }
-  return value as Record<string, unknown>;
-}
-
-/** The `show` lines of a mosaic's permissions. */
-function readShowLines(
-  entry: Record<string, unknown>,
-  file: string,
-): VanillaShowLine[] {
-  const show = readMap(entry, "permissions").show;
-  const lines: VanillaShowLine[] = [];
-  if (!Array.isArray(show)) {
-    return lines;
-  }
-  for (const line of show as Record<string, unknown>[]) {
-    lines.push({
-      host: readText(line, "host", file),
-      reason: readText(line, "reason", file),
-    });
-  }
-  return lines;
-}
-
-async function readMosaicDetails(
-  reference: string,
-): Promise<VanillaMosaicDetails> {
-  const file = resolvePublicFile(reference);
-  const entry = await readYamlEntry(file, "mosaic");
-  const folder = path.dirname(file);
-  const details: VanillaMosaicDetails = {
-    ...(await readMosaic(reference)),
-    reference,
-    aliases: readMap(entry, "aliases") as Record<string, string[]>,
-    configKeys: Object.keys(readMap(entry, "config")),
-    show: readShowLines(entry, file),
-    mod: await readModFile(path.resolve(folder, readText(entry, "mod", file))),
-    collection: await readCollectionFile(
-      path.resolve(folder, readText(entry, "collection", file)),
-    ),
-  };
-  return details;
-}
-
-/**
- * The mosaics the vanilla instance catalog lists, in catalog order, with
- * their aliases, config keys, `show` lines, mod and collection.
- */
-export async function readVanillaMosaicDetails(): Promise<
-  VanillaMosaicDetails[]
-> {
-  const mosaics: VanillaMosaicDetails[] = [];
-  for (const reference of await readCatalogReferences("mosaics")) {
-    mosaics.push(await readMosaicDetails(reference));
-  }
-  return mosaics;
-}
-
 /** The default mosaic of a mod folder of the vanilla catalog, or `null` when it has none. */
 async function readDefaultMosaic(
   reference: string,
@@ -258,6 +162,45 @@ async function readDefaultMosaic(
     modTitle: readText(entry, "title", modFile),
   };
   return defaultMosaic;
+}
+
+/** A mod folder or mod file of the vanilla catalog, as the mod explorer lists it. */
+async function readCatalogMod(reference: string): Promise<VanillaCatalogMod> {
+  const file = resolveFolderFile(resolvePublicFile(reference), "mod_conf.yaml");
+  const entry = await readYamlEntry(file, "mod");
+  const relativePath = path.relative(PUBLIC_DIRECTORY, file);
+  const mod: VanillaCatalogMod = {
+    title: readText(entry, "title", file),
+    description: readText(entry, "description", file),
+    path: `/${relativePath.split(path.sep).join("/")}`,
+  };
+  return mod;
+}
+
+/**
+ * The mods the vanilla instance catalog lists, in catalog order. Each must
+ * be a mod of `public/`: a default mod name cannot be read here.
+ */
+export async function readVanillaMods(): Promise<VanillaCatalogMod[]> {
+  const mods: VanillaCatalogMod[] = [];
+  for (const reference of await readCatalogReferences("mods")) {
+    if (!reference.startsWith("./")) {
+      throw new Error(
+        `Cannot read the vanilla catalog's mod "${reference}": only mods of public/ are read, not default mod names.`,
+      );
+    }
+    mods.push(await readCatalogMod(reference));
+  }
+  return mods;
+}
+
+/** The titles of the mods the vanilla instance catalog lists, in catalog order. */
+export async function readVanillaModTitles(): Promise<string[]> {
+  const titles: string[] = [];
+  for (const mod of await readVanillaMods()) {
+    titles.push(mod.title);
+  }
+  return titles;
 }
 
 /** The mosaics the vanilla instance catalog lists, in catalog order. */

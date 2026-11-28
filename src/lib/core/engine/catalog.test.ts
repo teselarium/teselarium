@@ -275,7 +275,10 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     const recording = buildRecordingFetch();
 
     const catalog = await buildCatalog(
-      buildInstanceCatalog({ mods: [SAMPLE_MOD_SOURCE] }),
+      buildInstanceCatalog({
+        mods: [SAMPLE_MOD_SOURCE],
+        mosaics: [SAMPLE_MOSAIC_SOURCE],
+      }),
       true,
       [STORED_ENTRY],
       recording.fetchOptions,
@@ -283,10 +286,15 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     expect(catalog.mods).toEqual([markInstanceEntry(SAMPLE_MOD_SOURCE)]);
     expect(catalog.mosaics[0]).toMatchObject({
-      listedBy: "default",
+      source: SAMPLE_MOSAIC_SOURCE,
+      listedBy: "instance",
       place: "remote",
     });
     expect(catalog.mosaics[1]).toMatchObject({
+      listedBy: "default",
+      place: "remote",
+    });
+    expect(catalog.mosaics[2]).toMatchObject({
       source: STORED_ENTRY.address,
       listedBy: "user",
       place: "browser",

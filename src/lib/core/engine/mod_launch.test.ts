@@ -906,6 +906,37 @@ function serveSitesMosaic(source: string): void {
   ]);
 }
 
+/** Four `show` lines, as a mosaic of covers from several hosts declares them. */
+const FOUR_SHOW_LINES = [
+  OPEN_LIBRARY_LINE,
+  ARCHIVE_LINE,
+  {
+    category: "show",
+    host: "https://covers.example.net",
+    reason: "Shows the covers",
+  },
+  {
+    category: "show",
+    host: "https://images.example.net",
+    reason: "Shows the images",
+  },
+] as const;
+
+/** Serves a mosaic of the untyped mod at `source` that declares the four `FOUR_SHOW_LINES`. */
+function serveFourLinesMosaic(source: string): void {
+  const lines = [
+    'title: "Covers"',
+    `mod: "${UNTYPED_MOD_SOURCE}"`,
+    "permissions:",
+    "  show:",
+  ];
+  for (const line of FOUR_SHOW_LINES) {
+    lines.push(`    - host: "${line.host}"`);
+    lines.push(`      reason: "${line.reason}"`);
+  }
+  serveTestMosaic(source, lines);
+}
+
 /** A link to the sample mod and collection that names `sites`, as the stage reads `#/run?mod=…&sites=…`. */
 function buildSitesLink(sites: string): RunLink {
   const link: RunLink = {
@@ -936,15 +967,23 @@ describe("Sites of a mosaic", function describeSitesOfMosaic(): void {
     expect(launch.context.config).toEqual({ show_covers: true });
     expect(launch.context.tiles).toHaveLength(3);
     expect(launch.tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(readDirective(launch.policy, "img-src")).toContain(
+      ARCHIVE_LINE.host,
+    );
   });
 
   it("Covers of the books' mosaic for Flashcards", async function grantsSitesLines(): Promise<void> {
-    serveSitesMosaic(SITES_MOSAIC_SOURCE);
+    serveUntypedMod();
+    serveFourLinesMosaic(SITES_MOSAIC_SOURCE);
+    const link: RunLink = {
+      ...buildSitesLink(SITES_MOSAIC_SOURCE),
+      mod: UNTYPED_MOD_SOURCE,
+    };
 
-    const launch = await launchMod(buildSitesLink(SITES_MOSAIC_SOURCE));
+    const launch = await launchMod(link);
 
     expect(launch.context.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION, ARCHIVE_LINE],
+      granted: FOUR_SHOW_LINES,
       denied: [],
     });
     expect(launch.issues).toEqual([]);

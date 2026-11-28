@@ -32,6 +32,7 @@ import {
   visibleSandbox,
 } from "./mod_routes.ts";
 import {
+  buildLabelsCollection,
   buildLabelsMosaicFiles,
   LABELS_COLLECTION_FILE,
   LABELS_COLLECTION_GLOB,
@@ -54,7 +55,9 @@ import {
   TILES_FOLDER_PATH,
   TILES_MOD_REFERENCE,
   TILES_MOSAIC_PATH,
+  TILES_ITEM_TITLES,
   TILES_TITLE,
+  TILES_VERSION,
 } from "./test_mods.ts";
 import {
   currentItem,
@@ -67,11 +70,11 @@ import {
   readVanillaCollections,
   readVanillaDefaultMosaics,
   readVanillaDefaultMosaicTitles,
-  readVanillaMosaicDetails,
+  readVanillaMods,
+  readVanillaModTitles,
   readVanillaMosaics,
   readVanillaMosaicTitles,
 } from "./vanilla_catalog.ts";
-import type { VanillaMosaicDetails } from "./vanilla_catalog.ts";
 import { buildStoredSeedEntry, seedUserCatalog } from "./user_catalog_seeds.ts";
 import type { UserCatalogSeed } from "./user_catalog_seeds.ts";
 import {
@@ -207,50 +210,47 @@ test.describe(
     test(
       "Vanilla explorer lists the sample",
       { tag: "@instance-content" },
-      async function listsBookListSample({ page }): Promise<void> {
+      async function listsCatalogMods({ page }): Promise<void> {
+        const vanillaMods = await readVanillaMods();
         await page.goto(EXPLORER_RUN_LINK);
         const cards = vanillaExplorerCards(page);
 
-        await expect(cards.nth(0).getByRole("heading")).toHaveText("Book List");
-        await expect(cards.nth(0)).toContainText(
-          "A grid of book covers, with a card for each book that shows its details and text.",
-        );
+        await expect(cards).toHaveCount(vanillaMods.length);
+        for (const [index, mod] of vanillaMods.entries()) {
+          await expect(cards.nth(index).getByRole("heading")).toHaveText(
+            mod.title,
+          );
+          await expect(cards.nth(index)).toContainText(mod.description);
+        }
       },
     );
 
     test(
       "Vanilla explorer lists the flashcards sample",
       { tag: "@instance-content" },
-      async function listsFlashcardsSample({ page }): Promise<void> {
+      async function listsNoOtherMod({ page }): Promise<void> {
+        const vanillaTitles = await readVanillaModTitles();
         await page.goto(EXPLORER_RUN_LINK);
         const cards = vanillaExplorerCards(page);
+        await expect(cards).toHaveCount(vanillaTitles.length);
 
-        await expect(cards.getByRole("heading")).toHaveText([
-          "Book List",
-          "Flashcards",
-          "Country Map",
-        ]);
-        await expect(cards.nth(1)).toContainText(
-          "Explore any collection as a table, and study it as question and answer cards.",
-        );
+        for (const title of await cards
+          .getByRole("heading")
+          .allTextContents()) {
+          expect(vanillaTitles).toContain(title);
+        }
       },
     );
 
     test(
       "Vanilla explorer lists the country map sample",
       { tag: "@instance-content" },
-      async function listsCountryMapSample({ page }): Promise<void> {
+      async function listsCatalogOrder({ page }): Promise<void> {
+        const vanillaTitles = await readVanillaModTitles();
         await page.goto(EXPLORER_RUN_LINK);
         const cards = vanillaExplorerCards(page);
 
-        await expect(cards.getByRole("heading")).toHaveText([
-          "Book List",
-          "Flashcards",
-          "Country Map",
-        ]);
-        await expect(cards.nth(2)).toContainText(
-          "Shows any collection on a world map, with a marker per country, a list of its tiles and a card for each one.",
-        );
+        await expect(cards.getByRole("heading")).toHaveText(vanillaTitles);
       },
     );
   },
@@ -265,13 +265,14 @@ test.describe(
       {
         tag: "@instance-content",
       },
-      async function selectsFlashcards({ page }): Promise<void> {
+      async function selectsCatalogMod({ page }): Promise<void> {
+        const [selectedMod] = await readVanillaMods();
         await page.goto(EXPLORER_RUN_LINK);
 
         await expectExplorerOpensMod(
           page,
-          "Flashcards",
-          new URL("/samples/mods/flashcards/mod_conf.yaml", page.url()).href,
+          selectedMod.title,
+          new URL(selectedMod.path, page.url()).href,
         );
       },
     );
@@ -1036,6 +1037,14 @@ async function serveRoutedCollection(route: Route): Promise<void> {
   await route.fulfill({ status: 200, body: ROUTED_COLLECTION_TEXT });
 }
 
+/** Serves the labels mosaic's collection, the test catalog's second collection. */
+async function serveLabelsCollection(route: Route): Promise<void> {
+  await route.fulfill({ status: 200, body: buildLabelsCollection() });
+}
+
+/** The titles of the test catalog's collections, as `serveRoutedCollection` and `serveLabelsCollection` serve them. */
+const TEST_CATALOG_COLLECTION_TITLES = ["Routed collection", "Labelled tiles"];
+
 function collectionExplorerFrame(page: Page): FrameLocator {
   return visibleSandbox(page).frameLocator('iframe[title="Tiles"]');
 }
@@ -1130,27 +1139,28 @@ test.describe(
       await expect(currentItem(page)).toHaveText("Tiles");
     });
 
-    test(
-      "Collection explorer lists collections as cards",
-      { tag: "@instance-content" },
-      async function drawsCollectionCards({ page }): Promise<void> {
-        const [firstCollection] = await readVanillaCollections();
-        await page.goto(COLLECTION_EXPLORER_RUN_LINK);
-        const card = vanillaCollectionCards(page).nth(0);
-        await expect(card.getByRole("heading")).toHaveText(
-          firstCollection.title,
-        );
-        const explorer = await findModFrame(page, "Tiles");
+    test("Collection explorer lists collections as cards", async function drawsCollectionCards({
+      page,
+    }): Promise<void> {
+      await page.route(TILES_COLLECTION_GLOB, serveRoutedCollection);
+      await page.route(LABELS_COLLECTION_GLOB, serveLabelsCollection);
+      await page.goto(COLLECTION_EXPLORER_RUN_LINK);
+      const cards = vanillaCollectionCards(page);
+      await expect(cards.getByRole("heading")).toHaveText(
+        TEST_CATALOG_COLLECTION_TITLES,
+      );
+      const explorer = await findModFrame(page, "Tiles");
+      const cardColor = await explorer.evaluate(readTokenAs, [
+        "--tes-card",
+        "color",
+      ]);
 
-        await expect(card).toHaveCSS(
-          "background-color",
-          await explorer.evaluate(readTokenAs, ["--tes-card", "color"]),
-        );
-        await expect(
-          card.getByRole("button", { name: firstCollection.title }),
-        ).toBeVisible();
-      },
-    );
+      for (const [index, title] of TEST_CATALOG_COLLECTION_TITLES.entries()) {
+        const card = cards.nth(index);
+        await expect(card).toHaveCSS("background-color", cardColor);
+        await expect(card.getByRole("button", { name: title })).toBeVisible();
+      }
+    });
 
     test("Collection explorer shows a failure as an alert", async function drawsFailureAlert({
       page,
@@ -1825,34 +1835,50 @@ test.describe(
   },
 );
 
-function hasAliases(mosaic: VanillaMosaicDetails): boolean {
-  return Object.keys(mosaic.aliases).length > 0;
-}
+/** Where the mosaic viewer tests serve a mosaic of the tiles mod on its three items, with two aliases and a `show` line. */
+const VIEWED_MOSAIC_FILE = "mosaics/viewed.yaml";
 
-function hasConfigWithoutAliases(mosaic: VanillaMosaicDetails): boolean {
-  return mosaic.configKeys.length > 0 && !hasAliases(mosaic);
-}
+/** The title, description and `show` line of the mosaic at `VIEWED_MOSAIC_FILE`. */
+const VIEWED_MOSAIC_TITLE = "Viewed items";
+const VIEWED_MOSAIC_DESCRIPTION = "The tiles mod on its three items, renamed.";
+const VIEWED_MOSAIC_SHOW_LINE = {
+  host: "https://images.example.net",
+  reason: "Shows the item images",
+};
 
-/** The first mosaic of the vanilla catalog that `matches`, which has `property`. */
-async function findVanillaMosaic(
-  matches: (mosaic: VanillaMosaicDetails) => boolean,
-  property: string,
-): Promise<VanillaMosaicDetails> {
-  for (const mosaic of await readVanillaMosaicDetails()) {
-    if (matches(mosaic)) {
-      return mosaic;
-    }
-  }
-  throw new Error(`Expected a mosaic of the vanilla catalog with ${property}`);
-}
+/** The items the mosaic viewer's "Aliases" section shows for the mosaic at `VIEWED_MOSAIC_FILE`. */
+const VIEWED_MOSAIC_ALIAS_ITEMS = ["title ← label", "image ← picture, photo"];
 
-/** The items the mosaic viewer's "Aliases" section shows for a mosaic: `field ← name, name`. */
-function buildAliasItems(mosaic: VanillaMosaicDetails): string[] {
-  const items: string[] = [];
-  for (const [field, names] of Object.entries(mosaic.aliases)) {
-    items.push(`${field} ← ${names.join(", ")}`);
-  }
-  return items;
+/** Where the mosaic viewer tests serve a mosaic of the tiles mod with a config override and no aliases. */
+const COLUMNS_MOSAIC_FILE = "mosaics/columns.yaml";
+
+/** The mosaics at `VIEWED_MOSAIC_FILE` and `COLUMNS_MOSAIC_FILE`, served with `serveTilesMod`. */
+function buildViewedMosaicFiles(): ModFiles {
+  const files: ModFiles = {
+    [VIEWED_MOSAIC_FILE]: [
+      "mosaic:",
+      `  title: "${VIEWED_MOSAIC_TITLE}"`,
+      `  description: "${VIEWED_MOSAIC_DESCRIPTION}"`,
+      '  mod: "../tiles/"',
+      '  collection: "../tiles/item_collection.yaml"',
+      "  aliases:",
+      '    title: ["label"]',
+      '    image: ["picture", "photo"]',
+      "  permissions:",
+      "    show:",
+      `      - host: "${VIEWED_MOSAIC_SHOW_LINE.host}"`,
+      `        reason: "${VIEWED_MOSAIC_SHOW_LINE.reason}"`,
+    ].join("\n"),
+    [COLUMNS_MOSAIC_FILE]: [
+      "mosaic:",
+      '  title: "Eight columns"',
+      '  mod: "../tiles/"',
+      '  collection: "../tiles/item_collection.yaml"',
+      "  config:",
+      "    columns: 8",
+    ].join("\n"),
+  };
+  return files;
 }
 
 function buildMosaicViewerLink(target: string): string {
@@ -1898,88 +1924,77 @@ test.describe(
   "Mosaic viewer",
   { tag: "@frames" },
   function describeMosaicViewer(): void {
-    test(
-      "View the laureates' map",
-      { tag: "@instance-content" },
-      async function viewsLaureatesMap({ page }): Promise<void> {
-        const mosaic = await findVanillaMosaic(hasAliases, "aliases");
-        const tileUrls = recordTileRequests(page);
+    test("View the laureates' map", async function viewsAliasedMosaic({
+      page,
+    }): Promise<void> {
+      await serveTilesMod(page, buildViewedMosaicFiles());
+      const tileUrls = recordTileRequests(page);
+      const reference = `.${APP_ORIGIN_MOD_PATH}${VIEWED_MOSAIC_FILE}`;
 
-        await openMosaicViewer(page, mosaic.reference);
+      await openMosaicViewer(page, reference);
 
-        const viewer = mosaicViewerFrame(page);
-        const card = viewer.getByRole("article");
-        await expect(card.getByRole("heading", { level: 1 })).toHaveText(
-          mosaic.title,
-        );
-        await expect(card).toContainText(mosaic.description);
-        await expect(card).toContainText(
-          new URL(mosaic.reference, page.url()).href,
-        );
-        await expect(
-          mosaicViewerSection(page, "Aliases").getByRole("listitem"),
-        ).toHaveText(buildAliasItems(mosaic));
-        for (const line of mosaic.show) {
-          const permission = mosaicViewerSection(page, "Permissions")
-            .getByRole("row")
-            .filter({ hasText: line.host });
-          await expect(permission).toContainText(line.reason);
-          await expect(permission).toContainText("granted");
-          await expect(permission).not.toContainText("not granted");
-        }
-        expect(tileUrls).toEqual([]);
-      },
-    );
+      const viewer = mosaicViewerFrame(page);
+      const card = viewer.getByRole("article");
+      await expect(card.getByRole("heading", { level: 1 })).toHaveText(
+        VIEWED_MOSAIC_TITLE,
+      );
+      await expect(card).toContainText(VIEWED_MOSAIC_DESCRIPTION);
+      await expect(card).toContainText(new URL(reference, page.url()).href);
+      await expect(
+        mosaicViewerSection(page, "Aliases").getByRole("listitem"),
+      ).toHaveText(VIEWED_MOSAIC_ALIAS_ITEMS);
+      const permission = mosaicViewerSection(page, "Permissions")
+        .getByRole("row")
+        .filter({ hasText: VIEWED_MOSAIC_SHOW_LINE.host });
+      await expect(permission).toContainText(VIEWED_MOSAIC_SHOW_LINE.reason);
+      await expect(permission).toContainText("granted");
+      await expect(permission).not.toContainText("not granted");
+      expect(tileUrls).toEqual([]);
+    });
 
-    test(
-      "Mod and collection of the laureates' map",
-      { tag: "@instance-content" },
-      async function showsLaureatesBundle({ page }): Promise<void> {
-        const mosaic = await findVanillaMosaic(hasAliases, "aliases");
+    test("Mod and collection of the laureates' map", async function showsMosaicBundle({
+      page,
+    }): Promise<void> {
+      await serveTilesMod(page, buildViewedMosaicFiles());
 
-        await openMosaicViewer(page, mosaic.reference);
+      await openMosaicViewer(
+        page,
+        `.${APP_ORIGIN_MOD_PATH}${VIEWED_MOSAIC_FILE}`,
+      );
 
-        const modSection = mosaicViewerSection(page, "Mod");
-        await expect(
-          modSection.getByRole("button", { name: mosaic.mod.title }),
-        ).toBeVisible();
-        await expect(modSection).toContainText(mosaic.mod.version);
-        await expect(modSection).toContainText(mosaic.mod.api);
-        await expect(modSection).toContainText("matches");
-        await expect(modSection).not.toContainText("does not match");
-        const collectionSection = mosaicViewerSection(page, "Collection");
-        await expect(
-          collectionSection.getByRole("button", {
-            name: mosaic.collection.title,
-          }),
-        ).toBeVisible();
-        await expect(collectionSection).toContainText(
-          `${mosaic.collection.tileCount} tiles`,
-        );
-      },
-    );
+      const modSection = mosaicViewerSection(page, "Mod");
+      await expect(
+        modSection.getByRole("button", { name: TILES_TITLE }),
+      ).toBeVisible();
+      await expect(modSection).toContainText(TILES_VERSION);
+      await expect(modSection).toContainText("matches");
+      await expect(modSection).not.toContainText("does not match");
+      const collectionSection = mosaicViewerSection(page, "Collection");
+      await expect(
+        collectionSection.getByRole("button", { name: "Three items" }),
+      ).toBeVisible();
+      await expect(collectionSection).toContainText(
+        `${TILES_ITEM_TITLES.length} tiles`,
+      );
+    });
 
-    test(
-      "View the books mosaic",
-      { tag: "@instance-content" },
-      async function viewsBooksMosaic({ page }): Promise<void> {
-        const mosaic = await findVanillaMosaic(
-          hasConfigWithoutAliases,
-          "a config and no aliases",
-        );
+    test("View the books mosaic", async function viewsConfigOverride({
+      page,
+    }): Promise<void> {
+      await serveTilesMod(page, buildViewedMosaicFiles());
 
-        await openMosaicViewer(page, mosaic.reference);
+      await openMosaicViewer(
+        page,
+        `.${APP_ORIGIN_MOD_PATH}${COLUMNS_MOSAIC_FILE}`,
+      );
 
-        for (const key of mosaic.configKeys) {
-          await expect(mosaicViewerSection(page, "Config")).toContainText(
-            `${key}:`,
-          );
-        }
-        await expect(mosaicViewerSection(page, "Aliases")).toContainText(
-          "(none)",
-        );
-      },
-    );
+      await expect(mosaicViewerSection(page, "Config")).toContainText(
+        "columns: 8",
+      );
+      await expect(mosaicViewerSection(page, "Aliases")).toContainText(
+        "(none)",
+      );
+    });
 
     test("Missing collection", async function showsMissingCollection({
       page,
@@ -2132,9 +2147,34 @@ test.describe(
   },
 );
 
-/** The mosaic viewer's fixture mosaic that declares a permission, which every built app serves. */
-const SHOWN_MOSAIC_REFERENCE =
-  "./default_mods/mosaic_viewer/fixtures/shown_mosaic.yaml";
+/** Where the collection phone test serves a collection with a tile of a long file name. */
+const LONG_NAME_COLLECTION_FILE = "long_names/collection.yaml";
+
+/** The file name of the long-named tile of the collection at `LONG_NAME_COLLECTION_FILE`. */
+const LONG_TILE_NAME = "a_tile_with_a_long_name.md";
+
+/** A collection of two tiles, one with a long file name. The viewer only inspects it, so its tiles are never requested. */
+function buildLongNameCollectionFiles(): ModFiles {
+  const files: ModFiles = {
+    [LONG_NAME_COLLECTION_FILE]: [
+      "collection:",
+      '  title: "Long names"',
+      "  tiles:",
+      '    - path: "./short.md"',
+      `    - path: "./${LONG_TILE_NAME}"`,
+    ].join("\n"),
+  };
+  return files;
+}
+
+/** Opens the mosaic viewer on the two-permissions mosaic, served with the tiles mod. */
+async function openTwoPermissionsMosaic(page: Page): Promise<void> {
+  await serveTilesMod(page, buildTwoPermissionsMosaicFiles());
+  await openMosaicViewer(
+    page,
+    `.${APP_ORIGIN_MOD_PATH}${TWO_PERMISSIONS_MOSAIC_FILE}`,
+  );
+}
 
 /** The collection viewer's fixture collection with laureate-like file names, which every built app serves. */
 const SHOWN_COLLECTION_REFERENCE =
@@ -2183,12 +2223,15 @@ test.describe("Viewer tables stack in a narrow frame", function describeNarrowTa
     page,
   }): Promise<void> {
     await page.setViewportSize(PHONE_VIEWPORT);
-    await page.goto(buildCollectionViewerLink(SHOWN_COLLECTION_REFERENCE));
+    await serveTilesMod(page, buildLongNameCollectionFiles());
+    await page.goto(
+      buildCollectionViewerLink(
+        `.${APP_ORIGIN_MOD_PATH}${LONG_NAME_COLLECTION_FILE}`,
+      ),
+    );
     const viewer = collectionViewerFrame(page);
 
-    const row = viewer
-      .getByRole("row")
-      .filter({ hasText: "2021__abdulrazak_gurnah.md" });
+    const row = viewer.getByRole("row").filter({ hasText: LONG_TILE_NAME });
     const label = row.getByRole("cell").nth(0);
     const address = row.getByRole("cell").nth(1);
     await expect(label).toBeVisible();
@@ -2205,7 +2248,7 @@ test.describe("Viewer tables stack in a narrow frame", function describeNarrowTa
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await openMosaicViewer(page, SHOWN_MOSAIC_REFERENCE);
+    await openTwoPermissionsMosaic(page);
     const viewer = mosaicViewerFrame(page);
     const frame = await findModFrame(page, "Mosaic Viewer");
 
@@ -2239,7 +2282,7 @@ test.describe("Viewer tables stack in a narrow frame", function describeNarrowTa
     page,
   }): Promise<void> {
     await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openMosaicViewer(page, SHOWN_MOSAIC_REFERENCE);
+    await openTwoPermissionsMosaic(page);
     const viewer = mosaicViewerFrame(page);
 
     const table = mosaicViewerSection(page, "Permissions").getByRole("table");
@@ -2258,7 +2301,7 @@ test.describe("Viewer tables stack in a narrow frame", function describeNarrowTa
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await openMosaicViewer(page, SHOWN_MOSAIC_REFERENCE);
+    await openTwoPermissionsMosaic(page);
     const viewer = mosaicViewerFrame(page);
 
     const table = mosaicViewerSection(page, "Permissions").getByRole("table");
@@ -2268,13 +2311,16 @@ test.describe("Viewer tables stack in a narrow frame", function describeNarrowTa
       PERMISSION_COLUMNS,
     );
     const rows = listValueRows(viewer, table);
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(TWO_PERMISSIONS_COUNT);
     await expect(rows.first().getByRole("cell")).toHaveCount(4);
   });
 });
 
 /** Where the separator test serves a mosaic of the tiles mod with two permissions. */
 const TWO_PERMISSIONS_MOSAIC_FILE = "mosaics/two_permissions.yaml";
+
+/** How many `show` permissions the mosaic at `TWO_PERMISSIONS_MOSAIC_FILE` declares. */
+const TWO_PERMISSIONS_COUNT = 2;
 
 /** A mosaic of the tiles mod that declares two `show` permissions, so its table has a row that is not the last. */
 function buildTwoPermissionsMosaicFiles(): ModFiles {

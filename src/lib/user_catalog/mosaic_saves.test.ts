@@ -6,8 +6,8 @@ import type { UserCatalogEntry } from "./index.ts";
 const SAVE_TIME = new Date("2026-11-22T10:00:00.000Z");
 const IMPORT_TIME = "2026-11-20T10:00:00.000Z";
 const STORED_ADDRESS = "teselarium-browser:///r1/maps/nobel_map.yaml";
-const SAMPLE_ADDRESS =
-  "https://example.org/samples/mosaics/nobel_laureates_map.yaml";
+/** The address of the mosaic a saved copy was copied from. */
+const COPIED_ADDRESS = "https://example.org/mosaics/notes.yaml";
 
 function writeDraft(title: string): string {
   const draft = `mosaic:\n  title: "${title}"\n  mod: "https://example.org/samples/mods/country_map"\n`;
@@ -67,7 +67,7 @@ describe("planSave", function describePlanSave(): void {
       draft,
       title: "Laureates, my way",
       entry: null,
-      copiedFrom: SAMPLE_ADDRESS,
+      copiedFrom: COPIED_ADDRESS,
       versions: [],
       now: SAVE_TIME,
       kind: "saved",
@@ -89,7 +89,7 @@ describe("planSave", function describePlanSave(): void {
             addedAt: SAVE_TIME.toISOString(),
             updatedAt: null,
             changedSinceExport: true,
-            copiedFrom: SAMPLE_ADDRESS,
+            copiedFrom: COPIED_ADDRESS,
           },
           syncedAt: null,
         },

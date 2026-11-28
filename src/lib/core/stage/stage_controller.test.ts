@@ -2641,7 +2641,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
       tile: null,
       mosaic: {
         title: "Named books on the shelf",
-        aliases: { title: ["name"], country: ["origin"] },
+        aliases: { title: ["name"], country: ["birth_country"] },
         show: [],
       },
       sites: null,

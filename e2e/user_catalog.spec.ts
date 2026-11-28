@@ -894,6 +894,10 @@ test.describe(
       );
 
       await page.goto(`/${TILES_COLLECTION_RUN_HASH}`);
+      // The stage bar's lists open once the tiles mod runs with its three items.
+      await expect(
+        page.frameLocator('iframe[title="Tiles"]').getByRole("listitem"),
+      ).toHaveCount(3);
       await stageBar(page)
         .getByRole("button", { name: /^Mosaic: / })
         .click();

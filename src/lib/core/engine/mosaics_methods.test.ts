@@ -545,7 +545,7 @@ const NAMED_BOOKS_DRAFT = [
   `  collection: "${NAMED_BOOKS_SOURCE}"`,
   "  aliases:",
   '    title: ["name"]',
-  '    country: ["origin"]',
+  '    country: ["birth_country"]',
   "",
 ].join("\n");
 
