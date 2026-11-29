@@ -1,5 +1,18 @@
 # Teselarium
 
+## 0.2.1
+
+### Patch Changes
+
+- 2ebbdc8: The sidebar has a list of external links, with a GitHub link to the repository, that an instantiation edits in `src/main/sections/external_links.ts`, and the Home and About pages link to the repository.
+- edcd4f4: Two layout checks in the tests no longer fail in Firefox on sub-pixel measurements.
+- 0167f94: The core specs no longer name the shipped samples.
+- 8b86e96: The mod API specs no longer name the shipped samples.
+- 07f556c: The tests no longer depend on the shipped samples, pages and catalog.
+- 813d4b3: Spec scenarios and tests no longer carry the shipped samples' names.
+- 82cc109: Tests check each behavior once, and no test reads instance content from disk.
+- c17d45e: Tests wait for what they check instead of for a fixed time, and flaky tests are skipped with their cause.
+
 ## 0.2.0
 
 ### Minor Changes
