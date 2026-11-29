@@ -57,6 +57,9 @@ The app's interface and the layout of the default and sample mods work on a phon
 - Instance content is what an instance owner may replace: the pages, the samples and the catalog's entries. The default mods, the theme and the icons are parts of the app.
 - The default test runs never read instance content. Their tests serve their own files. Guards fail a test that requests instance content, and a check fails a test file that reads it from disk.
 - A test of the app that uses instance content checks its structure, not its wording. Only the content's own tests, such as a sample's, check what it says. Both are tagged `@instance-content` in e2e, or named `*.instance_content.test.ts` in unit tests, and run only when that content changes, and before a release.
+- Unit tests wait with `vi.waitFor`, `findBy*` or `expect.poll`, never with `setTimeout` or a loop of turns. Code that uses timers is tested with `vi.useFakeTimers()` and files served from memory.
+- E2E tests wait with Playwright's auto-retrying assertions, never with `page.waitForTimeout`. `toPass` retries checks, not actions.
+- Timeouts are set in `playwright.config.ts` and `vite.config.ts`. A test that needs a longer one says why in a comment.
 
 ## OpenSpec changes
 

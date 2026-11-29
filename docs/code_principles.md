@@ -52,3 +52,14 @@ Do not hardcode fixes, search instead for robust solutions that prevents the pro
   release.
 - Run expensive variants (environments, platforms, configurations) only for
   tests whose result depends on them.
+- A test waits for a condition, not for a duration or a number of turns.
+  Every wait is bounded. Bounds are set in one place, with room for a loaded
+  machine.
+- The condition is a sign the action caused: it cannot be true before the
+  action. To prove that something did not happen, a test first waits for a
+  sign that it would have happened by then.
+- A wait that times out says what it waited for.
+- A test owns the time and the state it depends on. A test that uses a fake
+  clock does no real I/O. Tests share no state, and run in any order.
+- A flaky test is a bug. Until it is fixed, it is marked as flaky with its
+  cause, not rerun until it passes.
