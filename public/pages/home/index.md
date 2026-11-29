@@ -1,7 +1,8 @@
 # Teselarium
 
-Modular and reusable knowledge.
+Modular and reusable knowledge for humans and AI.
 
+Teselarium lets you remix knowledge and visualizations with little effort.
 Bring your notes. Choose a visualization. Share the result with a link.
 It all runs in your browser: no server, no account, no platform to subscribe to.
 
