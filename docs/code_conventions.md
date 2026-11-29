@@ -62,6 +62,18 @@ The app's interface and the layout of the default and sample mods work on a phon
 - Timeouts are set in `playwright.config.ts` and `vite.config.ts`. A test that needs a longer one says why in a comment.
 - A flaky test is skipped until it is fixed: with `test.fixme` in e2e and `it.skip` in unit tests, and `// Flaky: <cause>` on the line before, which says what races and what was seen. A skip that gives its reason in the call, such as `test.skip(browserName === "webkit", "<reason>")`, is a platform limit, not a flake. `src/test/flaky_marks.test.ts` fails a skip that has neither.
 
+## Docs
+
+- Each kind of doc has one job. Requirements say what the system does.
+  Design docs say how its parts fit together and why. A glossary defines
+  the domain's words. Guides show how to use it. Reference says what the
+  code exposes. A doc points to another kind instead of repeating it.
+- A doc changes with the code it describes, in the same change. A doc that
+  no longer matches the code is a bug.
+- A comment says why, or what the code cannot say for itself. It does not
+  repeat the code, or a rule that a doc already states: it points to it.
+- A comment that is no longer true is a bug, like a wrong doc.
+
 ## OpenSpec changes
 
 What each artifact of a change must contain, on top of what the OpenSpec schema asks.
