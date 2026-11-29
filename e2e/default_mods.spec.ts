@@ -208,7 +208,7 @@ test.describe(
     });
 
     test(
-      "Vanilla explorer lists the sample",
+      "Vanilla mod explorer lists the catalog's mods",
       { tag: "@instance-content" },
       async function listsCatalogMods({ page }): Promise<void> {
         const vanillaMods = await readVanillaMods();
@@ -226,7 +226,7 @@ test.describe(
     );
 
     test(
-      "Vanilla explorer lists the flashcards sample",
+      "Vanilla mod explorer lists no other mod",
       { tag: "@instance-content" },
       async function listsNoOtherMod({ page }): Promise<void> {
         const vanillaTitles = await readVanillaModTitles();
@@ -243,7 +243,7 @@ test.describe(
     );
 
     test(
-      "Vanilla explorer lists the country map sample",
+      "Vanilla mod explorer keeps the catalog's order",
       { tag: "@instance-content" },
       async function listsCatalogOrder({ page }): Promise<void> {
         const vanillaTitles = await readVanillaModTitles();
@@ -261,7 +261,7 @@ test.describe(
   { tag: "@frames" },
   function describeExplorerVanillaConfig(): void {
     test(
-      "Select the flashcards sample",
+      "Select a mod of the vanilla catalog",
       {
         tag: "@instance-content",
       },
@@ -503,7 +503,7 @@ test.describe(
   "Mod viewer shows the check report",
   { tag: "@frames" },
   function describeViewerReport(): void {
-    test("Sample mod passes", async function showsPassingReport({
+    test("Mod with passing tests", async function showsPassingReport({
       page,
     }): Promise<void> {
       await openViewerForTilesMod(page);
@@ -976,7 +976,7 @@ test.describe(
   { tag: "@frames" },
   function describeCollectionViewer(): void {
     test(
-      "View a sample collection",
+      "View a collection",
       { tag: "@instance-content" },
       async function viewsSampleCollection({ page }): Promise<void> {
         const tileUrls = recordTileRequests(page);
@@ -1067,7 +1067,7 @@ test.describe(
   { tag: "@frames" },
   function describeCollectionExplorer(): void {
     test(
-      "Vanilla explorer lists the Nobel laureates",
+      "Vanilla collection explorer lists the catalog's collections",
       { tag: "@instance-content" },
       async function listsLaureates({ page }): Promise<void> {
         const vanillaCollections = await readVanillaCollections();
@@ -1088,7 +1088,7 @@ test.describe(
     );
 
     test(
-      "Vanilla explorer lists the books after the laureates",
+      "Vanilla collection explorer keeps the catalog's order",
       { tag: "@instance-content" },
       async function listsBooksAfterLaureates({ page }): Promise<void> {
         const titles: string[] = [];
@@ -1653,7 +1653,7 @@ test.describe(
   { tag: "@frames" },
   function describeMosaicExplorer(): void {
     test(
-      "Vanilla explorer lists the sample mosaics",
+      "Vanilla mosaic explorer lists the catalog's mosaics",
       { tag: "@instance-content" },
       async function listsSampleMosaics({ page }): Promise<void> {
         const vanillaMosaics = await readVanillaMosaics();
@@ -1674,7 +1674,7 @@ test.describe(
     );
 
     test(
-      "Only the sample mosaics",
+      "Vanilla mosaic explorer lists no default mosaic",
       { tag: "@instance-content" },
       async function listsOnlySampleMosaics({ page }): Promise<void> {
         const vanillaTitles = await readVanillaMosaicTitles();
@@ -1924,7 +1924,7 @@ test.describe(
   "Mosaic viewer",
   { tag: "@frames" },
   function describeMosaicViewer(): void {
-    test("View the laureates' map", async function viewsAliasedMosaic({
+    test("View a mosaic with aliases", async function viewsAliasedMosaic({
       page,
     }): Promise<void> {
       await serveTilesMod(page, buildViewedMosaicFiles());
@@ -1952,7 +1952,7 @@ test.describe(
       expect(tileUrls).toEqual([]);
     });
 
-    test("Mod and collection of the laureates' map", async function showsMosaicBundle({
+    test("Mod and collection of a mosaic", async function showsMosaicBundle({
       page,
     }): Promise<void> {
       await serveTilesMod(page, buildViewedMosaicFiles());
@@ -2728,7 +2728,7 @@ async function readChangedBadgeContrast(page: Page): Promise<number> {
 }
 
 test.describe("Editing mosaics in the viewer", function describeEditing(): void {
-  test("Edit a copy of a sample", async function savesEditedCopy({
+  test("Edit a copy of a catalog mosaic", async function savesEditedCopy({
     page,
   }): Promise<void> {
     const viewer = await openPinnedCopy(page);
@@ -2891,7 +2891,7 @@ async function saveDownload(
 }
 
 test.describe("Exporting and downloading mosaics", function describeExplorerExport(): void {
-  test("Download a sample from the explorer", async function downloadsFromCard({
+  test("Download a catalog mosaic from the explorer", async function downloadsFromCard({
     page,
   }): Promise<void> {
     await serveTestCatalog(page);

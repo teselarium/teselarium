@@ -13,13 +13,13 @@ import {
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_REFERENCE,
   ALIASED_MOSAIC_SOURCE,
   APP_ORIGIN,
   buildProbeDecision,
-  buildSampleCoversDecision,
+  buildBookListCoversDecision,
   COVER_BOOK_COLLECTION_SOURCE,
   COVER_BOOK_IMAGE_URL,
   FOUR_BOOKS_SOURCE,
@@ -33,11 +33,11 @@ import {
   OTHER_APP_ORIGIN,
   PROBE_CONNECT_PERMISSION,
   PROBE_MOD_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
   serveAliasedMosaic,
   serveCoverBook,
   serveFourBooks,
@@ -48,7 +48,7 @@ import {
   serveUntypedMod,
   TEST_DEFAULTS,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   buildTypeText,
   fetchTestFile,
@@ -325,11 +325,11 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
   it("is loading, then running with the launch's issues", async function launches(): Promise<void> {
     const spied = buildServices(
       OTHER_APP_ORIGIN,
-      createMemorySiteDecisions([buildSampleCoversDecision(false)]),
+      createMemorySiteDecisions([buildBookListCoversDecision(false)]),
     );
 
     const runtime = launchSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied.services,
     );
 
@@ -337,7 +337,7 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     expect(spied.onChange).not.toHaveBeenCalled();
     await runtime.settled;
     expect(runtime.status).toBe("running");
-    expect(runtime.launch?.mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(runtime.launch?.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(readIssues(runtime)).toHaveLength(1);
     expect(readIssues(runtime)[0].message).toContain("Permission not granted");
     expect(spied.onChange).toHaveBeenCalledOnce();
@@ -347,11 +347,11 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     serveFourBooks();
     const spied = buildServices(
       OTHER_APP_ORIGIN,
-      createMemorySiteDecisions([buildSampleCoversDecision(false)]),
+      createMemorySiteDecisions([buildBookListCoversDecision(false)]),
     );
 
     const runtime = launchSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied.services,
     );
     await runtime.settled;
@@ -366,11 +366,11 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     expect(messages[1].id).toBeGreaterThan(messages[0].id);
   });
 
-  it("Sample collection", async function notifiesLoadedCollection(): Promise<void> {
+  it("Collection of three tiles", async function notifiesLoadedCollection(): Promise<void> {
     const spied = buildServices();
 
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, SAMPLE_COLLECTION_REFERENCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, BOOKS_COLLECTION_REFERENCE),
       spied,
     );
 
@@ -378,18 +378,18 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     expect(notifications).toHaveLength(1);
     expect(notifications[0]).toMatchObject({
       producer: "app",
-      source: SAMPLE_COLLECTION_SOURCE,
+      source: BOOKS_COLLECTION_SOURCE,
       text: "Loaded the collection: the mod received 3 tiles.",
     });
     expect(runtime.launch?.context.issues).toEqual([]);
-    expect(runtime.tilesLocation).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(runtime.tilesLocation).toBe(BOOKS_COLLECTION_SOURCE);
   });
 
   it("No collection", async function notifiesNothingWithoutCollection(): Promise<void> {
     const spied = buildServices();
 
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
 
@@ -401,7 +401,7 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     serveFourBooks();
     const spied = buildServices();
     const runtime = launchSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied.services,
     );
     await runtime.settled;
@@ -489,7 +489,7 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     const spied = buildServices();
 
     const runtime = launchSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, MISSING_COLLECTION_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, MISSING_COLLECTION_SOURCE),
       spied.services,
     );
     await runtime.settled;
@@ -548,7 +548,7 @@ describe("launchSandbox", function describeLaunchSandbox(): void {
     const spied = buildServices();
 
     const runtime = launchSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied.services,
     );
     stopSandbox(runtime, null);
@@ -575,7 +575,7 @@ async function settleSandbox(
 describe("Site consent question", function describeSiteConsentQuestion(): void {
   it("asks nothing for a mod from the app's origin", async function startsAppOriginMod(): Promise<void> {
     const runtime = await settleSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       buildServices(),
     );
 
@@ -598,7 +598,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
   it("asks nothing for a foreign mod whose every permission is decided", async function startsDecidedMod(): Promise<void> {
     serveProbeMod(true);
     const siteDecisions = createMemorySiteDecisions([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ]);
 
@@ -609,7 +609,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
 
     expect(runtime.status).toBe("running");
     expect(runtime.launch?.context.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION],
+      granted: [BOOK_LIST_COVERS_PERMISSION],
       denied: [PROBE_CONNECT_PERMISSION],
     });
   });
@@ -617,7 +617,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
   it("asks about the undecided lines before the launch exists", async function asksForeignMod(): Promise<void> {
     serveProbeMod(true);
     const siteDecisions = createMemorySiteDecisions([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
     const spied = buildServices(APP_ORIGIN, siteDecisions);
 
@@ -650,7 +650,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
     expect(runtime.status).toBe("asking");
     expect(runtime.question).toBe("sites");
     expect(runtime.consentLines).toEqual([
-      { ...SAMPLE_COVERS_PERMISSION, subject: "mod" },
+      { ...BOOK_LIST_COVERS_PERMISSION, subject: "mod" },
     ]);
   });
 
@@ -700,7 +700,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
     expect(runtime.status).toBe("running");
     expect(runtime.question).toBeNull();
     expect(runtime.launch?.context.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION],
+      granted: [BOOK_LIST_COVERS_PERMISSION],
       denied: [PROBE_CONNECT_PERMISSION],
     });
     expect(runtime.launch?.policy).toContain("https://upload.wikimedia.org");
@@ -728,7 +728,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
     expect(runtime.status).toBe("running");
     expect(runtime.launch?.context.permissions.granted).toEqual([]);
     expect(spied.siteDecisions.decisions).toEqual([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, false),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, false),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ]);
   });
@@ -795,7 +795,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
 
     expect(reopened.status).toBe("running");
     expect(reopened.launch?.context.permissions.granted).toEqual([
-      SAMPLE_COVERS_PERMISSION,
+      BOOK_LIST_COVERS_PERMISSION,
     ]);
   });
 
@@ -812,7 +812,7 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
     expect(runtime.status).toBe("running");
     expect(runtime.launch?.context.permissions).toEqual({
       granted: [],
-      denied: [SAMPLE_COVERS_PERMISSION],
+      denied: [BOOK_LIST_COVERS_PERMISSION],
     });
     expect(spied.siteDecisions.decisions).toEqual([]);
   });
@@ -872,7 +872,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("connects a session and adds its issues to the runtime", async function connectsSession(): Promise<void> {
     const spied = buildServices();
     const { runtime, modPort } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
     spied.onChange.mockClear();
@@ -888,7 +888,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
     expect(readIssues(runtime)).toEqual([
       {
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "The mod could not be mounted: map failed",
       },
     ]);
@@ -898,7 +898,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("passes ui.confirm to onRequestAction with the runtime's id", async function asksWithId(): Promise<void> {
     const spied = buildServices();
     const { modPort, received } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
 
@@ -922,7 +922,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("Default source", async function notifiesWithModSource(): Promise<void> {
     const spied = buildServices();
     const { runtime, modPort, received } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
     spied.onChange.mockClear();
@@ -934,7 +934,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
     expect(readSandboxMessages(runtime).at(-1)).toMatchObject({
       level: "info",
       producer: "mod",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       text: "Saved",
     });
     expect(spied.onChange).toHaveBeenCalledOnce();
@@ -945,7 +945,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime, modPort } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
 
@@ -970,7 +970,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime, modPort } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
     const tileIssues = readSandboxMessages(runtime).filter(isWarning);
@@ -1021,7 +1021,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("connects only once", async function connectsOnce(): Promise<void> {
     const spied = buildServices();
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
     const session = runtime.session;
@@ -1038,13 +1038,13 @@ describe("stopSandbox", function describeStopSandbox(): void {
   it("Mod navigates its frame", async function stopsWithIssue(): Promise<void> {
     const spied = buildServices();
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
 
     stopSandbox(runtime, {
       level: "error",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message: "The mod left its page and was stopped.",
     });
 
@@ -1053,7 +1053,7 @@ describe("stopSandbox", function describeStopSandbox(): void {
     expect(readIssues(runtime)).toEqual([
       {
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "The mod left its page and was stopped.",
       },
     ]);
@@ -1062,7 +1062,7 @@ describe("stopSandbox", function describeStopSandbox(): void {
   it("stops without an issue", async function stopsQuietly(): Promise<void> {
     const spied = buildServices();
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
 
@@ -1089,7 +1089,7 @@ describe("Mosaic sandboxes", function describeMosaicSandboxes(): void {
     await runtime.settled;
     expect(runtime.status).toBe("running");
     expect(runtime.loadedMosaic?.source).toBe(ALIASED_MOSAIC_SOURCE);
-    expect(runtime.modReference).toBe(SAMPLE_MOD_SOURCE);
+    expect(runtime.modReference).toBe(BOOK_LIST_MOD_SOURCE);
     expect(runtime.tilesLocation).toBe(NAMED_BOOKS_SOURCE);
     expect(runtime.launch?.context.mosaic?.source).toBe(ALIASED_MOSAIC_SOURCE);
   });
@@ -1167,13 +1167,13 @@ function serveCoversMosaic(source: string): void {
   ]);
 }
 
-/** A sandbox of the sample mod and collection whose link names `sites`. */
+/** A sandbox of the book list fixture and the books fixture collection whose link names `sites`. */
 function buildSitesSandbox(sites: string): StageSandbox {
   const sandbox: StageSandbox = {
-    ...buildSandbox(SAMPLE_MOD_REFERENCE, SAMPLE_COLLECTION_REFERENCE),
+    ...buildSandbox(BOOK_LIST_MOD_REFERENCE, BOOKS_COLLECTION_REFERENCE),
     link: {
-      mod: SAMPLE_MOD_REFERENCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
       tile: null,
       sites,
       params: {},
@@ -1225,11 +1225,11 @@ describe("Sites sandboxes", function describeSitesSandboxes(): void {
 
     expect(runtime.status).toBe("running");
     expect(runtime.loadedMosaic).toBeNull();
-    expect(runtime.modReference).toBe(SAMPLE_MOD_SOURCE);
-    expect(runtime.tilesLocation).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(runtime.modReference).toBe(BOOK_LIST_MOD_SOURCE);
+    expect(runtime.tilesLocation).toBe(BOOKS_COLLECTION_SOURCE);
     expect(runtime.launch?.context.mosaic).toBeNull();
     expect(runtime.launch?.context.permissions.granted).toEqual([
-      SAMPLE_COVERS_PERMISSION,
+      BOOK_LIST_COVERS_PERMISSION,
       OPEN_LIBRARY_LINE,
     ]);
   });
@@ -1287,7 +1287,7 @@ describe("Sites sandboxes", function describeSitesSandboxes(): void {
     expect(runtime.status).toBe("running");
     expect(runtime.question).toBeNull();
     expect(runtime.launch?.context.permissions.granted).toEqual([
-      SAMPLE_COVERS_PERMISSION,
+      BOOK_LIST_COVERS_PERMISSION,
       OPEN_LIBRARY_LINE,
     ]);
   });
@@ -1345,7 +1345,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime, received } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
     expect(readIssues(runtime)).toHaveLength(1);
@@ -1372,7 +1372,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime, received } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
     testTexts.set(
@@ -1398,7 +1398,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
     testTexts.delete(FOUR_BOOKS_SOURCE);
@@ -1415,7 +1415,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
     markSandboxMessagesRead(runtime, "warning");
@@ -1438,7 +1438,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveCoverBook();
     const spied = buildServices();
     const { runtime, received } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, COVER_BOOK_COLLECTION_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, COVER_BOOK_COLLECTION_SOURCE),
       spied,
     );
 
@@ -1456,7 +1456,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveFourBooks();
     const spied = buildServices();
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
     testTexts.delete(FOUR_BOOKS_SOURCE);
@@ -1536,7 +1536,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     const spied = buildServices();
     const fetchSpy = vi.fn<typeof fetch>(fetchTestFile);
     const { runtime } = await startSandbox(
-      buildSandbox(SAMPLE_MOD_REFERENCE, null),
+      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
     spied.services.fetchOptions = { baseUrl: APP_BASE_URL, fetch: fetchSpy };

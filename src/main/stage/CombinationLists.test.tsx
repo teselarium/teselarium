@@ -22,22 +22,22 @@ import type {
 import { FakeHistory } from "../../test/fake_history.ts";
 import { createMemorySiteDecisions } from "../../test/memory_site_decisions.ts";
 import { createMemoryStorage } from "../../test/memory_storage.ts";
-import { APP_BASE_URL } from "../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_SOURCE,
   APP_ORIGIN,
   NAMED_BOOKS_SOURCE,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_REFERENCE,
-  SAMPLE_MOSAIC_SOURCE,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_REFERENCE,
+  BOOKS_MOSAIC_SOURCE,
   serveAliasedMosaic,
   serveUntypedMod,
   TEST_NPM_HOST,
   UNTYPED_MOD_SOURCE,
-} from "../../test/sample_mods.ts";
+} from "../../test/fixture_mods.ts";
 import { fetchTestFile, testTexts } from "../../test/test_files.ts";
 import {
   buildTestCombinations,
@@ -58,7 +58,7 @@ import {
 } from "../../lib/core/combinations/index.ts";
 import type { CombinationCatalog } from "../../lib/core/combinations/index.ts";
 import { readStageCatalog } from "../../lib/core/stage/index.ts";
-import { FIXTURES_BASE_URL } from "../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import { createTestUserCatalog } from "../../test/test_user_catalog.ts";
 import { createListChoices } from "./list_choices.ts";
 import { SETTLE_INTERVAL_MS } from "./list_settling.ts";
@@ -84,9 +84,9 @@ const LIST_ROUTING: StageRouting = {
 
 /** Two mods, two collections and a mosaic of each collection with the book list. */
 const LIST_INSTANCE_CATALOG = {
-  mods: [SAMPLE_MOD_SOURCE, UNTYPED_MOD_SOURCE],
-  collections: [SAMPLE_COLLECTION_SOURCE, NAMED_BOOKS_SOURCE],
-  mosaics: [SAMPLE_MOSAIC_SOURCE, ALIASED_MOSAIC_SOURCE],
+  mods: [BOOK_LIST_MOD_SOURCE, UNTYPED_MOD_SOURCE],
+  collections: [BOOKS_COLLECTION_SOURCE, NAMED_BOOKS_SOURCE],
+  mosaics: [BOOKS_MOSAIC_SOURCE, ALIASED_MOSAIC_SOURCE],
 };
 
 const OTHER_MOD_SOURCE =
@@ -296,8 +296,8 @@ function buildAppAddress(hash: string): string {
   return address;
 }
 
-const BOOKS_RUN_HASH = `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`;
-const MOSAIC_HASH = `#/run?mosaic=${SAMPLE_MOSAIC_REFERENCE}`;
+const BOOKS_RUN_HASH = `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`;
+const MOSAIC_HASH = `#/run?mosaic=${BOOKS_MOSAIC_REFERENCE}`;
 
 describe("mod list", function describeModList(): void {
   it("Vanilla mod list: the catalog's mods in order, the current one marked, with counts", async function listsMods(): Promise<void> {
@@ -306,10 +306,10 @@ describe("mod list", function describeModList(): void {
     const list = await openList("Mod");
 
     expect(listOptionValues(list)).toEqual([
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       UNTYPED_MOD_SOURCE,
     ]);
-    const bookList = findOption(list, SAMPLE_MOD_SOURCE);
+    const bookList = findOption(list, BOOK_LIST_MOD_SOURCE);
     expect(bookList).toHaveTextContent("Book List");
     expect(hasNamed(bookList, "Current")).toBe(true);
     expect(bookList).toHaveAttribute("aria-current", "true");
@@ -328,7 +328,7 @@ describe("mod list", function describeModList(): void {
     );
     testTexts.set("https://example.org/fixtures/mods/other/main.js", "");
     const fixture = await startListStage(
-      `#/run?mod=${encodeURIComponent(OTHER_MOD_SOURCE)}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${encodeURIComponent(OTHER_MOD_SOURCE)}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderLists(fixture);
 
@@ -351,9 +351,9 @@ describe("mod list", function describeModList(): void {
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mod: UNTYPED_MOD_SOURCE,
-      collection: SAMPLE_COLLECTION_SOURCE,
+      collection: BOOKS_COLLECTION_SOURCE,
       mosaic: null,
-      sites: SAMPLE_MOSAIC_SOURCE,
+      sites: BOOKS_MOSAIC_SOURCE,
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -363,9 +363,9 @@ describe("mod list", function describeModList(): void {
     renderLists(fixture);
     const before = readVisible(fixture.stage).id;
     const list = await openList("Mod");
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    await choose(findOption(list, `${SAMPLE_MOD_SOURCE}#without-mosaic`));
+    await choose(findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`));
 
     expect(readVisible(fixture.stage).id).toBe(before);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -377,11 +377,11 @@ describe("mod list", function describeModList(): void {
     const list = await openDetails("Mod");
 
     expect(readDetails(list)).toEqual([
-      `Mod: ${SAMPLE_MOD_SOURCE}`,
+      `Mod: ${BOOK_LIST_MOD_SOURCE}`,
       "Version: 1.0.0",
     ]);
     expect(readOpenLinks(list)).toEqual([
-      `Open mod in the mod viewer: ${buildAppAddress(`#/run?mod=mod_viewer&target=${encodeURIComponent(SAMPLE_MOD_SOURCE)}`)}`,
+      `Open mod in the mod viewer: ${buildAppAddress(`#/run?mod=mod_viewer&target=${encodeURIComponent(BOOK_LIST_MOD_SOURCE)}`)}`,
     ]);
   });
 });
@@ -395,18 +395,18 @@ describe("collection list", function describeCollectionList(): void {
     expect(listOptionValues(list)).toEqual([
       "none",
       NAMED_BOOKS_SOURCE,
-      SAMPLE_COLLECTION_SOURCE,
+      BOOKS_COLLECTION_SOURCE,
     ]);
-    expect(
-      hasNamed(findOption(list, SAMPLE_COLLECTION_SOURCE), "Current"),
-    ).toBe(true);
+    expect(hasNamed(findOption(list, BOOKS_COLLECTION_SOURCE), "Current")).toBe(
+      true,
+    );
     expect(hasNamed(findOption(list, "none"), "Current")).toBe(false);
   });
 
   it("Tile link: the tile first, current and not selectable, then None", async function listsTile(): Promise<void> {
     renderLists(
       await startListStage(
-        `#/run?mod=${SAMPLE_MOD_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
+        `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
       ),
     );
 
@@ -419,14 +419,14 @@ describe("collection list", function describeCollectionList(): void {
     expect(options[1]).toHaveAttribute("data-value", "none");
   });
 
-  it("Laureates have a mosaic with the country map: each collection marks its mosaics with the mod", async function marksMosaics(): Promise<void> {
-    renderLists(await startListStage(`#/run?mod=${SAMPLE_MOD_REFERENCE}`));
+  it("Collection with a mosaic for the mod: each collection marks its mosaics with the mod", async function marksMosaics(): Promise<void> {
+    renderLists(await startListStage(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`));
 
     const list = await openList("Collection");
 
     expect(hasNamed(findOption(list, "none"), "Current")).toBe(true);
     expect(
-      hasNamed(findOption(list, SAMPLE_COLLECTION_SOURCE), "1 mosaic"),
+      hasNamed(findOption(list, BOOKS_COLLECTION_SOURCE), "1 mosaic"),
     ).toBe(true);
     expect(hasNamed(findOption(list, NAMED_BOOKS_SOURCE), "1 mosaic")).toBe(
       true,
@@ -466,7 +466,7 @@ describe("collection list", function describeCollectionList(): void {
   });
 
   it("No collection: the details say None", async function showsNoCollection(): Promise<void> {
-    renderLists(await startListStage(`#/run?mod=${SAMPLE_MOD_REFERENCE}`));
+    renderLists(await startListStage(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`));
 
     const list = await openDetails("Collection");
 
@@ -476,7 +476,7 @@ describe("collection list", function describeCollectionList(): void {
   it("Tile details: the tile's resolved address", async function showsTileDetails(): Promise<void> {
     renderLists(
       await startListStage(
-        `#/run?mod=${SAMPLE_MOD_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
+        `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
       ),
     );
 
@@ -497,7 +497,7 @@ describe("collection list", function describeCollectionList(): void {
     await choose(findOption(list, "none"));
 
     expect(readVisible(fixture.stage).link).toMatchObject({
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
       collection: null,
       tile: null,
     });
@@ -514,7 +514,7 @@ describe("mosaic list", function describeMosaicList(): void {
     const pair = within(list).getByRole("group", {
       name: "For Book List + Science fiction books",
     });
-    const current = findOption(pair, SAMPLE_MOSAIC_SOURCE);
+    const current = findOption(pair, BOOKS_MOSAIC_SOURCE);
     expect(current).toHaveTextContent("Books on the shelf");
     expect(hasNamed(current, "Current")).toBe(true);
     expect(hasNamed(current, "Mosaic")).toBe(true);
@@ -531,7 +531,7 @@ describe("mosaic list", function describeMosaicList(): void {
   it("Alias summary: a mosaic of the current pair shows its aliases", async function showsAliases(): Promise<void> {
     renderLists(
       await startListStage(
-        `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${encodeURIComponent(NAMED_BOOKS_SOURCE)}`,
+        `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${encodeURIComponent(NAMED_BOOKS_SOURCE)}`,
       ),
     );
 
@@ -545,7 +545,7 @@ describe("mosaic list", function describeMosaicList(): void {
   it("No mosaic for the pair", async function saysNoMosaic(): Promise<void> {
     renderLists(
       await startListStage(
-        `#/run?mod=${encodeURIComponent(UNTYPED_MOD_SOURCE)}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+        `#/run?mod=${encodeURIComponent(UNTYPED_MOD_SOURCE)}&collection=${BOOKS_COLLECTION_REFERENCE}`,
       ),
     );
 
@@ -571,7 +571,7 @@ describe("mosaic list", function describeMosaicList(): void {
 
     const { origin, pathname, search } = window.location;
     expect(readDetails(list)).toEqual([
-      `Mosaic: ${SAMPLE_MOSAIC_SOURCE}`,
+      `Mosaic: ${BOOKS_MOSAIC_SOURCE}`,
       `Run link: ${origin}${pathname}${search}${readVisible(fixture.stage).hash}`,
     ]);
   });
@@ -582,7 +582,7 @@ describe("mosaic list", function describeMosaicList(): void {
 
     const list = await openDetails("Mosaic");
 
-    const viewerHash = `#/run?mod=mosaic_viewer&target=${encodeURIComponent(SAMPLE_MOSAIC_SOURCE)}`;
+    const viewerHash = `#/run?mod=mosaic_viewer&target=${encodeURIComponent(BOOKS_MOSAIC_SOURCE)}`;
     expect(readOpenLinks(list)).toEqual([
       `Open mosaic in the mosaic viewer: ${buildAppAddress(viewerHash)}`,
       `Open run link in a new tab: ${buildAppAddress(readVisible(fixture.stage).hash)}`,
@@ -612,7 +612,7 @@ describe("mosaic list", function describeMosaicList(): void {
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mosaic: ALIASED_MOSAIC_SOURCE,
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
       collection: NAMED_BOOKS_SOURCE,
       params: {},
     });
@@ -632,7 +632,7 @@ describe("pages", function describePages(): void {
     const before = readVisible(fixture.stage).id;
     const list = await openList("Mod");
 
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     const options = within(list).getAllByRole("option");
     expect(options[0]).toHaveAccessibleName("Back to Book List");
@@ -645,12 +645,12 @@ describe("pages", function describePages(): void {
   it("Scores of the options: the mosaic with its aliases, Without a mosaic without them, and the entry shows the best", async function scoresOptions(): Promise<void> {
     renderLists(await startListStage(UNTYPED_NAMED_HASH));
     const list = await openList("Mod");
-    expect(readScore(findOption(list, SAMPLE_MOD_SOURCE))).toBe("1/1");
+    expect(readScore(findOption(list, BOOK_LIST_MOD_SOURCE))).toBe("1/1");
 
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(readScore(findOption(list, ALIASED_MOSAIC_SOURCE))).toBe("1/1");
-    const without = findOption(list, `${SAMPLE_MOD_SOURCE}#without-mosaic`);
+    const without = findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`);
     expect(readScore(without)).toBe("0/1");
     expect(without.querySelector("[data-column=score]")).toHaveAttribute(
       "data-muted",
@@ -662,12 +662,12 @@ describe("pages", function describePages(): void {
     const fixture = await startListStage(UNTYPED_NAMED_HASH);
     renderLists(fixture);
     const list = await openList("Mod");
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    await choose(findOption(list, `${SAMPLE_MOD_SOURCE}#without-mosaic`));
+    await choose(findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`));
 
     expect(readVisible(fixture.stage).link).toMatchObject({
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
       collection: NAMED_BOOKS_SOURCE,
       mosaic: null,
     });
@@ -677,7 +677,7 @@ describe("pages", function describePages(): void {
     const fixture = await startListStage(UNTYPED_NAMED_HASH);
     renderLists(fixture);
     const list = await openList("Mod");
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     await choose(findOption(list, ALIASED_MOSAIC_SOURCE));
 
@@ -690,10 +690,10 @@ describe("pages", function describePages(): void {
     renderLists(await startListStage(MOSAIC_HASH));
     const list = await openList("Mod");
 
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    expect(listOptionValues(list)).toEqual(["back", SAMPLE_MOSAIC_SOURCE]);
-    expect(hasNamed(findOption(list, SAMPLE_MOSAIC_SOURCE), "Current")).toBe(
+    expect(listOptionValues(list)).toEqual(["back", BOOKS_MOSAIC_SOURCE]);
+    expect(hasNamed(findOption(list, BOOKS_MOSAIC_SOURCE), "Current")).toBe(
       true,
     );
   });
@@ -701,19 +701,19 @@ describe("pages", function describePages(): void {
   it("Back from a page: Back and Backspace in an empty search return, with the entry highlighted", async function goesBack(): Promise<void> {
     renderLists(await startListStage(UNTYPED_NAMED_HASH));
     const list = await openList("Mod");
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     await choose(findOption(list, "back"));
     expect(listOptionValues(list)).toEqual([
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       UNTYPED_MOD_SOURCE,
     ]);
-    expect(findOption(list, SAMPLE_MOD_SOURCE)).toHaveAttribute(
+    expect(findOption(list, BOOK_LIST_MOD_SOURCE)).toHaveAttribute(
       "aria-selected",
       "true",
     );
 
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
     await act(async function pressBackspace(): Promise<void> {
       fireEvent.keyDown(within(list).getByRole("combobox"), {
         key: "Backspace",
@@ -721,7 +721,7 @@ describe("pages", function describePages(): void {
       await settleLoads();
     });
     expect(listOptionValues(list)).toEqual([
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       UNTYPED_MOD_SOURCE,
     ]);
   });
@@ -734,8 +734,8 @@ describe("search through mosaics", function describeSearchThroughMosaics(): void
 
     await typeSearch(list, "on the shelf");
 
-    expect(listOptionValues(list)).toEqual([SAMPLE_MOD_SOURCE]);
-    const bookList = findOption(list, SAMPLE_MOD_SOURCE);
+    expect(listOptionValues(list)).toEqual([BOOK_LIST_MOD_SOURCE]);
+    const bookList = findOption(list, BOOK_LIST_MOD_SOURCE);
     expect(bookList).toHaveTextContent("Named books on the shelf");
     expect(hasNamed(bookList, "1 of 1 mosaics match")).toBe(true);
   });
@@ -745,7 +745,7 @@ describe("search through mosaics", function describeSearchThroughMosaics(): void
     const list = await openList("Mod");
     await typeSearch(list, "on the shelf");
 
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(readSearch(list)).toBe("on the shelf");
     expect(listOptionValues(list)).toEqual(["back", ALIASED_MOSAIC_SOURCE]);
@@ -759,13 +759,13 @@ describe("search through mosaics", function describeSearchThroughMosaics(): void
     const list = await openList("Mod");
     await typeSearch(list, "book");
 
-    await choose(findOption(list, SAMPLE_MOD_SOURCE));
+    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(readSearch(list)).toBe("");
     expect(listOptionValues(list)).toEqual([
       "back",
       ALIASED_MOSAIC_SOURCE,
-      `${SAMPLE_MOD_SOURCE}#without-mosaic`,
+      `${BOOK_LIST_MOD_SOURCE}#without-mosaic`,
     ]);
   });
 });
@@ -803,7 +803,7 @@ describe("tried combinations", function describeTriedCombinations(): void {
     const list = await openList("Mosaic");
 
     expect(readRecentlyUsedSnapshot(fixture.recentlyUsed).combinations).toEqual(
-      [{ mod: SAMPLE_MOD_SOURCE, collection: SAMPLE_COLLECTION_SOURCE }],
+      [{ mod: BOOK_LIST_MOD_SOURCE, collection: BOOKS_COLLECTION_SOURCE }],
     );
     const unsaved = within(list).getAllByRole("option", {
       name: /Unsaved combination/,
@@ -896,11 +896,11 @@ describe("measured ahead", function describeMeasuredAhead(): void {
   it("Shown sandbox: the lists' mod, collection and mosaic files load, but no tile and no tile type", async function loadsSummaries(): Promise<void> {
     const { requested } = await renderRecording(BOOKS_RUN_HASH);
 
-    expect(requested).toContain(SAMPLE_MOD_SOURCE);
+    expect(requested).toContain(BOOK_LIST_MOD_SOURCE);
     expect(requested).toContain(UNTYPED_MOD_SOURCE);
-    expect(requested).toContain(SAMPLE_COLLECTION_SOURCE);
+    expect(requested).toContain(BOOKS_COLLECTION_SOURCE);
     expect(requested).toContain(NAMED_BOOKS_SOURCE);
-    expect(requested).toContain(SAMPLE_MOSAIC_SOURCE);
+    expect(requested).toContain(BOOKS_MOSAIC_SOURCE);
     expect(requested).toContain(ALIASED_MOSAIC_SOURCE);
     expect(requested).not.toContain(BOOK_TYPE_SOURCE);
     expect(hasTileRequest(requested)).toBe(false);
@@ -908,7 +908,7 @@ describe("measured ahead", function describeMeasuredAhead(): void {
 
   it("Refused link: a link with both a collection and a tile requests no list file", async function skipsRefusedLink(): Promise<void> {
     const { requested } = await renderRecording(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
     );
 
     expect(requested).toEqual([]);

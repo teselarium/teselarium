@@ -9,7 +9,7 @@ Shows the visible sandbox's mod and its messages in one row above the mod's fram
 ### Requirement: One-row stage bar
 While a sandbox is visible, the stage bar SHALL be one row above its frame. Its left side SHALL hold the sandbox's title, as capsules for a combination sandbox (see "Combination capsules") or as a plain title otherwise, then the sites chip when the sandbox has one (see "Sites chip"), then the edit button when the sandbox has one (see "Edit button"), then the "More actions" button. On a wide bar (see "The bar folds as it narrows"), its right side SHALL hold, in order, the errors, warnings and notifications buttons, a separator, the theater mode button, the fullscreen button when the sandbox has a running mod frame and, when the sandbox has a close button, a separator and the close button. On a narrow bar, its right side SHALL hold the messages button and, when the sandbox has a close button, a separator and the close button. No list of messages SHALL be shown under the bar.
 
-#### Scenario: Sample mod with its collection
+#### Scenario: Mod with its collection
 - **WHEN** a mod opened from a run link runs with a collection
 - **THEN** the stage bar shows, from left to right, the mod capsule, the collection capsule, the mosaic capsule, the edit button, the "More actions" button, the errors, warnings and notifications buttons, the theater mode button, the fullscreen button and the close button
 - **AND** the stage bar is a single row
@@ -108,7 +108,7 @@ The message buttons SHALL be the same size, whatever their counts, and a count c
 ### Requirement: Empty levels are dimmed
 A message button whose level has no messages SHALL be dimmed, with no capsule, and SHALL stay focusable. Its popover SHALL say "No errors.", "No warnings." or "No notifications.".
 
-#### Scenario: Sample mod has no issues
+#### Scenario: Mod without issues
 - **WHEN** a mod runs with a collection, and neither the mod file nor the collection has an issue
 - **THEN** the errors and warnings buttons are dimmed, and the errors popover says "No errors."
 
@@ -248,7 +248,7 @@ When "Reload tiles" loads the collection or the tile again, the sandbox SHALL ge
 ### Requirement: Notification of the loaded collection
 When a mod opened with a collection or a tile starts, the sandbox SHALL get an `info` message from the app whose source is the collection's or the tile's location and whose text gives the number of tiles the mod received.
 
-#### Scenario: Sample collection
+#### Scenario: Collection of three tiles
 - **WHEN** a mod starts with a collection of three tiles of its type
 - **THEN** the notifications popover lists an item labeled "App" that names 3 tiles
 
@@ -345,7 +345,7 @@ A combination sandbox SHALL be one opened from a mosaic, from a link with a coll
 ### Requirement: Combination capsules
 A combination sandbox's title SHALL be three capsules, in order: the mod capsule, a `+`, the collection capsule, an arrow, and the mosaic capsule. Each SHALL have an icon of its kind, its title and a chevron, and SHALL open its list (see `combination-pickers`). The `+` and the arrow SHALL be hidden from assistive technologies. Each capsule's accessible name SHALL be its kind and its full title, as the capsule shows it, such as "Mod: Tiles".
 
-#### Scenario: Laureates on the map
+#### Scenario: Capsules of a catalog mosaic
 - **WHEN** a mosaic the catalog lists runs
 - **THEN** the capsules show its mod's, its collection's and its own titles, and no version
 - **AND** the collection capsule's accessible name is "Collection: " and the collection's title
@@ -377,7 +377,7 @@ The mod capsule SHALL show the mod's title, without its version. The collection 
 ### Requirement: Sites chip
 For a sandbox opened with `sites`, the stage bar SHALL show a chip after the mosaic capsule with a shield icon and the number of `show` lines of that mosaic, named "Sites from <mosaic title>". Pressing it SHALL open a popover that lists each line's host, reason and whether it was granted, and has a button "Stop using these sites" that opens the same combination without `sites`.
 
-#### Scenario: Kept covers
+#### Scenario: Kept sites
 - **WHEN** the user chose another mod in the mod list of a mosaic with two `show` lines that the user granted
 - **THEN** a chip named "Sites from " and the mosaic's title shows `2`, and its popover lists both hosts as granted
 
@@ -531,7 +531,7 @@ A combination sandbox SHALL have an edit button with a pencil icon, whose access
 - **WHEN** a run link opens a mod with a collection
 - **THEN** the stage bar has a button named "Edit as a new mosaic" between the mosaic capsule and the "More actions" button
 
-#### Scenario: Sample mosaic
+#### Scenario: Catalog mosaic offers a copy
 - **WHEN** a mosaic the catalog lists runs
 - **THEN** the stage bar has a button named "Edit a copy"
 

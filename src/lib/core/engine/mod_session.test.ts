@@ -7,14 +7,14 @@ import {
   waitForMessages,
 } from "../../../test/fake_frames.ts";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   APP_ORIGIN,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
   TEST_DEFAULTS,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import { fetchTestFile } from "../../../test/test_files.ts";
 import type { ModIssue } from "../../mod/index.ts";
 import type { Tile } from "../../tile/index.ts";
@@ -102,15 +102,15 @@ afterEach(function closePorts(): void {
 function launchSampleMod(loadsTileLinkedMedia = true): Promise<ModLaunch> {
   return launchTestMod(
     {
-      mod: SAMPLE_MOD_REFERENCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
       params: {},
     },
     { loadsTileLinkedMedia },
   );
 }
 
-/** Connects a session for the sample mod (granted `open` for `"*"`), and plays the mod side. */
+/** Connects a session for the book list fixture (granted `open` for `"*"`), and plays the mod side. */
 async function playSession(
   theme: Theme = buildTheme("light"),
   hooks: SessionHooks = {},
@@ -405,7 +405,7 @@ describe("connectModSession", function describeConnectModSession(): void {
 
     sendRequest(played, 3, "mods.open", {
       mod: "mod_viewer",
-      params: { target: SAMPLE_MOD_SOURCE },
+      params: { target: BOOK_LIST_MOD_SOURCE },
     });
     await waitForReceived(played, 1);
 
@@ -414,7 +414,7 @@ describe("connectModSession", function describeConnectModSession(): void {
         mod: "mod_viewer",
         collection: null,
         tile: null,
-        params: { target: SAMPLE_MOD_SOURCE },
+        params: { target: BOOK_LIST_MOD_SOURCE },
       },
       { replace: false },
     );
@@ -604,7 +604,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     const played = await playSession();
     const catalog: Catalog = {
       mods: [
-        { source: SAMPLE_MOD_SOURCE, listedBy: "instance", place: "remote" },
+        { source: BOOK_LIST_MOD_SOURCE, listedBy: "instance", place: "remote" },
       ],
       collections: [],
       mosaics: [],
@@ -666,7 +666,7 @@ describe("connectModSession", function describeConnectModSession(): void {
 
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
       level: "warning",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message: `Blocked image request to https://images.example.net. Add it to permissions.show in mod_conf.yaml. ${REDIRECT_HINT}`,
     });
     expect(played.received).toEqual([]);
@@ -684,7 +684,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     expect(played.session.hintsTileLinks).toBe(true);
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
       level: "warning",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message: `Blocked image request to https://cdn.example.org. Add it to permissions.show in mod_conf.yaml. ${REDIRECT_HINT}`,
     });
   });
@@ -701,7 +701,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     expect(played.session.hintsTileLinks).toBe(false);
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
       level: "warning",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message:
         "Blocked image request to https://images.example.net. Add it to permissions.show in mod_conf.yaml.",
     });
@@ -728,7 +728,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     expect(played.onIssue).toHaveBeenCalledTimes(2);
     expect(played.onIssue).toHaveBeenNthCalledWith(1, {
       level: "warning",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message:
         "alert() is not available in mods. Show the message in the page or in a <dialog> element.",
     });
@@ -755,7 +755,7 @@ describe("connectModSession", function describeConnectModSession(): void {
 
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
       level: "error",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message: "The mod could not be mounted: map failed",
     });
   });
@@ -967,7 +967,7 @@ describe("stopModSession", function describeStopModSession(): void {
     const played = await playSession();
 
     sendRequest(played, 1, "mods.inspect", {
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
     });
     stopModSession(played.session);
     sendRequest(played, 2, "storage.get", { key: "selected" });

@@ -4,7 +4,7 @@ import {
   fetchFixture,
   readFixtureText,
   FIXTURES_BASE_URL,
-} from "../../test/sample_files.ts";
+} from "../../test/app_files.ts";
 import {
   buildBookMetadata,
   buildBookTileWithout,
@@ -169,7 +169,7 @@ describe("buildTileValidator", function describeBuildTileValidator(): void {
   });
 
   describe("type file location", function describeTypeFileLocation(): void {
-    it("Build from the sample book type", async function buildsBookType(): Promise<void> {
+    it("Build from the book fixture type", async function buildsBookType(): Promise<void> {
       const tileValidator = await buildBookValidator();
 
       expect(tileValidator.typeName).toBe("book");
@@ -460,7 +460,7 @@ describe("validateTile", function describeValidateTile(): void {
   });
 
   describe("matching tiles", function describeMatchingTiles(): void {
-    it("Matching sample tile", async function matchesKallocain(): Promise<void> {
+    it("Matching fixture tile", async function matchesKallocain(): Promise<void> {
       const tileValidator = await buildBookValidator();
       const tile = await loadTile(KALLOCAIN_URL, { fetch: fetchFixture });
 

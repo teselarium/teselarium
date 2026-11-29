@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_RUN_HASH,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_VIEWER_RUN_HASH,
-} from "../../../test/sample_mods.ts";
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_COLLECTION_RUN_HASH,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_LIST_VIEWER_RUN_HASH,
+} from "../../../test/fixture_mods.ts";
 import type { RunLink } from "../engine/index.ts";
 import { buildRunLink, readAppRoute } from "./run_links.ts";
 
@@ -14,14 +14,14 @@ const TILE_SOURCE = "https://example.org/fixtures/tiles/books/kallocain.md";
 describe("readAppRoute", function describeReadAppRoute(): void {
   it("Link with a mod and a collection", function readsModAndCollection(): void {
     const route = readAppRoute(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
 
     expect(route).toEqual({
       page: "run",
       link: {
-        mod: SAMPLE_MOD_REFERENCE,
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        mod: BOOK_LIST_MOD_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
         tile: null,
         params: {},
       },
@@ -29,12 +29,12 @@ describe("readAppRoute", function describeReadAppRoute(): void {
   });
 
   it("Link without a collection", function readsModOnly(): void {
-    const route = readAppRoute(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const route = readAppRoute(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
 
     expect(route).toEqual({
       page: "run",
       link: {
-        mod: SAMPLE_MOD_REFERENCE,
+        mod: BOOK_LIST_MOD_REFERENCE,
         collection: null,
         tile: null,
         params: {},
@@ -109,7 +109,7 @@ describe("readAppRoute", function describeReadAppRoute(): void {
 
   it("Encoded values", function readsEncodedValues(): void {
     const route = readAppRoute(
-      `#/run?mod=mod_viewer&target=${encodeURIComponent(SAMPLE_MOD_SOURCE)}`,
+      `#/run?mod=mod_viewer&target=${encodeURIComponent(BOOK_LIST_MOD_SOURCE)}`,
     );
 
     expect(route).toEqual({
@@ -118,7 +118,7 @@ describe("readAppRoute", function describeReadAppRoute(): void {
         mod: "mod_viewer",
         collection: null,
         tile: null,
-        params: { target: SAMPLE_MOD_SOURCE },
+        params: { target: BOOK_LIST_MOD_SOURCE },
       },
     });
   });
@@ -234,20 +234,20 @@ describe("buildRunLink", function describeBuildRunLink(): void {
     const runLink = buildRunLink({
       mod: "mod_viewer",
       collection: null,
-      params: { target: SAMPLE_MOD_SOURCE },
+      params: { target: BOOK_LIST_MOD_SOURCE },
     });
 
-    expect(runLink).toBe(SAMPLE_VIEWER_RUN_HASH);
+    expect(runLink).toBe(BOOK_LIST_VIEWER_RUN_HASH);
   });
 
   it("writes the collection after the mod", function buildsCollection(): void {
     const runLink = buildRunLink({
-      mod: SAMPLE_MOD_REFERENCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
       params: {},
     });
 
-    expect(runLink).toBe(SAMPLE_COLLECTION_RUN_HASH);
+    expect(runLink).toBe(BOOK_LIST_COLLECTION_RUN_HASH);
   });
 
   it("writes the tile after the collection, before the params", function buildsTile(): void {
@@ -268,10 +268,10 @@ describe("buildRunLink", function describeBuildRunLink(): void {
       mod: "mod_viewer",
       collection: null,
       tile: null,
-      params: { target: SAMPLE_MOD_SOURCE },
+      params: { target: BOOK_LIST_MOD_SOURCE },
     });
 
-    expect(runLink).toBe(SAMPLE_VIEWER_RUN_HASH);
+    expect(runLink).toBe(BOOK_LIST_VIEWER_RUN_HASH);
   });
 
   it("writes the mosaic first and no empty mod", function buildsMosaicLink(): void {
@@ -305,7 +305,7 @@ describe("buildRunLink", function describeBuildRunLink(): void {
     const links: RunLink[] = [
       { mod: "mod_viewer", collection: null, tile: null, params: {} },
       {
-        mod: SAMPLE_MOD_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
         collection: "https://example.org/a b&c.yaml",
         tile: null,
         params: { target: "x=y&z", "odd key": "é" },

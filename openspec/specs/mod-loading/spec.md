@@ -9,7 +9,7 @@ Reads a mod configuration file (`mod_conf.yaml`), named by a default mod name, a
 ### Requirement: Load a mod from a location
 The system SHALL load a mod configuration file from a relative path or an absolute URL, with the same location rules as a tile. It SHALL return a loaded mod with `source` (resolved URL of the mod file), `title`, `version`, `description`, `entrypoint` (resolved URL), `code` (entrypoint text), `typeSource` (resolved URL or `null`), `defaultMosaic` (resolved URL or `null`), `config` and `permissions`.
 
-#### Scenario: Load the sample book list mod
+#### Scenario: Load the book list fixture mod
 - **WHEN** the mod at `https://example.org/fixtures/mods/book_list/mod_conf.yaml` is loaded and the server returns the files under `fixtures/`
 - **THEN** the loaded mod has source `https://example.org/fixtures/mods/book_list/mod_conf.yaml`, title `"Book List"` and version `"1.0.0"`, and no `name`
 - **AND** its `code` is the text of `fixtures/mods/book_list/main.js`
@@ -136,7 +136,7 @@ The system SHALL reject a mod file that has a `schema` key under `mod` with a mo
 ### Requirement: Permission declarations
 `permissions` SHALL be an optional mapping whose keys are among `show`, `connect`, `embed`, `code` and `open`. Each SHALL be a list of mappings with a non-empty string `host` and a non-empty string `reason`. The loaded mod's `permissions` SHALL be a list of `{ category, host, reason }`, in the order `show`, `connect`, `embed`, `code`, `open`, then in the order of the entries.
 
-#### Scenario: Sample show permission
+#### Scenario: Show permission of the book list fixture
 - **WHEN** the book list fixture mod, at `https://example.org/fixtures/mods/book_list/`, is loaded
 - **THEN** its permissions are exactly one entry with category `"show"`, host `"https://upload.wikimedia.org"` and reason `"Shows the book covers"`
 

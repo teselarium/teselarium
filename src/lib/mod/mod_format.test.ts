@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readFixtureText } from "../../test/sample_files.ts";
-import { SAMPLE_MOD_SOURCE } from "../../test/sample_mods.ts";
+import { readFixtureText } from "../../test/app_files.ts";
+import { BOOK_LIST_MOD_SOURCE } from "../../test/fixture_mods.ts";
 import { parseYaml } from "../files/index.ts";
 import type { ParsedYaml, YamlMapping, YamlValue } from "../files/index.ts";
 import { ModFormatError } from "./mod_errors.ts";
@@ -51,7 +51,7 @@ function catchFormatError(parsedYaml: ParsedYaml): ModFormatError {
 describe("readModFormat", function describeReadModFormat(): void {
   it("reads the sample book list mod", function readsSampleMod(): void {
     const parsedYaml = parseYaml({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       content: readFixtureText("mods/book_list/mod_conf.yaml"),
     });
 

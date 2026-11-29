@@ -9,7 +9,7 @@ Validates every tile of a loaded tile collection with a tile validator, adding t
 ### Requirement: Validate every tile of a collection
 The system SHALL validate each tile of a tile collection with a tile validator and return a new tile collection with the same `source`, `name` and `description`, and the same tiles in the same order.
 
-#### Scenario: Validate the sample collection
+#### Scenario: Validate the books fixture collection
 - **WHEN** the books fixture collection loaded from `fixtures/tiles/books_collection.yaml` is validated with the validator built from `fixtures/types/book.md`
 - **THEN** the result has the collection's source, name and description
 - **AND** tiles has the three tiles in the same order, each with types `["book"]`
@@ -57,7 +57,7 @@ The system SHALL keep the collection's existing issues, in their order, and SHAL
 ### Requirement: Validation is idempotent
 The system SHALL return, when it validates its own result again with the same validator, a collection that deep-equals that result. It SHALL NOT add a type name a tile already has, nor an issue equal to an existing one (same level, source and message).
 
-#### Scenario: Validate the sample collection twice
+#### Scenario: Validate the books fixture collection twice
 - **WHEN** the books fixture collection is validated with the book validator, and the result is validated again with the same validator
 - **THEN** the second result deep-equals the first, and each tile's types is `["book"]`
 

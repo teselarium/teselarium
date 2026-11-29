@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_ENTRYPOINT,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_TILE_SOURCES,
-  SAMPLE_TYPE_SOURCE,
-} from "../../../test/sample_mods.ts";
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_ENTRYPOINT,
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_TILE_SOURCES,
+  BOOK_TYPE_SOURCE,
+} from "../../../test/fixture_mods.ts";
 import type { ModPermission, PermissionCategory } from "../../mod/index.ts";
 import { buildSandboxPolicy, collectContentHosts } from "./index.ts";
 
-const SAMPLE_SOURCES = [
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_ENTRYPOINT,
-  SAMPLE_TYPE_SOURCE,
-  SAMPLE_COLLECTION_SOURCE,
-  ...SAMPLE_TILE_SOURCES,
+const BOOK_LIST_SOURCES = [
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_LIST_ENTRYPOINT,
+  BOOK_TYPE_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  ...BOOK_TILE_SOURCES,
 ];
 
 const DEFAULT_POLICY = [
@@ -39,15 +39,15 @@ function buildPermission(
 }
 
 describe("collectContentHosts", function describeCollectContentHosts(): void {
-  it("Sample content hosts", function collectsSampleHosts(): void {
-    expect(collectContentHosts(SAMPLE_SOURCES)).toEqual([
+  it("Content hosts of the app's origin", function collectsSampleHosts(): void {
+    expect(collectContentHosts(BOOK_LIST_SOURCES)).toEqual([
       "https://example.org",
     ]);
   });
 
   it("Tile from another host", function collectsTileHost(): void {
     const contentHosts = collectContentHosts([
-      ...SAMPLE_SOURCES,
+      ...BOOK_LIST_SOURCES,
       "https://tiles.example.net/books/kallocain.md",
     ]);
 

@@ -9,7 +9,7 @@ Reads mosaic files: the bundles that pair a mod with a tile collection, override
 ### Requirement: Load a mosaic file from a reference
 The system SHALL load a mosaic file from a mosaic reference and return a loaded mosaic with `source`, `title`, `description`, `mod`, `collection`, `config`, `aliases` and `permissions`. Loading SHALL request the mosaic file only: neither its mod nor its collection.
 
-#### Scenario: Sample mosaic
+#### Scenario: Load a mosaic file
 - **WHEN** `./mosaics/nobel_map.yaml` is loaded with base URL `https://example.org/`, and the file has `title`, `mod` and `collection`
 - **THEN** the loaded mosaic's `source` is `https://example.org/mosaics/nobel_map.yaml`
 - **AND** only that file is requested
@@ -77,7 +77,7 @@ The system SHALL resolve the mosaic's `mod` and `collection` against the mosaic 
 ### Requirement: Alias format
 `aliases` SHALL be an optional mapping from a field name of the tile type to a non-empty list of non-empty strings, the names a collection may use for that field, in order of preference. Its keys SHALL be non-empty strings. A name listed under two fields, or a name that is also a key of `aliases`, SHALL fail with a mosaic format error that names it.
 
-#### Scenario: Aliases of the laureates
+#### Scenario: Aliases as written
 - **WHEN** a mosaic has `aliases: { title: ["name"], country: ["birth_country"] }`
 - **THEN** the loaded mosaic's `aliases` is `{ "title": ["name"], "country": ["birth_country"] }`
 

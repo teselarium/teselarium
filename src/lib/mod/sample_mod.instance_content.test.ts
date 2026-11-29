@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_BASE_URL, fetchAppFile } from "../../test/sample_files.ts";
+import { APP_BASE_URL, fetchAppFile } from "../../test/app_files.ts";
 import {
   buildTileValidator,
   loadTileCollection,

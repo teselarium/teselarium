@@ -242,9 +242,7 @@ test.describe(
   "Tests run in the check",
   { tag: "@frames" },
   function describeTestsInCheck(): void {
-    test("Sample mod tests pass", async function passesTests({
-      page,
-    }): Promise<void> {
+    test("Mod tests pass", async function passesTests({ page }): Promise<void> {
       await openChecker(page, buildTilesModFiles());
 
       const report = await checkFromChecker(page, TILES_MOD_REFERENCE);

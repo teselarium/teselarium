@@ -140,6 +140,24 @@ Kept, because "sample" or "covers" does not mean a shipped sample there: "Empty 
 
 Their comments say "the book list fixture" or "the books fixture collection", as the specs do.
 
+- `src/test/sample_files.test.ts`, the test of `src/test/sample_files.ts`, becomes `src/test/app_files.test.ts`.
+- The test files' own constants of the same fixtures follow the same names:
+
+| Old | New | Where |
+|---|---|---|
+| `SAMPLE_LINK` | `BOOK_LIST_LINK` | `src/test/test_stages.ts` and the files that use it |
+| `SAMPLE_COLLECTION` | `BOOKS_COLLECTION` | `src/lib/mod/mod_loader.test.ts` |
+| `SAMPLE_COLLECTION_PATH` | `BOOKS_COLLECTION_PATH` | `src/lib/tile/collection_loader.test.ts` |
+| `SAMPLE_COLLECTION_URL` | `BOOKS_COLLECTION_URL` | `src/lib/tile/collection_*.test.ts` |
+| `SAMPLE_BOOK_FILES` | `BOOK_FILES` | `src/lib/tile/collection_loader.test.ts` |
+| `SAMPLE_COVER_URLS` | `BOOK_COVER_URLS` | `src/lib/core/engine/mod_launch.test.ts` |
+| `SAMPLE_MOD` | `BOOK_LIST_MOD` | `src/lib/core/permissions/mod_grants.test.ts` |
+| `SAMPLE_MOD_FILES` | `BOOK_LIST_MOD_FILES` | `src/lib/core/engine/mod_check_report.test.ts` |
+| `SAMPLE_MOSAIC_LINK` | `BOOKS_MOSAIC_LINK` | `src/lib/core/engine/mod_api_surface.test.ts` |
+| `SAMPLE_MOSAIC_LISTING` | `BOOKS_MOSAIC_LISTING` | `src/lib/core/stage/stage_controller.test.ts` |
+| `SAMPLE_SOURCES` | `BOOK_LIST_SOURCES` | `src/lib/core/sandbox/sandbox_policy.test.ts` |
+| `SAMPLE_URL`, a shipped sample mosaic | `SHIPPED_MOSAIC_URL` | `src/test/app_files.test.ts` |
+
 ## Risks / Trade-offs
 
 - [Editing main specs outside a delta leaves no delta to review at archive] → The table in D3 is the review: each `#### Scenario:` line that changes is in it, and the tasks check that the specs differ from the table in nothing else.

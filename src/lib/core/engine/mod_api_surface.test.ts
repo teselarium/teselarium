@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import gt from "semver/functions/gt.js";
 import { createFakeFrame, readModPort } from "../../../test/fake_frames.ts";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
 import {
   APP_ORIGIN,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOSAIC_REFERENCE,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOKS_MOSAIC_REFERENCE,
   TEST_DEFAULTS,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import { fetchTestFile } from "../../../test/test_files.ts";
 import { MOD_FILE_KEYS, PERMISSION_CATEGORIES } from "../../mod/index.ts";
 import type { ModIssue } from "../../mod/index.ts";
@@ -1203,18 +1203,18 @@ function listSortedKeys(mapping: object): string[] {
   return keys;
 }
 
-/** The link of the sample mod with the sample collection. */
-const SAMPLE_LINK: RunLink = {
-  mod: SAMPLE_MOD_REFERENCE,
-  collection: SAMPLE_COLLECTION_REFERENCE,
+/** The link of the book list fixture with the books fixture collection. */
+const BOOK_LIST_LINK: RunLink = {
+  mod: BOOK_LIST_MOD_REFERENCE,
+  collection: BOOKS_COLLECTION_REFERENCE,
   params: {},
 };
 
-/** The link of the fixture mosaic of the sample mod and collection. */
-const SAMPLE_MOSAIC_LINK: RunLink = {
+/** The link of the fixture mosaic of the book list fixture and the books fixture collection. */
+const BOOKS_MOSAIC_LINK: RunLink = {
   mod: "",
   collection: null,
-  mosaic: SAMPLE_MOSAIC_REFERENCE,
+  mosaic: BOOKS_MOSAIC_REFERENCE,
   params: {},
 };
 
@@ -1251,8 +1251,8 @@ async function readSampleMountContext(
 
 /** The surface built from the code. */
 async function buildCurrentSurface(): Promise<ModApiSurface> {
-  const context = await readSampleMountContext(SAMPLE_LINK);
-  const mosaicContext = await readSampleMountContext(SAMPLE_MOSAIC_LINK);
+  const context = await readSampleMountContext(BOOK_LIST_LINK);
+  const mosaicContext = await readSampleMountContext(BOOKS_MOSAIC_LINK);
   const surface: ModApiSurface = {
     methods: listSortedKeys(ENGINE_METHODS),
     events: [

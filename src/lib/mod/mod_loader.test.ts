@@ -4,7 +4,7 @@ import {
   fetchFixture,
   readFixtureText,
   FIXTURES_BASE_URL,
-} from "../../test/sample_files.ts";
+} from "../../test/app_files.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -21,10 +21,10 @@ import {
 } from "./index.ts";
 import type { LoadedMod, ModFile } from "./index.ts";
 
-const SAMPLE_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mod_conf.yaml`;
-const SAMPLE_ENTRYPOINT = `${FIXTURES_BASE_URL}mods/book_list/main.js`;
-const SAMPLE_COLLECTION = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
-const SAMPLE_DEFAULT_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mosaic.yaml`;
+const BOOK_LIST_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mod_conf.yaml`;
+const BOOK_LIST_ENTRYPOINT = `${FIXTURES_BASE_URL}mods/book_list/main.js`;
+const BOOKS_COLLECTION = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
+const BOOK_LIST_DEFAULT_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mosaic.yaml`;
 const BROKEN_MOD_SOURCE = "https://example.org/mods/broken/mod_conf.yaml";
 const BROKEN_ENTRYPOINT = "https://example.org/mods/broken/main.js";
 const MISSING_MOD_SOURCE = "https://example.org/mods/missing/mod_conf.yaml";
@@ -100,10 +100,10 @@ function returnLoadError(error: unknown): unknown {
 }
 
 describe("loadMod", function describeLoadMod(): void {
-  it("Load the sample book list mod", async function loadsSampleMod(): Promise<void> {
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+  it("Load the book list fixture mod", async function loadsSampleMod(): Promise<void> {
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: fetchFixture });
 
-    expect(mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(mod).not.toHaveProperty("name");
     expect(mod.title).toBe("Book List");
     expect(mod.version).toBe("1.0.0");
@@ -121,8 +121,8 @@ describe("loadMod", function describeLoadMod(): void {
       fetch: testFetch,
     });
 
-    expect(listRequestedUrls(testFetch)[0]).toBe(SAMPLE_MOD_SOURCE);
-    expect(mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(listRequestedUrls(testFetch)[0]).toBe(BOOK_LIST_MOD_SOURCE);
+    expect(mod.source).toBe(BOOK_LIST_MOD_SOURCE);
   });
 
   it("loads a default mod name from the default mods folder", async function loadsDefaultName(): Promise<void> {
@@ -131,30 +131,30 @@ describe("loadMod", function describeLoadMod(): void {
       fetch: fetchFixture,
     });
 
-    expect(mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(mod.source).toBe(BOOK_LIST_MOD_SOURCE);
   });
 
   it("Entrypoint next to the mod file", async function resolvesEntrypoint(): Promise<void> {
     const testFetch = createTestFetch();
 
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: testFetch });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: testFetch });
 
     expect(listRequestedUrls(testFetch)).toEqual([
-      SAMPLE_MOD_SOURCE,
-      SAMPLE_ENTRYPOINT,
+      BOOK_LIST_MOD_SOURCE,
+      BOOK_LIST_ENTRYPOINT,
     ]);
-    expect(mod.entrypoint).toBe(SAMPLE_ENTRYPOINT);
+    expect(mod.entrypoint).toBe(BOOK_LIST_ENTRYPOINT);
   });
 
   it("Tile type outside the mod folder", async function resolvesTypePath(): Promise<void> {
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: fetchFixture });
 
     expect(mod.typeSource).toBe(`${FIXTURES_BASE_URL}types/book.md`);
   });
 
   it("Sample collection outside the mod folder", async function ignoresSampleCollection(): Promise<void> {
     testTexts.set(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       [
         "mod:",
         '  title: "Book List"',
@@ -165,21 +165,21 @@ describe("loadMod", function describeLoadMod(): void {
     );
     const testFetch = createTestFetch();
 
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: testFetch });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: testFetch });
 
     expect(mod).not.toHaveProperty("sampleCollection");
     expect(mod.defaultMosaic).toBeNull();
-    expect(listRequestedUrls(testFetch)).not.toContain(SAMPLE_COLLECTION);
+    expect(listRequestedUrls(testFetch)).not.toContain(BOOKS_COLLECTION);
   });
 
   it("Default mosaic next to the mod file", async function resolvesDefaultMosaic(): Promise<void> {
     const testFetch = createTestFetch();
 
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: testFetch });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: testFetch });
 
-    expect(mod.defaultMosaic).toBe(SAMPLE_DEFAULT_MOSAIC_SOURCE);
+    expect(mod.defaultMosaic).toBe(BOOK_LIST_DEFAULT_MOSAIC_SOURCE);
     expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
     );
   });
 
@@ -270,7 +270,7 @@ describe("loadMod", function describeLoadMod(): void {
   });
 
   it("Caret range", async function loadsCaretRange(): Promise<void> {
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: fetchFixture });
 
     expect(mod.api).toBe("^0.2.0");
   });
@@ -310,13 +310,13 @@ describe("loadMod", function describeLoadMod(): void {
   });
 
   it("Config is kept as plain data", async function keepsConfig(): Promise<void> {
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: fetchFixture });
 
     expect(mod.config).toEqual({ show_covers: true });
   });
 
-  it("Sample show permission", async function readsSamplePermission(): Promise<void> {
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+  it("Show permission of the book list fixture", async function readsSamplePermission(): Promise<void> {
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: fetchFixture });
 
     expect(mod.permissions).toEqual([
       {
@@ -381,14 +381,18 @@ describe("loadMod", function describeLoadMod(): void {
   });
 
   it("Structured clone of a loaded mod", async function clonesLoadedMod(): Promise<void> {
-    const mod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+    const mod = await loadMod(BOOK_LIST_MOD_SOURCE, { fetch: fetchFixture });
 
     expect(structuredClone(mod)).toEqual(mod);
   });
 
   it("Independent loads", async function loadsIndependently(): Promise<void> {
-    const firstMod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
-    const secondMod = await loadMod(SAMPLE_MOD_SOURCE, { fetch: fetchFixture });
+    const firstMod = await loadMod(BOOK_LIST_MOD_SOURCE, {
+      fetch: fetchFixture,
+    });
+    const secondMod = await loadMod(BOOK_LIST_MOD_SOURCE, {
+      fetch: fetchFixture,
+    });
 
     firstMod.config.show_covers = false;
 
@@ -500,24 +504,26 @@ describe("loadModFile", function describeLoadModFile(): void {
   it("does not request the entrypoint", async function skipsEntrypoint(): Promise<void> {
     const testFetch = createTestFetch();
 
-    const modFile = await loadModFile(SAMPLE_MOD_SOURCE, { fetch: testFetch });
+    const modFile = await loadModFile(BOOK_LIST_MOD_SOURCE, {
+      fetch: testFetch,
+    });
 
-    expect(listRequestedUrls(testFetch)).toEqual([SAMPLE_MOD_SOURCE]);
-    expect(modFile.entrypoint).toBe(SAMPLE_ENTRYPOINT);
+    expect(listRequestedUrls(testFetch)).toEqual([BOOK_LIST_MOD_SOURCE]);
+    expect(modFile.entrypoint).toBe(BOOK_LIST_ENTRYPOINT);
     expect(modFile).not.toHaveProperty("code");
   });
 });
 
 describe("loadModCode", function describeLoadModCode(): void {
   it("fetches only the entrypoint of a loaded mod file", async function loadsCode(): Promise<void> {
-    const modFile = await loadModFile(SAMPLE_MOD_SOURCE, {
+    const modFile = await loadModFile(BOOK_LIST_MOD_SOURCE, {
       fetch: fetchFixture,
     });
     const testFetch = createTestFetch();
 
     const mod = await loadModCode(modFile, { fetch: testFetch });
 
-    expect(listRequestedUrls(testFetch)).toEqual([SAMPLE_ENTRYPOINT]);
+    expect(listRequestedUrls(testFetch)).toEqual([BOOK_LIST_ENTRYPOINT]);
     expect(mod.code).toBe(readFixtureText("mods/book_list/main.js"));
   });
 

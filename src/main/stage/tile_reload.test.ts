@@ -7,10 +7,10 @@ import {
 import { readStageSnapshot } from "../../lib/core/stage/index.ts";
 import type { SandboxSnapshot, Stage } from "../../lib/core/stage/index.ts";
 import {
-  SAMPLE_COLLECTION_RUN_HASH,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
-} from "../../test/sample_mods.ts";
+  BOOK_LIST_COLLECTION_RUN_HASH,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+} from "../../test/fixture_mods.ts";
 import {
   buildTestCombinations,
   startTestStage,
@@ -28,12 +28,12 @@ function readVisible(stage: Stage): SandboxSnapshot {
 
 describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
   it("Reload tiles drops that collection's counts", async function dropsCounts(): Promise<void> {
-    const stage = await startTestStage(SAMPLE_COLLECTION_RUN_HASH);
+    const stage = await startTestStage(BOOK_LIST_COLLECTION_RUN_HASH);
     const combinations = buildTestCombinations(stage);
-    const key = buildCountKey(SAMPLE_MOD_SOURCE, SAMPLE_COLLECTION_SOURCE);
-    await requestCounts(combinations, [SAMPLE_MOD_SOURCE], {
+    const key = buildCountKey(BOOK_LIST_MOD_SOURCE, BOOKS_COLLECTION_SOURCE);
+    await requestCounts(combinations, [BOOK_LIST_MOD_SOURCE], {
       kind: "collection",
-      source: SAMPLE_COLLECTION_SOURCE,
+      source: BOOKS_COLLECTION_SOURCE,
     });
     const countBefore = readCombinationSnapshot(combinations).counts[key];
 

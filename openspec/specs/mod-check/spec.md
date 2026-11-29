@@ -9,7 +9,7 @@ Lets a mod ask the engine to check another mod without running it for the user: 
 ### Requirement: Check a mod
 `mods.check` with `{ mod, collection }`, where `mod` is a mod reference and `collection` an optional collection reference, SHALL check the mod and return a report once the check is done. Relative references SHALL be resolved against the app's address. With `collection`, the tiles SHALL come from it, with the mod's own config and permissions. Without it, the mod SHALL be checked as its default mosaic opens it. There SHALL be no tiles when the mod declares no default mosaic.
 
-#### Scenario: Check the sample mod
+#### Scenario: Check a passing mod
 - **WHEN** the visible mod viewer of the app at `https://example.org/` sends `mods.check` with the relative reference of a mod that passes every check
 - **THEN** the result is a report whose source is the mod file's address resolved against `https://example.org/`, with status `"pass"`, `mountChecked` `true` and no findings
 
@@ -84,7 +84,7 @@ The check SHALL load the mosaic file when it uses one, the mod file, its entrypo
 - **WHEN** a mod that declares `leaflet` with `npm: "leaflet@1.9.4"` and `files: ["dist/missing.js"]` is checked, and the npm host answers that file with HTTP 404 and the text `Couldn't find the requested file /dist/missing.js in leaflet.`
 - **THEN** the report has status `"fail"`, `mountChecked` `false` and a `bundle` error whose source is `https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/missing.js` and whose message names `leaflet`, `404` and that text
 
-#### Scenario: Sample tile that does not match
+#### Scenario: Default mosaic tile that does not match
 - **WHEN** a mod whose default mosaic's collection has a tile without a field its type requires is checked
 - **THEN** the report has a `bundle` warning whose source is that tile's source, and the other tiles are given to the mod
 
@@ -185,7 +185,7 @@ When a check uses a mod's default mosaic and the mosaic's `mod` is not that mod'
 ### Requirement: Check a mosaic
 `mosaics.check` with `{ mosaic }`, where `mosaic` is a mosaic reference resolved against the app's address, SHALL check the mosaic's mod as the mosaic opens it, with its collection, merged config, aliases and `show` grants. It SHALL run the bundle check and the mount check, SHALL NOT run the mod's tests, and SHALL return a report with `testsChecked` `false` and the mosaic file's address as `mosaic`.
 
-#### Scenario: Check the laureates' map
+#### Scenario: Check a mosaic with aliases
 - **WHEN** the visible mod sends `mosaics.check` for a mosaic with aliases that make every tile of its collection match its mod's type
 - **THEN** the report's status is `"pass"`, its `mosaic` is the mosaic file's address, its `source` is the mod file's address, and `testsChecked` is `false`
 

@@ -254,7 +254,7 @@ The new sandbox SHALL have the replaced sandbox's opener and belong to its secti
 ### Requirement: Open a mosaic from a run link
 The app SHALL open a mosaic for the address hash `#/run` with the query parameter `mosaic` (a mosaic reference) and any other parameters, which the mod receives in its context. The app SHALL load the mosaic file, then open its mod with its collection as a run link with that `mod` and `collection` would, in a new sandbox that becomes the visible one. Relative references in the link SHALL be resolved against the app's address.
 
-#### Scenario: Laureates on the map
+#### Scenario: Mosaic run link
 - **WHEN** the app is opened at `#/run?mosaic=./mosaics/notes.yaml`, whose mosaic names a mod and a collection
 - **THEN** that mod runs in a new visible sandbox with that collection
 - **AND** the address is still a run link whose only field is that `mosaic`
@@ -307,7 +307,7 @@ When the mosaic file of a link cannot be loaded or does not follow the mosaic fi
 ### Requirement: Reload the tiles of a mosaic
 For a sandbox opened from a mosaic with a collection, "Reload tiles" SHALL load the collection again, rename the reloaded tiles with the mosaic's aliases and validate them against the mod's tile type, as at the start. The mosaic file SHALL NOT be requested again: the mod's config, the aliases and the grants SHALL stay those of the start.
 
-#### Scenario: Reloaded laureates keep their aliases
+#### Scenario: Reloaded tiles keep their aliases
 - **WHEN** a mod was opened from a mosaic whose aliases make each of the `n` tiles of its collection match the mod's tile type, and the user presses "Reload tiles"
 - **THEN** the mod receives `tiles.changed` with the `n` tiles, each with the fields the aliases rename
 - **AND** the mosaic file is not requested again
@@ -315,7 +315,7 @@ For a sandbox opened from a mosaic with a collection, "Reload tiles" SHALL load 
 ### Requirement: Sites of a mosaic in a run link
 The app SHALL accept `sites` in a run link with `mod`: a mosaic reference, resolved against the app's address. Before the mod's frame starts, the app SHALL load that mosaic file and grant its `show` lines to the sandbox (see `mod-sandbox`), and nothing else of it: its mod, collection, config and aliases SHALL NOT be used, and the mount context's `mosaic` SHALL be `null`. `sites` SHALL NOT be in the mod's `params`.
 
-#### Scenario: Covers kept for another mod
+#### Scenario: Sites kept for another mod
 - **WHEN** the app is opened at `#/run?mod=./mods/notes&collection=./tiles/notes&sites=./mosaics/covers.yaml`, where `covers.yaml` pairs another mod and declares `show` for `https://covers.example.net`
 - **THEN** the notes mod runs with that collection, images from `https://covers.example.net` load, the mount context's `mosaic` is `null`, and its `params` is `{}`
 

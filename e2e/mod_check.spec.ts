@@ -51,7 +51,7 @@ test.describe(
   "Check a mod",
   { tag: "@frames" },
   function describeCheckMod(): void {
-    test("Check the sample mod", async function checksPassingMod({
+    test("Check a passing mod", async function checksPassingMod({
       page,
     }): Promise<void> {
       await openChecker(page, buildTilesModFiles());

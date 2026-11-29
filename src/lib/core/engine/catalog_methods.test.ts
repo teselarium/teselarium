@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildMethodContext } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
 import {
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
-} from "../../../test/sample_mods.ts";
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
+} from "../../../test/fixture_mods.ts";
 import { fetchTestFile, readRequestedUrl } from "../../../test/test_files.ts";
 import type { UserCatalogEntry } from "../../user_catalog/index.ts";
 import type { ResolvedInstanceCatalog } from "./instance_catalog.ts";
@@ -16,9 +16,9 @@ import { CATALOG_METHODS } from "./catalog_methods.ts";
 import type { ModMethodContext } from "./mod_methods.ts";
 
 const CATALOG: ResolvedInstanceCatalog = {
-  mods: [SAMPLE_MOD_SOURCE],
-  collections: [SAMPLE_COLLECTION_SOURCE],
-  mosaics: [SAMPLE_MOSAIC_SOURCE],
+  mods: [BOOK_LIST_MOD_SOURCE],
+  collections: [BOOKS_COLLECTION_SOURCE],
+  mosaics: [BOOKS_MOSAIC_SOURCE],
 };
 
 function recordFetch(
@@ -99,11 +99,11 @@ describe("catalog.list", function describeCatalogList(): void {
     const result = await listCatalog(context, {});
 
     expect(result).toEqual({
-      mods: [{ source: SAMPLE_MOD_SOURCE, ...INSTANCE_MARKS }],
-      collections: [{ source: SAMPLE_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+      mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
+      collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
       mosaics: [
         {
-          source: SAMPLE_MOSAIC_SOURCE,
+          source: BOOKS_MOSAIC_SOURCE,
           ...INSTANCE_MARKS,
           defaultOf: null,
           provenance: null,
@@ -119,25 +119,25 @@ describe("catalog.list", function describeCatalogList(): void {
     const result = await listCatalog(context, {});
 
     expect(result).toEqual({
-      mods: [{ source: SAMPLE_MOD_SOURCE, ...INSTANCE_MARKS }],
-      collections: [{ source: SAMPLE_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+      mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
+      collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
       mosaics: [
         {
-          source: SAMPLE_MOSAIC_SOURCE,
+          source: BOOKS_MOSAIC_SOURCE,
           ...INSTANCE_MARKS,
           defaultOf: null,
           provenance: null,
         },
         {
-          source: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+          source: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
           listedBy: "default",
           place: "remote",
-          defaultOf: { source: SAMPLE_MOD_SOURCE, title: "Book List" },
+          defaultOf: { source: BOOK_LIST_MOD_SOURCE, title: "Book List" },
           provenance: null,
         },
       ],
     });
-    expect(requested).toEqual([SAMPLE_MOD_SOURCE]);
+    expect(requested).toEqual([BOOK_LIST_MOD_SOURCE]);
   });
 
   it("Mod without permissions", async function needsNoPermission(): Promise<void> {
@@ -148,7 +148,7 @@ describe("catalog.list", function describeCatalogList(): void {
 
     expect(context.grants.granted).toEqual([]);
     expect(result).toHaveProperty("mods", [
-      { source: SAMPLE_MOD_SOURCE, ...INSTANCE_MARKS },
+      { source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS },
     ]);
     expect(requested).toEqual([]);
   });
@@ -161,7 +161,7 @@ describe("catalog.list", function describeCatalogList(): void {
     });
 
     expect(result).toHaveProperty("mods", [
-      { source: SAMPLE_MOD_SOURCE, ...INSTANCE_MARKS },
+      { source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS },
     ]);
   });
 

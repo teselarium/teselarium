@@ -4,7 +4,7 @@ import {
   catchMethodError,
 } from "../../../test/method_contexts.ts";
 import type { RequestActionSpy } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
 import type { UserCatalogEntry } from "../../user_catalog/index.ts";
 import { createMemoryBrowserDatabase } from "../storage/index.ts";
 import { INVALID_PARAMS, PERMISSION_DENIED } from "./mod_messages.ts";

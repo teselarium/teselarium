@@ -1,7 +1,7 @@
 import { BookOpen, House, Info, Puzzle, Settings } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { resolveDefaultModSettings } from "../../lib/core/engine/index.ts";
-import { APP_BASE_URL } from "../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../test/app_files.ts";
 import {
   availableSections,
   buildStageRouting,

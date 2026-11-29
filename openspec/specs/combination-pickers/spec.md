@@ -42,7 +42,7 @@ The collection list SHALL start with a "None" row, then hold the catalog's colle
 ### Requirement: Tile-match counts
 Each mod entry SHALL show as its score how many tiles of the current collection or tile match that mod's tile type, as `<matching>/<total>`, without any mosaic's aliases. A mod without a tile type SHALL score `<total>/<total>`, with the tooltip "Accepts any tile: this mod has no tile type". Each collection entry SHALL show the same for the current mod and that collection. "None" and entries of an empty pairing SHALL show no score. Until a score is known, it SHALL show a spinner named "Counting", which does not turn when the user's system asks for reduced motion. A score with no matching tile SHALL be muted.
 
-#### Scenario: Laureates without aliases
+#### Scenario: Mod page score without aliases
 - **WHEN** a sandbox runs with a collection of `n` tiles, and the user opens the page, in the mod list, of a mod whose tile type matches those tiles only after a mosaic's aliases rename their fields
 - **THEN** "Without a mosaic" shows `0/n`, since no aliases apply
 
@@ -64,7 +64,7 @@ A mod, collection or mosaic entry whose file cannot be loaded SHALL be listed at
 ### Requirement: Mosaics of a pair are marked
 A mod entry SHALL have mosaics when listed mosaics pair that mod with the current collection, or with no collection when "None" is current. A collection entry SHALL have the mosaics that pair the current mod with that collection. Pairs SHALL be compared by resolved sources. The number SHALL show in the entry's mosaic badge (see "Mosaic badge").
 
-#### Scenario: Laureates have a mosaic with the country map
+#### Scenario: Collection with a mosaic for the mod
 - **WHEN** a sandbox runs, with no collection, a mod that one listed mosaic pairs with a collection, and the user opens the collection list
 - **THEN** that collection's entry has 1 mosaic
 
@@ -97,7 +97,7 @@ Each mosaic entry of the current pair SHALL show, under its title, its aliases a
 ### Requirement: Choosing a mod
 Choosing another mod without mosaics, or the "Without a mosaic" option of its page, SHALL open that mod with the current collection or tile (see "Open a combination" in `mod-stage`). From a sandbox opened from a mosaic, the link SHALL keep that mosaic as `sites`. From a sandbox with `sites`, it SHALL keep `sites`. The link's other params SHALL be dropped. Choosing the current mod SHALL close the list and open nothing.
 
-#### Scenario: Book List on the laureates' map data
+#### Scenario: Another mod on the mosaic's collection
 - **WHEN** the user chooses another mod without mosaics in the mod list of a mosaic the catalog lists
 - **THEN** a sandbox runs that mod with the mosaic's collection, from a run link whose `sites` is the mosaic file's address, and with no `mosaic`
 
@@ -273,7 +273,7 @@ When a list opens, its highlighted row SHALL be the current entry, scrolled into
 ### Requirement: Rows with mosaics open a page
 In the mod and collection lists, choosing an entry with mosaics, with a click or Enter, SHALL open its page in place of the main list instead of opening a combination. The page SHALL start with a "Back" row named after the entry, then its options (see "Page options"). "Back", and Backspace in an empty search field, SHALL return to the main list. An entry without mosaics SHALL be chosen directly.
 
-#### Scenario: Open Country Map's page
+#### Scenario: Open a mod's page
 - **WHEN** the user chooses, in the mod list of a sandbox with a collection, a mod that one mosaic pairs with that collection
 - **THEN** the list shows "Back" named after that mod, then the mosaic, then "Without a mosaic", and no sandbox was opened
 
@@ -350,7 +350,7 @@ Choosing a tried combination SHALL open its mod with its collection (see "Open a
 ### Requirement: Scores with aliases
 A mosaic's score SHALL count the tiles of its collection that match its mod's tile type after the mosaic's aliases rename their fields, as the mod receives them when the mosaic runs. Scores of mod and collection entries, of "Without a mosaic" and of unsaved combinations SHALL count without aliases.
 
-#### Scenario: Laureates on the map
+#### Scenario: Mosaic score with aliases
 - **WHEN** the user opens the mosaic list of any combination sandbox, and a listed mosaic's `n` tiles match its mod's tile type only after its aliases rename their fields
 - **THEN** that mosaic shows `n/n`
 

@@ -139,7 +139,9 @@ async function expectCancelError(page: Page): Promise<void> {
 }
 
 test.describe("Matching mods start without asking", function describeMatching(): void {
-  test("Sample mod", async function startsMatchingMod({ page }): Promise<void> {
+  test("Matching mod starts", async function startsMatchingMod({
+    page,
+  }): Promise<void> {
     await openTilesMod(page);
 
     await expect(stageBar(page)).toContainText(TILES_TITLE);

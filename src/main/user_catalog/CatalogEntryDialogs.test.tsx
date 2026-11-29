@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testTexts } from "../../test/test_files.ts";
-import { SAMPLE_MOSAIC_SOURCE } from "../../test/sample_mods.ts";
+import { BOOKS_MOSAIC_SOURCE } from "../../test/fixture_mods.ts";
 import {
   buildDialogFixture,
   buildPickedFile,
@@ -189,7 +189,7 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
 
-    typeAddress(SAMPLE_MOSAIC_SOURCE);
+    typeAddress(BOOKS_MOSAIC_SOURCE);
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

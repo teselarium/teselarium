@@ -1,6 +1,6 @@
 import { YAMLException } from "js-yaml";
 import { afterEach, describe, expect, it } from "vitest";
-import { readFixtureText } from "../../test/sample_files.ts";
+import { readFixtureText } from "../../test/app_files.ts";
 import { MarkdownParseError } from "./file_errors.ts";
 import type { FetchedFile } from "./file_fetcher.ts";
 import { parseMarkdown } from "./markdown_parser.ts";
@@ -43,7 +43,7 @@ describe("parseMarkdown", function describeParseMarkdown(): void {
   });
 
   describe("frontmatter", function describeFrontmatter(): void {
-    it("Sample frontmatter", function parsesSampleFrontmatter(): void {
+    it("Fixture frontmatter", function parsesSampleFrontmatter(): void {
       const parsed = parseMarkdown(
         buildFetchedFile(readFixtureText(FAHRENHEIT_PATH)),
       );
@@ -104,7 +104,7 @@ describe("parseMarkdown", function describeParseMarkdown(): void {
   });
 
   describe("body", function describeBody(): void {
-    it("Sample body", function keepsSampleBody(): void {
+    it("Fixture body", function keepsSampleBody(): void {
       const sampleText = readFixtureText(FAHRENHEIT_PATH);
 
       const parsed = parseMarkdown(buildFetchedFile(sampleText));

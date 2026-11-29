@@ -4,12 +4,12 @@ import {
   APP_BASE_URL,
   FIXTURES_BASE_URL,
   FIXTURES_REFERENCE,
-} from "../../../test/sample_files.ts";
+} from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_REFERENCE,
   ALIASED_MOSAIC_SOURCE,
   APP_ORIGIN,
-  buildSampleCoversDecision,
+  buildBookListCoversDecision,
   COVER_BOOK_COLLECTION_SOURCE,
   COVER_BOOK_IMAGE_URL,
   COVER_BOOK_TILE_SOURCE,
@@ -20,18 +20,18 @@ import {
   NO_COUNTRY_TILE_SOURCE,
   OTHER_API_MOD_SOURCE,
   OTHER_APP_ORIGIN,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_REFERENCE,
-  SAMPLE_MOSAIC_SOURCE,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_REFERENCE,
+  BOOKS_MOSAIC_SOURCE,
   serveAliasedMosaic,
   serveNamedBooks,
   serveTestMosaic,
-  SAMPLE_TILE_SOURCES,
-  SAMPLE_TYPE_SOURCE,
+  BOOK_TILE_SOURCES,
+  BOOK_TYPE_SOURCE,
   serveCoverBook,
   serveFourBooks,
   serveOtherApiMod,
@@ -39,7 +39,7 @@ import {
   serveUntypedMod,
   TEST_DEFAULTS,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   buildTypeText,
   fetchTestFile,
@@ -88,14 +88,14 @@ import type {
   RunLink,
 } from "./mod_launch.ts";
 
-const SAMPLE_LINK: RunLink = {
-  mod: SAMPLE_MOD_REFERENCE,
-  collection: SAMPLE_COLLECTION_REFERENCE,
+const BOOK_LIST_LINK: RunLink = {
+  mod: BOOK_LIST_MOD_REFERENCE,
+  collection: BOOKS_COLLECTION_REFERENCE,
   params: {},
 };
 
-/** The covers of the sample tiles, sorted, which a mod gets as tile links when `show` is not granted. */
-const SAMPLE_COVER_URLS = [
+/** The covers of the fixture tiles, sorted, which a mod gets as tile links when `show` is not granted. */
+const BOOK_COVER_URLS = [
   "https://upload.wikimedia.org/wikipedia/en/a/ab/KallocainCover.jpg",
   "https://upload.wikimedia.org/wikipedia/en/a/ae/The_library_of_babel_-_bookcover.jpg",
   "https://upload.wikimedia.org/wikipedia/en/d/db/Fahrenheit_451_1st_ed_cover.jpg",
@@ -197,11 +197,11 @@ function listTileTypes(tiles: Tile[]): string[][] {
 
 describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
   it("loads the mod, the link and its tiles", async function loadsInputs(): Promise<void> {
-    const inputs = await loadInputs(SAMPLE_LINK);
+    const inputs = await loadInputs(BOOK_LIST_LINK);
 
-    expect(inputs.mod.source).toBe(SAMPLE_MOD_SOURCE);
-    expect(inputs.link).toEqual(SAMPLE_LINK);
-    expect(readModTiles(inputs).tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(inputs.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
+    expect(inputs.link).toEqual(BOOK_LIST_LINK);
+    expect(readModTiles(inputs).tilesSource).toBe(BOOKS_COLLECTION_SOURCE);
     expect(listTileTypes(readModTiles(inputs).tiles)).toEqual([
       ["book"],
       ["book"],
@@ -213,21 +213,19 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     const testFetch = createTestFetch();
 
     const inputs = await loadInputs(
-      { ...SAMPLE_LINK, collection: null },
+      { ...BOOK_LIST_LINK, collection: null },
       testFetch,
     );
 
     expect(inputs.modTiles).toBeNull();
-    expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_COLLECTION_SOURCE,
-    );
+    expect(listRequestedUrls(testFetch)).not.toContain(BOOKS_COLLECTION_SOURCE);
   });
 
   it("Tile of another type is left out", async function leavesOutOtherType(): Promise<void> {
     serveFourBooks();
 
     const inputs = await loadInputs({
-      ...SAMPLE_LINK,
+      ...BOOK_LIST_LINK,
       collection: FOUR_BOOKS_SOURCE,
     });
 
@@ -235,7 +233,7 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     for (const tile of readModTiles(inputs).tiles) {
       tileSources.push(tile.source);
     }
-    expect(tileSources).toEqual(SAMPLE_TILE_SOURCES);
+    expect(tileSources).toEqual(BOOK_TILE_SOURCES);
     expect(readModTiles(inputs).issues).toHaveLength(1);
     expect(readModTiles(inputs).issues[0].level).toBe("warning");
     expect(readModTiles(inputs).issues[0].source).toBe(NO_COUNTRY_TILE_SOURCE);
@@ -245,7 +243,7 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     serveUntypedMod();
 
     const inputs = await loadInputs({
-      ...SAMPLE_LINK,
+      ...BOOK_LIST_LINK,
       mod: UNTYPED_MOD_SOURCE,
     });
 
@@ -256,7 +254,7 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     serveCoverBook();
 
     const inputs = await loadInputs({
-      ...SAMPLE_LINK,
+      ...BOOK_LIST_LINK,
       collection: COVER_BOOK_COLLECTION_SOURCE,
     });
 
@@ -277,7 +275,7 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     );
 
     const launching = loadModLaunchInputs(
-      { link: SAMPLE_LINK, defaults },
+      { link: BOOK_LIST_LINK, defaults },
       { baseUrl: APP_BASE_URL, fetch: testFetch },
     );
 
@@ -299,13 +297,19 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     );
 
     await expect(
-      loadInputs({ ...SAMPLE_LINK, mod: MISSING_MOD_REFERENCE }),
+      loadInputs({ ...BOOK_LIST_LINK, mod: MISSING_MOD_REFERENCE }),
     ).rejects.toThrow(FileFetchError);
     await expect(
-      loadInputs({ ...SAMPLE_LINK, mod: `${FIXTURES_REFERENCE}mods/no_mod` }),
+      loadInputs({
+        ...BOOK_LIST_LINK,
+        mod: `${FIXTURES_REFERENCE}mods/no_mod`,
+      }),
     ).rejects.toThrow(ModFormatError);
     await expect(
-      loadInputs({ ...SAMPLE_LINK, mod: `${FIXTURES_REFERENCE}mods/bad_yaml` }),
+      loadInputs({
+        ...BOOK_LIST_LINK,
+        mod: `${FIXTURES_REFERENCE}mods/bad_yaml`,
+      }),
     ).rejects.toThrow(YamlParseError);
   });
 
@@ -323,7 +327,7 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     );
 
     await expect(
-      loadInputs({ ...SAMPLE_LINK, mod: brokenTypeSource }),
+      loadInputs({ ...BOOK_LIST_LINK, mod: brokenTypeSource }),
     ).rejects.toThrow(TileTypeError);
   });
 
@@ -335,7 +339,7 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
 
     await expect(
       loadInputs({
-        ...SAMPLE_LINK,
+        ...BOOK_LIST_LINK,
         collection: `${FIXTURES_REFERENCE}tiles/missing.yaml`,
       }),
     ).rejects.toThrow(
@@ -343,14 +347,14 @@ describe("loadModLaunchInputs", function describeLoadModLaunchInputs(): void {
     );
     await expect(
       loadInputs({
-        ...SAMPLE_LINK,
+        ...BOOK_LIST_LINK,
         collection: `${FIXTURES_REFERENCE}tiles/not_a_collection.yaml`,
       }),
     ).rejects.toThrow(CollectionFormatError);
   });
 });
 
-const KALLOCAIN_TILE_SOURCE = SAMPLE_TILE_SOURCES[1];
+const KALLOCAIN_TILE_SOURCE = BOOK_TILE_SOURCES[1];
 const KALLOCAIN_TILE_REFERENCE = `${FIXTURES_REFERENCE}tiles/books/kallocain.md`;
 const FOREIGN_TILE_SOURCE = "https://tiles.example.net/books/foreign.md";
 const FOREIGN_IMAGE_URL = "https://media.example.net/covers/foreign.jpg";
@@ -384,9 +388,7 @@ describe("Links with a tile", function describeTileLinks(): void {
     expect(modTiles.tiles[0].metadata.title).toBe("Kallocain");
     expect(listTileTypes(modTiles.tiles)).toEqual([[]]);
     expect(modTiles.issues).toEqual([]);
-    expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_COLLECTION_SOURCE,
-    );
+    expect(listRequestedUrls(testFetch)).not.toContain(BOOKS_COLLECTION_SOURCE);
   });
 
   it("gives no collection in the mount context of a tile", async function givesTileNullCollection(): Promise<void> {
@@ -413,7 +415,7 @@ describe("Links with a tile", function describeTileLinks(): void {
 
   it("gives a tile of the mod's type with its type", async function givesTypedTile(): Promise<void> {
     const inputs = await loadInputs(
-      buildTileLink(SAMPLE_MOD_REFERENCE, KALLOCAIN_TILE_SOURCE),
+      buildTileLink(BOOK_LIST_MOD_REFERENCE, KALLOCAIN_TILE_SOURCE),
     );
 
     expect(listTileTypes(readModTiles(inputs).tiles)).toEqual([["book"]]);
@@ -424,7 +426,7 @@ describe("Links with a tile", function describeTileLinks(): void {
     serveFourBooks();
 
     const inputs = await loadInputs(
-      buildTileLink(SAMPLE_MOD_REFERENCE, NO_COUNTRY_TILE_SOURCE),
+      buildTileLink(BOOK_LIST_MOD_REFERENCE, NO_COUNTRY_TILE_SOURCE),
     );
 
     expect(readModTiles(inputs).tiles).toEqual([]);
@@ -465,7 +467,7 @@ describe("Links with a tile", function describeTileLinks(): void {
     serveCoverBook();
 
     const inputs = await loadInputs(
-      buildTileLink(SAMPLE_MOD_REFERENCE, COVER_BOOK_TILE_SOURCE),
+      buildTileLink(BOOK_LIST_MOD_REFERENCE, COVER_BOOK_TILE_SOURCE),
     );
 
     expect(readModTiles(inputs).tiles[0].metadata.image).toBe(
@@ -495,8 +497,8 @@ describe("Links with a tile", function describeTileLinks(): void {
 
     const launching = loadInputs(
       {
-        mod: SAMPLE_MOD_REFERENCE,
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        mod: BOOK_LIST_MOD_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
         tile: KALLOCAIN_TILE_REFERENCE,
         params: {},
       },
@@ -507,13 +509,19 @@ describe("Links with a tile", function describeTileLinks(): void {
     await expect(launching).rejects.toThrow(
       "A link cannot have both a collection and a tile.",
     );
-    await expect(launching).rejects.toHaveProperty("source", SAMPLE_MOD_SOURCE);
+    await expect(launching).rejects.toHaveProperty(
+      "source",
+      BOOK_LIST_MOD_SOURCE,
+    );
     expect(testFetch).not.toHaveBeenCalled();
   });
 
   it("gives the kind of a collection link and of a link without tiles", async function readsTilesKind(): Promise<void> {
-    const collectionLaunch = await launchMod(SAMPLE_LINK);
-    const noTilesLaunch = await launchMod({ ...SAMPLE_LINK, collection: null });
+    const collectionLaunch = await launchMod(BOOK_LIST_LINK);
+    const noTilesLaunch = await launchMod({
+      ...BOOK_LIST_LINK,
+      collection: null,
+    });
 
     expect(collectionLaunch.tilesKind).toBe("collection");
     expect(noTilesLaunch.tilesKind).toBeNull();
@@ -538,24 +546,24 @@ describe("Mosaic links", function describeMosaicLinks(): void {
     const testFetch = createTestFetch();
 
     const inputs = await loadInputs(
-      buildMosaicLink(SAMPLE_MOSAIC_REFERENCE),
+      buildMosaicLink(BOOKS_MOSAIC_REFERENCE),
       testFetch,
     );
 
-    expect(inputs.mosaic?.source).toBe(SAMPLE_MOSAIC_SOURCE);
-    expect(inputs.mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(inputs.mosaic?.source).toBe(BOOKS_MOSAIC_SOURCE);
+    expect(inputs.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(inputs.link).toEqual({
-      mod: SAMPLE_MOD_SOURCE,
-      collection: SAMPLE_COLLECTION_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
+      collection: BOOKS_COLLECTION_SOURCE,
       tile: null,
       params: { from: "x" },
     });
-    expect(readModTiles(inputs).tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
-    expect(listRequestedUrls(testFetch)[0]).toBe(SAMPLE_MOSAIC_SOURCE);
+    expect(readModTiles(inputs).tilesSource).toBe(BOOKS_COLLECTION_SOURCE);
+    expect(listRequestedUrls(testFetch)[0]).toBe(BOOKS_MOSAIC_SOURCE);
   });
 
   it("gives no mosaic for a mod link", async function loadsWithoutMosaic(): Promise<void> {
-    const inputs = await loadInputs(SAMPLE_LINK);
+    const inputs = await loadInputs(BOOK_LIST_LINK);
 
     expect(inputs.mosaic).toBeNull();
   });
@@ -564,7 +572,7 @@ describe("Mosaic links", function describeMosaicLinks(): void {
     const testFetch = createTestFetch();
 
     const launching = loadInputs(
-      { ...buildMosaicLink(SAMPLE_MOSAIC_REFERENCE), mod: "mod_viewer" },
+      { ...buildMosaicLink(BOOKS_MOSAIC_REFERENCE), mod: "mod_viewer" },
       testFetch,
     );
 
@@ -574,7 +582,7 @@ describe("Mosaic links", function describeMosaicLinks(): void {
     );
     await expect(launching).rejects.toHaveProperty(
       "source",
-      SAMPLE_MOSAIC_SOURCE,
+      BOOKS_MOSAIC_SOURCE,
     );
     expect(testFetch).not.toHaveBeenCalled();
   });
@@ -584,13 +592,13 @@ describe("Mosaic links", function describeMosaicLinks(): void {
 
     const withCollection = loadInputs(
       {
-        ...buildMosaicLink(SAMPLE_MOSAIC_REFERENCE),
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        ...buildMosaicLink(BOOKS_MOSAIC_REFERENCE),
+        collection: BOOKS_COLLECTION_REFERENCE,
       },
       testFetch,
     );
     const withTile = loadInputs(
-      { ...buildMosaicLink(SAMPLE_MOSAIC_REFERENCE), tile: "./a.md" },
+      { ...buildMosaicLink(BOOKS_MOSAIC_REFERENCE), tile: "./a.md" },
       testFetch,
     );
 
@@ -603,7 +611,7 @@ describe("Mosaic links", function describeMosaicLinks(): void {
     const testFetch = createTestFetch();
 
     const launching = loadInputs(
-      { ...buildMosaicLink(SAMPLE_MOSAIC_REFERENCE), sites: "./m.yaml" },
+      { ...buildMosaicLink(BOOKS_MOSAIC_REFERENCE), sites: "./m.yaml" },
       testFetch,
     );
 
@@ -674,23 +682,23 @@ describe("Mosaic links", function describeMosaicLinks(): void {
   });
 
   it("Mod not opened from a mosaic", async function givesNullMosaic(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.context.mosaic).toBeNull();
     expect(launch.mosaic).toBeNull();
   });
 
   it("Mod opened from a mosaic", async function givesLaunchMosaic(): Promise<void> {
-    const launch = await launchMod(buildMosaicLink(SAMPLE_MOSAIC_REFERENCE));
+    const launch = await launchMod(buildMosaicLink(BOOKS_MOSAIC_REFERENCE));
 
     expect(launch.context.mosaic).toEqual({
-      source: SAMPLE_MOSAIC_SOURCE,
+      source: BOOKS_MOSAIC_SOURCE,
       title: "Books on the shelf",
       description: "The fixture books, without covers.",
     });
-    expect(launch.context.mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(launch.context.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(launch.context.collection).toEqual({
-      source: SAMPLE_COLLECTION_SOURCE,
+      source: BOOKS_COLLECTION_SOURCE,
       title: "Science fiction books",
       description: "A sample book list for demonstration purposes.",
     });
@@ -699,7 +707,7 @@ describe("Mosaic links", function describeMosaicLinks(): void {
   });
 
   it("merges the mosaic's config into the mod's", async function mergesConfig(): Promise<void> {
-    const launch = await launchMod(buildMosaicLink(SAMPLE_MOSAIC_REFERENCE));
+    const launch = await launchMod(buildMosaicLink(BOOKS_MOSAIC_REFERENCE));
 
     expect(launch.context.config).toEqual({ show_covers: false });
     expect(launch.mod.config).toEqual({ show_covers: true });
@@ -723,7 +731,7 @@ describe("Mosaic links", function describeMosaicLinks(): void {
     serveNamedBooks();
 
     const launch = await launchMod({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
       collection: NAMED_BOOKS_SOURCE,
       params: {},
     });
@@ -736,7 +744,7 @@ describe("Mosaic links", function describeMosaicLinks(): void {
     const foreignMosaicSource = "https://mosaics.example.net/maps/mosaic.yaml";
     serveTestMosaic(foreignMosaicSource, [
       'title: "Books"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
     ]);
 
     const launch = await launchMod(
@@ -781,7 +789,7 @@ function serveUntypedMosaic(
 }
 
 describe("Permissions of a mosaic", function describeMosaicPermissions(): void {
-  it("Covers declared by a mosaic from the app's origin", async function grantsAppOriginMosaic(): Promise<void> {
+  it("Images declared by a mosaic from the app's origin", async function grantsAppOriginMosaic(): Promise<void> {
     serveUntypedMosaic(PERMISSIONS_MOSAIC_SOURCE, ARCHIVE_LINE);
 
     const launch = await launchMod(buildMosaicLink(PERMISSIONS_MOSAIC_SOURCE));
@@ -799,7 +807,7 @@ describe("Permissions of a mosaic", function describeMosaicPermissions(): void {
   it("lists the mod's lines, then the mosaic's", async function joinsModAndMosaicLines(): Promise<void> {
     serveTestMosaic(PERMISSIONS_MOSAIC_SOURCE, [
       'title: "Covers"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       "permissions:",
       "  show:",
       `    - host: "${ARCHIVE_LINE.host}"`,
@@ -809,7 +817,7 @@ describe("Permissions of a mosaic", function describeMosaicPermissions(): void {
     const launch = await launchMod(buildMosaicLink(PERMISSIONS_MOSAIC_SOURCE));
 
     expect(launch.context.permissions.granted).toEqual([
-      SAMPLE_COVERS_PERMISSION,
+      BOOK_LIST_COVERS_PERMISSION,
       ARCHIVE_LINE,
     ]);
   });
@@ -937,11 +945,11 @@ function serveFourLinesMosaic(source: string): void {
   serveTestMosaic(source, lines);
 }
 
-/** A link to the sample mod and collection that names `sites`, as the stage reads `#/run?mod=…&sites=…`. */
+/** A link to the book list fixture and the books fixture collection that names `sites`, as the stage reads `#/run?mod=…&sites=…`. */
 function buildSitesLink(sites: string): RunLink {
   const link: RunLink = {
-    mod: SAMPLE_MOD_REFERENCE,
-    collection: SAMPLE_COLLECTION_REFERENCE,
+    mod: BOOK_LIST_MOD_REFERENCE,
+    collection: BOOKS_COLLECTION_REFERENCE,
     tile: null,
     sites,
     params: {},
@@ -950,7 +958,7 @@ function buildSitesLink(sites: string): RunLink {
 }
 
 describe("Sites of a mosaic", function describeSitesOfMosaic(): void {
-  it("Covers kept for another mod", async function keepsOnlyShowLines(): Promise<void> {
+  it("Sites kept for another mod", async function keepsOnlyShowLines(): Promise<void> {
     serveSitesMosaic(SITES_MOSAIC_SOURCE);
 
     const inputs = await loadInputs(buildSitesLink(SITES_MOSAIC_SOURCE));
@@ -959,20 +967,20 @@ describe("Sites of a mosaic", function describeSitesOfMosaic(): void {
     expect(inputs.mosaic).toBeNull();
     expect(inputs.sites?.source).toBe(SITES_MOSAIC_SOURCE);
     expect(inputs.sitesIssues).toEqual([]);
-    expect(launch.mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(launch.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(launch.mosaic).toBeNull();
     expect(launch.sites?.source).toBe(SITES_MOSAIC_SOURCE);
     expect(launch.context.mosaic).toBeNull();
     expect(launch.context.params).toEqual({});
     expect(launch.context.config).toEqual({ show_covers: true });
     expect(launch.context.tiles).toHaveLength(3);
-    expect(launch.tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(launch.tilesSource).toBe(BOOKS_COLLECTION_SOURCE);
     expect(readDirective(launch.policy, "img-src")).toContain(
       ARCHIVE_LINE.host,
     );
   });
 
-  it("Covers of the books' mosaic for Flashcards", async function grantsSitesLines(): Promise<void> {
+  it("Sites lines for a mod without permissions", async function grantsSitesLines(): Promise<void> {
     serveUntypedMod();
     serveFourLinesMosaic(SITES_MOSAIC_SOURCE);
     const link: RunLink = {
@@ -1021,10 +1029,10 @@ describe("Sites of a mosaic", function describeSitesOfMosaic(): void {
       testFetch,
     );
 
-    expect(launch.mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(launch.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(launch.sites).toBeNull();
     expect(launch.context.permissions.granted).toEqual([
-      SAMPLE_COVERS_PERMISSION,
+      BOOK_LIST_COVERS_PERMISSION,
     ]);
     expect(launch.issues).toHaveLength(1);
     expect(launch.issues[0].level).toBe("warning");
@@ -1082,7 +1090,7 @@ describe("Sites of a mosaic", function describeSitesOfMosaic(): void {
     );
 
     expect(launch.context.permissions.granted).toEqual([
-      SAMPLE_COVERS_PERMISSION,
+      BOOK_LIST_COVERS_PERMISSION,
       OPEN_LIBRARY_LINE,
     ]);
     expect(launch.issues).toEqual([]);
@@ -1107,11 +1115,11 @@ describe("loadModTile", function describeLoadModTile(): void {
 });
 
 describe("buildModLaunch", function describeBuildModLaunch(): void {
-  it("Sample mount context", async function buildsSampleContext(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+  it("Mount context of the book list fixture", async function buildsSampleContext(): Promise<void> {
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.context.mod).toEqual({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       title: "Book List",
       version: "1.0.0",
       description: "A very simple list of books with their covers.",
@@ -1119,16 +1127,16 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
     expect(launch.context.config).toEqual(launch.mod.config);
     expect(launch.context.params).toEqual({});
     expect(launch.context.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION],
+      granted: [BOOK_LIST_COVERS_PERMISSION],
       denied: [],
     });
     expect(launch.contentHosts).toEqual(["https://example.org"]);
-    expect(launch.tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(launch.tilesSource).toBe(BOOKS_COLLECTION_SOURCE);
     expect(launch.issues).toEqual([]);
   });
 
-  it("Sample tiles are books", async function givesBookTiles(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+  it("Tiles of the mod's type", async function givesBookTiles(): Promise<void> {
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(listTileTypes(launch.context.tiles)).toEqual([
       ["book"],
@@ -1139,24 +1147,24 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   });
 
   it("Foreign mod sees its denied permissions", async function deniesForeignMod(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK, OTHER_APP_ORIGIN);
+    const launch = await launchMod(BOOK_LIST_LINK, OTHER_APP_ORIGIN);
 
     expect(launch.context.permissions).toEqual({
       granted: [],
-      denied: [SAMPLE_COVERS_PERMISSION],
+      denied: [BOOK_LIST_COVERS_PERMISSION],
     });
     expect(launch.issues).toHaveLength(1);
     expect(launch.issues[0].level).toBe("warning");
-    expect(launch.issues[0].source).toBe(SAMPLE_MOD_SOURCE);
+    expect(launch.issues[0].source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(launch.issues[0].message).toContain(
       'show content from https://upload.wikimedia.org ("Shows the book covers")',
     );
   });
 
   it("Foreign mod with an allowed permission", async function grantsAllowedForeignPermission(): Promise<void> {
-    const inputs = await loadInputs(SAMPLE_LINK);
+    const inputs = await loadInputs(BOOK_LIST_LINK);
     const grants = grantModPermissions(inputs.mod, OTHER_APP_ORIGIN, [
-      buildSampleCoversDecision(true),
+      buildBookListCoversDecision(true),
     ]);
 
     const launch = buildModLaunch(
@@ -1168,7 +1176,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
     );
 
     expect(launch.context.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION],
+      granted: [BOOK_LIST_COVERS_PERMISSION],
       denied: [],
     });
     expect(readDirective(launch.policy, "img-src")).toContain(
@@ -1178,10 +1186,10 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   });
 
   it("Mod opened with a collection", async function givesLaunchCollection(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.context.collection).toEqual({
-      source: SAMPLE_COLLECTION_SOURCE,
+      source: BOOKS_COLLECTION_SOURCE,
       title: "Science fiction books",
       description: "A sample book list for demonstration purposes.",
     });
@@ -1191,7 +1199,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
     serveFourBooks();
 
     const launch = await launchMod({
-      ...SAMPLE_LINK,
+      ...BOOK_LIST_LINK,
       collection: FOUR_BOOKS_SOURCE,
     });
 
@@ -1203,24 +1211,24 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   });
 
   it("Mod opened without a collection", async function givesNullCollection(): Promise<void> {
-    const launch = await launchMod({ ...SAMPLE_LINK, collection: null });
+    const launch = await launchMod({ ...BOOK_LIST_LINK, collection: null });
 
     expect(launch.context.collection).toBeNull();
   });
 
   it("Link parameters", async function copiesParams(): Promise<void> {
-    const params = { target: SAMPLE_MOD_SOURCE };
+    const params = { target: BOOK_LIST_MOD_SOURCE };
 
-    const launch = await launchMod({ ...SAMPLE_LINK, params });
+    const launch = await launchMod({ ...BOOK_LIST_LINK, params });
 
     expect(launch.context.params).toEqual(params);
     expect(launch.context.params).not.toBe(params);
   });
 
   it("names the covers host in the policy only when granted", async function buildsPolicy(): Promise<void> {
-    const grantedLaunch = await launchMod(SAMPLE_LINK);
+    const grantedLaunch = await launchMod(BOOK_LIST_LINK);
     const deniedLaunch = await launchMod(
-      SAMPLE_LINK,
+      BOOK_LIST_LINK,
       OTHER_APP_ORIGIN,
       fetchTestFile,
       false,
@@ -1238,7 +1246,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   });
 
   it("keeps the policy of the frame document", async function keepsPolicy(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.policy).toContain("https://upload.wikimedia.org");
     expect(launch.sandboxDocument).toBe(
@@ -1247,7 +1255,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   });
 
   it("builds a test document with the policy of the frame document and the runner", async function buildsTestDocument(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK, OTHER_APP_ORIGIN);
+    const launch = await launchMod(BOOK_LIST_LINK, OTHER_APP_ORIGIN);
 
     const testDocument = buildModTestDocument(launch);
 
@@ -1272,7 +1280,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
       '  theme: "none"',
     ]);
 
-    const sampleLaunch = await launchMod(SAMPLE_LINK);
+    const sampleLaunch = await launchMod(BOOK_LIST_LINK);
     const plainLaunch = await launchMod({
       mod: plainSource,
       collection: null,
@@ -1284,14 +1292,14 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   });
 
   it("Structured clone of the mount context", async function clonesContext(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(structuredClone(launch.context)).toEqual(launch.context);
     expect(structuredClone(launch)).toEqual(launch);
   });
 
-  it("Sample mod reads the version", async function givesApiVersion(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+  it("Matching mod reads the version", async function givesApiVersion(): Promise<void> {
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.context.api).toEqual({ version: MOD_API_VERSION });
     expect(Object.keys(launch.context.api)).toEqual(["version"]);
@@ -1300,19 +1308,22 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   it("Mod without a range reads the version", async function givesApiVersionWithoutRange(): Promise<void> {
     serveUntypedMod(null);
 
-    const launch = await launchMod({ ...SAMPLE_LINK, mod: UNTYPED_MOD_SOURCE });
+    const launch = await launchMod({
+      ...BOOK_LIST_LINK,
+      mod: UNTYPED_MOD_SOURCE,
+    });
 
     expect(launch.context.api.version).toBe(MOD_API_VERSION);
   });
 
   it("Plain data", async function clonesApi(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(structuredClone(launch.context.api)).toEqual(launch.context.api);
   });
 
   it("matches the sample mod's range with no file issue", async function matchesSampleRange(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.apiCompatible).toBe(true);
     expect(launch.fileIssues).toEqual([]);
@@ -1321,7 +1332,10 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   it("Mods for 0.1.0 still match", async function matchesFirstVersionRange(): Promise<void> {
     serveUntypedMod("^0.2.0");
 
-    const launch = await launchMod({ ...SAMPLE_LINK, mod: UNTYPED_MOD_SOURCE });
+    const launch = await launchMod({
+      ...BOOK_LIST_LINK,
+      mod: UNTYPED_MOD_SOURCE,
+    });
 
     expect(launch.apiCompatible).toBe(true);
     expect(launch.fileIssues).toEqual([]);
@@ -1330,7 +1344,10 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
   it("Mod without a range", async function warnsWithoutRange(): Promise<void> {
     serveUntypedMod(null);
 
-    const launch = await launchMod({ ...SAMPLE_LINK, mod: UNTYPED_MOD_SOURCE });
+    const launch = await launchMod({
+      ...BOOK_LIST_LINK,
+      mod: UNTYPED_MOD_SOURCE,
+    });
 
     expect(launch.apiCompatible).toBeNull();
     expect(launch.fileIssues).toHaveLength(1);
@@ -1345,7 +1362,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
     serveOtherApiMod();
 
     const launch = await launchMod({
-      ...SAMPLE_LINK,
+      ...BOOK_LIST_LINK,
       mod: OTHER_API_MOD_SOURCE,
     });
 
@@ -1356,9 +1373,9 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
 
 describe("Media linked by tiles", function describeTileLinkedMedia(): void {
   it("adds no source for links a granted show host covers", async function skipsCoveredLinks(): Promise<void> {
-    const onLaunch = await launchMod(SAMPLE_LINK);
+    const onLaunch = await launchMod(BOOK_LIST_LINK);
     const offLaunch = await launchMod(
-      SAMPLE_LINK,
+      BOOK_LIST_LINK,
       APP_ORIGIN,
       fetchTestFile,
       false,
@@ -1369,13 +1386,13 @@ describe("Media linked by tiles", function describeTileLinkedMedia(): void {
   });
 
   it("Mod from another origin", async function givesLinksToForeignMod(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK, OTHER_APP_ORIGIN);
+    const launch = await launchMod(BOOK_LIST_LINK, OTHER_APP_ORIGIN);
 
     expect(launch.tileLinks).toEqual({
-      sources: SAMPLE_COVER_URLS,
+      sources: BOOK_COVER_URLS,
       issues: [],
     });
-    const linkSources = SAMPLE_COVER_URLS.join(" ");
+    const linkSources = BOOK_COVER_URLS.join(" ");
     expect(readDirective(launch.policy, "img-src")).toBe(
       `img-src data: blob: https://example.org ${linkSources}`,
     );
@@ -1395,7 +1412,7 @@ describe("Media linked by tiles", function describeTileLinkedMedia(): void {
 
   it("Setting switched off", async function collectsNothingWhenOff(): Promise<void> {
     const launch = await launchMod(
-      SAMPLE_LINK,
+      BOOK_LIST_LINK,
       OTHER_APP_ORIGIN,
       fetchTestFile,
       false,
@@ -1406,7 +1423,7 @@ describe("Media linked by tiles", function describeTileLinkedMedia(): void {
   });
 
   it("collects nothing without a collection", async function collectsWithoutCollection(): Promise<void> {
-    const launch = await launchMod({ ...SAMPLE_LINK, collection: null });
+    const launch = await launchMod({ ...BOOK_LIST_LINK, collection: null });
 
     expect(launch.tileLinks).toEqual({ sources: [], issues: [] });
   });
@@ -1418,7 +1435,7 @@ describe("Media linked by tiles", function describeTileLinkedMedia(): void {
     );
 
     const launch = await launchMod({
-      ...SAMPLE_LINK,
+      ...BOOK_LIST_LINK,
       collection: LINKED_BOOK_COLLECTION_SOURCE,
     });
 
@@ -1443,7 +1460,10 @@ describe("Media linked by tiles", function describeTileLinkedMedia(): void {
       "https://media.example.net/covers/linked.jpg",
       "http://192.168.1.1/logo.png",
     );
-    const link = { ...SAMPLE_LINK, collection: LINKED_BOOK_COLLECTION_SOURCE };
+    const link = {
+      ...BOOK_LIST_LINK,
+      collection: LINKED_BOOK_COLLECTION_SOURCE,
+    };
 
     const onLaunch = await launchMod(link, OTHER_APP_ORIGIN);
     const offLaunch = await launchMod(
@@ -1470,22 +1490,22 @@ describe("Media linked by tiles", function describeTileLinkedMedia(): void {
 
 describe("loadModTiles", function describeLoadModTiles(): void {
   it("gives the same tiles when called again", async function reloadsTiles(): Promise<void> {
-    const launch = await launchMod(SAMPLE_LINK);
+    const launch = await launchMod(BOOK_LIST_LINK);
     const options = { baseUrl: APP_BASE_URL, fetch: fetchTestFile };
 
     const firstTiles = await loadModTiles(
       launch.mod,
-      SAMPLE_COLLECTION_SOURCE,
+      BOOKS_COLLECTION_SOURCE,
       options,
     );
     const secondTiles = await loadModTiles(
       launch.mod,
-      SAMPLE_COLLECTION_SOURCE,
+      BOOKS_COLLECTION_SOURCE,
       options,
     );
 
     expect(firstTiles).toEqual(secondTiles);
-    expect(firstTiles.tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(firstTiles.tilesSource).toBe(BOOKS_COLLECTION_SOURCE);
     expect(firstTiles.tiles).toEqual(launch.context.tiles);
     expect(firstTiles.issues).toEqual([]);
   });
@@ -1499,7 +1519,7 @@ describe("selectModTiles", function describeSelectModTiles(): void {
       COVER_BOOK_COLLECTION_SOURCE,
       options,
     );
-    const tileValidator = await buildTileValidator(SAMPLE_TYPE_SOURCE, options);
+    const tileValidator = await buildTileValidator(BOOK_TYPE_SOURCE, options);
 
     const modTiles = selectModTiles(collection, tileValidator);
 
@@ -1508,12 +1528,12 @@ describe("selectModTiles", function describeSelectModTiles(): void {
   });
 });
 
-/** The sample mod's launch, built with tiles whose bodies and metadata the test gives. */
+/** The book list fixture's launch, built with tiles whose bodies and metadata the test gives. */
 async function launchWithTiles(
   tiles: Tile[],
   loadsTileLinkedMedia: boolean = true,
 ): Promise<ModLaunch> {
-  const inputs = await loadInputs(SAMPLE_LINK);
+  const inputs = await loadInputs(BOOK_LIST_LINK);
   const modTiles: ModTiles = { ...readModTiles(inputs), tiles };
   const grants = grantModPermissions(inputs.mod, APP_ORIGIN, []);
   const launch = buildModLaunch(

@@ -21,8 +21,8 @@ import {
   buildProbeDecision,
   PROBE_CONNECT_PERMISSION,
   PROBE_MOD_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-} from "../../test/sample_mods.ts";
+  BOOK_LIST_COVERS_PERMISSION,
+} from "../../test/fixture_mods.ts";
 import { PLAYER_SITES_KEY, readPlayerSitesSnapshot } from "./player_sites.ts";
 import { recordRecentlyUsed } from "./recently_used.ts";
 import { createMemoryBrowserDatabase } from "../../lib/core/storage/index.ts";
@@ -167,7 +167,7 @@ const ATLAS_SOURCE = "https://mods.example.net/atlas/mod_conf.yaml";
 
 function buildAtlasDecision(): SiteDecision {
   const decision: SiteDecision = {
-    ...buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+    ...buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     mod: ATLAS_SOURCE,
     title: "Atlas",
   };
@@ -368,7 +368,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("One remembered allow", async function listsRememberedAllow(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
     renderApp(await startTestApp("#/settings", { storage }));
 
@@ -401,7 +401,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("A remembered refusal", async function listsRememberedRefusal(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, false),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, false),
     ]);
     renderApp(await startTestApp("#/settings", { storage }));
 
@@ -417,7 +417,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("Decisions of two mods", async function groupsByMod(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildAtlasDecision(),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ]);
@@ -439,7 +439,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("lists a mod's decisions by category and host once expanded", async function sortsDecisions(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ]);
     renderApp(await startTestApp("#/settings", { storage }));
@@ -467,7 +467,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("Allow a remembered refusal", async function allowsRememberedRefusal(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, false),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, false),
     ]);
     const fixture = await startTestApp("#/settings", { storage });
     renderApp(fixture);
@@ -483,16 +483,16 @@ describe("SettingsPage", function describeSettingsPage(): void {
     expect(readModGroup("Probe")).toHaveTextContent("Allowed");
     expect(readGroupToggle("Probe")).toHaveAccessibleName("Probe 1 allowed");
     expect(readStoredDecisions(storage)).toEqual([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
     expect(fixture.stage.readSiteDecisions()).toEqual([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
   });
 
   it("Some allowed, some refused", async function showsMixedGroup(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ]);
     renderApp(await startTestApp("#/settings", { storage }));
@@ -505,7 +505,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("Allow all of a mod", async function allowsAllOfMod(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ]);
     const fixture = await startTestApp("#/settings", { storage });
@@ -514,7 +514,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
     fireEvent.click(readGroupCheckbox("Probe"));
 
     const allowedDecisions = [
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, true),
     ];
     expect(readGroupCheckbox("Probe")).toHaveAttribute("aria-checked", "true");
@@ -526,7 +526,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("Refuse all of a mod", async function refusesAllOfMod(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, true),
     ]);
     const fixture = await startTestApp("#/settings", { storage });
@@ -535,7 +535,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
     fireEvent.click(readGroupCheckbox("Probe"));
 
     const refusedDecisions = [
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, false),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, false),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
     ];
     expect(readGroupCheckbox("Probe")).toHaveAttribute("aria-checked", "false");
@@ -550,7 +550,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
       allowed: false,
     };
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, false),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, false),
       atlasRefusal,
     ]);
     renderApp(await startTestApp("#/settings", { storage }));
@@ -563,7 +563,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("Remove all of a mod", async function removesAllOfMod(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
       buildAtlasDecision(),
     ]);
@@ -580,7 +580,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
   it("Remove", async function removesDecision(): Promise<void> {
     const storage = buildDecisionsStorage([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
     const fixture = await startTestApp("#/settings", { storage });
     renderApp(fixture);

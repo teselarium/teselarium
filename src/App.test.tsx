@@ -3,7 +3,7 @@ import type { RenderResult } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 import { readStageCatalog } from "./lib/core/stage/index.ts";
-import { SAMPLE_MOD_REFERENCE } from "./test/sample_mods.ts";
+import { BOOK_LIST_MOD_REFERENCE } from "./test/fixture_mods.ts";
 import { startTestApp } from "./test/test_app.ts";
 import type { AppFixture } from "./test/test_app.ts";
 import { MOD_HOME_ROUTING } from "./test/test_stages.ts";
@@ -100,7 +100,7 @@ describe("App", function describeApp(): void {
 
   it("keeps the stage mounted and hidden while a page shows", async function hidesStage(): Promise<void> {
     const { container } = renderApp(
-      await startTestApp(`#/run?mod=${SAMPLE_MOD_REFERENCE}`),
+      await startTestApp(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`),
     );
     const frame = screen.getByTitle("Book List");
 

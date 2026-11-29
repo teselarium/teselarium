@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { fetchFixture, FIXTURES_BASE_URL } from "../../test/sample_files.ts";
+import { fetchFixture, FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import {
   buildBookMetadata,
   buildBookTileWithout,
@@ -16,7 +16,7 @@ import {
 } from "./index.ts";
 import type { Tile, TileCollection, TileValidator } from "./index.ts";
 
-const SAMPLE_COLLECTION_URL = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
+const BOOKS_COLLECTION_URL = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
 const BOOK_TYPE_URL = `${FIXTURES_BASE_URL}types/book.md`;
 const TYPES_URL = "https://example.org/types/";
 const TILES_URL = "https://example.org/tiles/";
@@ -57,7 +57,7 @@ async function buildTestValidator(
 }
 
 function loadSampleCollection(): Promise<TileCollection> {
-  return loadTileCollection(SAMPLE_COLLECTION_URL, { fetch: fetchFixture });
+  return loadTileCollection(BOOKS_COLLECTION_URL, { fetch: fetchFixture });
 }
 
 function buildTestCollection(tiles: Tile[]): TileCollection {
@@ -99,7 +99,7 @@ describe("validateTileCollection", function describeValidateTileCollection(): vo
   });
 
   describe("validated collection", function describeValidatedCollection(): void {
-    it("Validate the sample collection", async function validatesSampleCollection(): Promise<void> {
+    it("Validate the books fixture collection", async function validatesSampleCollection(): Promise<void> {
       const tileCollection = await loadSampleCollection();
       const bookValidator = await buildBookValidator();
 
@@ -108,7 +108,7 @@ describe("validateTileCollection", function describeValidateTileCollection(): vo
         bookValidator,
       );
 
-      expect(validatedCollection.source).toBe(SAMPLE_COLLECTION_URL);
+      expect(validatedCollection.source).toBe(BOOKS_COLLECTION_URL);
       expect(validatedCollection.title).toBe(tileCollection.title);
       expect(validatedCollection.description).toBe(tileCollection.description);
       expect(readSources(validatedCollection.tiles)).toEqual(
@@ -273,7 +273,7 @@ describe("validateTileCollection", function describeValidateTileCollection(): vo
   });
 
   describe("idempotency", function describeIdempotency(): void {
-    it("Validate the sample collection twice", async function validatesTwice(): Promise<void> {
+    it("Validate the books fixture collection twice", async function validatesTwice(): Promise<void> {
       const tileCollection = await loadSampleCollection();
       const bookValidator = await buildBookValidator();
 

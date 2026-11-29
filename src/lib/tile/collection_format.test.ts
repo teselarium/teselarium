@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIXTURES_BASE_URL, readFixtureText } from "../../test/sample_files.ts";
+import { FIXTURES_BASE_URL, readFixtureText } from "../../test/app_files.ts";
 import { parseYaml } from "../files/index.ts";
 import type { ParsedYaml } from "../files/index.ts";
 import { readCollectionFormat, readTileEntry } from "./collection_format.ts";

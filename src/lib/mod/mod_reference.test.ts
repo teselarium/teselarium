@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-} from "../../test/sample_mods.ts";
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+} from "../../test/fixture_mods.ts";
 import { FileFetchError } from "../files/index.ts";
 import { resolveModReference } from "./mod_reference.ts";
 
@@ -32,11 +32,11 @@ describe("resolveModReference", function describeResolveModReference(): void {
   });
 
   it("Folder without a trailing slash", function resolvesFolder(): void {
-    const source = resolveModReference(SAMPLE_MOD_REFERENCE, {
+    const source = resolveModReference(BOOK_LIST_MOD_REFERENCE, {
       baseUrl: APP_URL,
     });
 
-    expect(source).toBe(SAMPLE_MOD_SOURCE);
+    expect(source).toBe(BOOK_LIST_MOD_SOURCE);
   });
 
   it("Folder with a trailing slash", function resolvesFolderWithSlash(): void {
@@ -56,11 +56,11 @@ describe("resolveModReference", function describeResolveModReference(): void {
 
   it("keeps a .yaml mod file", function resolvesYamlFile(): void {
     const source = resolveModReference(
-      `${SAMPLE_MOD_REFERENCE}/mod_conf.yaml`,
+      `${BOOK_LIST_MOD_REFERENCE}/mod_conf.yaml`,
       { baseUrl: APP_URL },
     );
 
-    expect(source).toBe(SAMPLE_MOD_SOURCE);
+    expect(source).toBe(BOOK_LIST_MOD_SOURCE);
   });
 
   it("Relative path without a slash", function readsNameLikeFolder(): void {
@@ -70,16 +70,16 @@ describe("resolveModReference", function describeResolveModReference(): void {
   });
 
   it("drops the query and fragment of a folder", function dropsQuery(): void {
-    const source = resolveModReference(`${SAMPLE_MOD_REFERENCE}?v=2#top`, {
+    const source = resolveModReference(`${BOOK_LIST_MOD_REFERENCE}?v=2#top`, {
       baseUrl: APP_URL,
     });
 
-    expect(source).toBe(SAMPLE_MOD_SOURCE);
+    expect(source).toBe(BOOK_LIST_MOD_SOURCE);
   });
 
   it("fails for a relative location without a base URL", function failsWithoutBase(): void {
     function resolveWithoutBase(): string {
-      return resolveModReference(SAMPLE_MOD_REFERENCE, {});
+      return resolveModReference(BOOK_LIST_MOD_REFERENCE, {});
     }
 
     expect(resolveWithoutBase).toThrow(FileFetchError);
@@ -87,9 +87,9 @@ describe("resolveModReference", function describeResolveModReference(): void {
 
   it("One mod, one source", function givesOneSource(): void {
     const references = [
-      SAMPLE_MOD_REFERENCE,
-      `${SAMPLE_MOD_REFERENCE}/`,
-      `${SAMPLE_MOD_REFERENCE}/mod_conf.yaml`,
+      BOOK_LIST_MOD_REFERENCE,
+      `${BOOK_LIST_MOD_REFERENCE}/`,
+      `${BOOK_LIST_MOD_REFERENCE}/mod_conf.yaml`,
     ];
 
     const sources = new Set<string>();
@@ -97,6 +97,6 @@ describe("resolveModReference", function describeResolveModReference(): void {
       sources.add(resolveModReference(reference, { baseUrl: APP_URL }));
     }
 
-    expect([...sources]).toEqual([SAMPLE_MOD_SOURCE]);
+    expect([...sources]).toEqual([BOOK_LIST_MOD_SOURCE]);
   });
 });

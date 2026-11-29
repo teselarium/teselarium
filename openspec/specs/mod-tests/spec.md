@@ -9,7 +9,7 @@ Lets a mod ship JavaScript tests in its own folder, written by its author, that 
 ### Requirement: Tests run in the check
 When a mod declares `test_path`, `mods.check` SHALL run its tests after the mount check, only when the bundle and mount checks found no error. Only then SHALL the app fetch the test file and hand its code to the case frames, as for the entrypoint. The test file SHALL NOT be requested when the mod is opened or inspected, or when its tests do not run. A test file that cannot be loaded SHALL be a `test` error whose source is the test file's address and whose message is the load error's message.
 
-#### Scenario: Sample mod tests pass
+#### Scenario: Mod tests pass
 - **WHEN** the visible mod viewer checks a mod whose test file has two cases that pass
 - **THEN** the report has `testsChecked` `true`, two tests with status `"pass"`, and status `"pass"`
 

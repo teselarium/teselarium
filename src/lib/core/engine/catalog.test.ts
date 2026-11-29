@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
 import {
   MISSING_MOD_SOURCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
   serveUntypedMod,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -62,7 +62,7 @@ function buildInstanceCatalog(
   return instanceCatalog;
 }
 
-const BOOK_LIST_MARK = { source: SAMPLE_MOD_SOURCE, title: "Book List" };
+const BOOK_LIST_MARK = { source: BOOK_LIST_MOD_SOURCE, title: "Book List" };
 
 const STORED_ENTRY: UserCatalogEntry = {
   address: "teselarium-browser:///r1/maps/nobel_map.yaml",
@@ -97,7 +97,7 @@ const REMOTE_ENTRY: UserCatalogEntry = {
 /** The user catalog entry of the book list's default mosaic, added by URL. */
 const DEFAULT_MOSAIC_ENTRY: UserCatalogEntry = {
   ...REMOTE_ENTRY,
-  address: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+  address: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
 };
 
 function markInstanceEntry(source: string): CatalogEntry {
@@ -144,9 +144,9 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     const catalog = await buildCatalog(
       buildInstanceCatalog({
-        mods: [SAMPLE_MOD_SOURCE],
-        collections: [SAMPLE_COLLECTION_SOURCE],
-        mosaics: [SAMPLE_MOSAIC_SOURCE],
+        mods: [BOOK_LIST_MOD_SOURCE],
+        collections: [BOOKS_COLLECTION_SOURCE],
+        mosaics: [BOOKS_MOSAIC_SOURCE],
       }),
       false,
       [],
@@ -154,9 +154,9 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     );
 
     expect(catalog).toEqual({
-      mods: [markInstanceEntry(SAMPLE_MOD_SOURCE)],
-      collections: [markInstanceEntry(SAMPLE_COLLECTION_SOURCE)],
-      mosaics: [markInstanceMosaic(SAMPLE_MOSAIC_SOURCE)],
+      mods: [markInstanceEntry(BOOK_LIST_MOD_SOURCE)],
+      collections: [markInstanceEntry(BOOKS_COLLECTION_SOURCE)],
+      mosaics: [markInstanceMosaic(BOOKS_MOSAIC_SOURCE)],
     });
     expect(recording.requested).toEqual([]);
   });
@@ -167,8 +167,8 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     const catalog = await buildCatalog(
       buildInstanceCatalog({
-        mods: [SAMPLE_MOD_SOURCE, UNTYPED_MOD_SOURCE],
-        mosaics: [SAMPLE_MOSAIC_SOURCE],
+        mods: [BOOK_LIST_MOD_SOURCE, UNTYPED_MOD_SOURCE],
+        mosaics: [BOOKS_MOSAIC_SOURCE],
       }),
       true,
       [],
@@ -176,11 +176,11 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     );
 
     expect(catalog.mosaics).toEqual([
-      markInstanceMosaic(SAMPLE_MOSAIC_SOURCE),
-      markDefaultMosaic(SAMPLE_DEFAULT_MOSAIC_SOURCE),
+      markInstanceMosaic(BOOKS_MOSAIC_SOURCE),
+      markDefaultMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
     ]);
     expect([...recording.requested].sort()).toEqual(
-      [SAMPLE_MOD_SOURCE, UNTYPED_MOD_SOURCE].sort(),
+      [BOOK_LIST_MOD_SOURCE, UNTYPED_MOD_SOURCE].sort(),
     );
   });
 
@@ -188,7 +188,9 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     const recording = buildRecordingFetch();
 
     const catalog = await buildCatalog(
-      buildInstanceCatalog({ mods: [MISSING_MOD_SOURCE, SAMPLE_MOD_SOURCE] }),
+      buildInstanceCatalog({
+        mods: [MISSING_MOD_SOURCE, BOOK_LIST_MOD_SOURCE],
+      }),
       true,
       [],
       recording.fetchOptions,
@@ -196,10 +198,10 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     expect(catalog.mods).toEqual([
       markInstanceEntry(MISSING_MOD_SOURCE),
-      markInstanceEntry(SAMPLE_MOD_SOURCE),
+      markInstanceEntry(BOOK_LIST_MOD_SOURCE),
     ]);
     expect(catalog.mosaics).toEqual([
-      markDefaultMosaic(SAMPLE_DEFAULT_MOSAIC_SOURCE),
+      markDefaultMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
     ]);
   });
 
@@ -208,8 +210,8 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     const catalog = await buildCatalog(
       buildInstanceCatalog({
-        mods: [SAMPLE_MOD_SOURCE],
-        mosaics: [SAMPLE_DEFAULT_MOSAIC_SOURCE, SAMPLE_MOSAIC_SOURCE],
+        mods: [BOOK_LIST_MOD_SOURCE],
+        mosaics: [BOOK_LIST_DEFAULT_MOSAIC_SOURCE, BOOKS_MOSAIC_SOURCE],
       }),
       true,
       [],
@@ -217,8 +219,8 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     );
 
     expect(catalog.mosaics).toEqual([
-      markInstanceMosaic(SAMPLE_DEFAULT_MOSAIC_SOURCE),
-      markInstanceMosaic(SAMPLE_MOSAIC_SOURCE),
+      markInstanceMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
+      markInstanceMosaic(BOOKS_MOSAIC_SOURCE),
     ]);
   });
 
@@ -238,14 +240,14 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     );
 
     const catalog = await buildCatalog(
-      buildInstanceCatalog({ mods: [SAMPLE_MOD_SOURCE, otherModSource] }),
+      buildInstanceCatalog({ mods: [BOOK_LIST_MOD_SOURCE, otherModSource] }),
       true,
       [],
       recording.fetchOptions,
     );
 
     expect(catalog.mosaics).toEqual([
-      markDefaultMosaic(SAMPLE_DEFAULT_MOSAIC_SOURCE),
+      markDefaultMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
     ]);
   });
 
@@ -254,8 +256,8 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     const catalog = await buildCatalog(
       buildInstanceCatalog({
-        mods: [SAMPLE_MOD_SOURCE],
-        mosaics: [SAMPLE_MOSAIC_SOURCE],
+        mods: [BOOK_LIST_MOD_SOURCE],
+        mosaics: [BOOKS_MOSAIC_SOURCE],
       }),
       true,
       [STORED_ENTRY, REMOTE_ENTRY],
@@ -263,12 +265,12 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     );
 
     expect(catalog.mosaics).toEqual([
-      markInstanceMosaic(SAMPLE_MOSAIC_SOURCE),
-      markDefaultMosaic(SAMPLE_DEFAULT_MOSAIC_SOURCE),
+      markInstanceMosaic(BOOKS_MOSAIC_SOURCE),
+      markDefaultMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
       markUserMosaic(STORED_ENTRY),
       markUserMosaic(REMOTE_ENTRY),
     ]);
-    expect(recording.requested).toEqual([SAMPLE_MOD_SOURCE]);
+    expect(recording.requested).toEqual([BOOK_LIST_MOD_SOURCE]);
   });
 
   it("Marks of the vanilla catalog with a user mosaic", async function marksEntries(): Promise<void> {
@@ -276,17 +278,17 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
     const catalog = await buildCatalog(
       buildInstanceCatalog({
-        mods: [SAMPLE_MOD_SOURCE],
-        mosaics: [SAMPLE_MOSAIC_SOURCE],
+        mods: [BOOK_LIST_MOD_SOURCE],
+        mosaics: [BOOKS_MOSAIC_SOURCE],
       }),
       true,
       [STORED_ENTRY],
       recording.fetchOptions,
     );
 
-    expect(catalog.mods).toEqual([markInstanceEntry(SAMPLE_MOD_SOURCE)]);
+    expect(catalog.mods).toEqual([markInstanceEntry(BOOK_LIST_MOD_SOURCE)]);
     expect(catalog.mosaics[0]).toMatchObject({
-      source: SAMPLE_MOSAIC_SOURCE,
+      source: BOOKS_MOSAIC_SOURCE,
       listedBy: "instance",
       place: "remote",
     });
@@ -305,7 +307,9 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
   it("Default mosaic also added by the user", async function keepsEarlierPlace(): Promise<void> {
     const recording = buildRecordingFetch();
-    const instanceCatalog = buildInstanceCatalog({ mods: [SAMPLE_MOD_SOURCE] });
+    const instanceCatalog = buildInstanceCatalog({
+      mods: [BOOK_LIST_MOD_SOURCE],
+    });
 
     const switchedOn = await buildCatalog(
       instanceCatalog,
@@ -321,7 +325,7 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     );
 
     expect(switchedOn.mosaics).toEqual([
-      markDefaultMosaic(SAMPLE_DEFAULT_MOSAIC_SOURCE),
+      markDefaultMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
     ]);
     expect(switchedOff.mosaics).toEqual([markUserMosaic(DEFAULT_MOSAIC_ENTRY)]);
   });
@@ -330,13 +334,13 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     const recording = buildRecordingFetch();
 
     const catalog = await buildCatalog(
-      buildInstanceCatalog({ mosaics: [SAMPLE_MOSAIC_SOURCE] }),
+      buildInstanceCatalog({ mosaics: [BOOKS_MOSAIC_SOURCE] }),
       false,
-      [{ ...REMOTE_ENTRY, address: SAMPLE_MOSAIC_SOURCE }],
+      [{ ...REMOTE_ENTRY, address: BOOKS_MOSAIC_SOURCE }],
       recording.fetchOptions,
     );
 
-    expect(catalog.mosaics).toEqual([markInstanceMosaic(SAMPLE_MOSAIC_SOURCE)]);
+    expect(catalog.mosaics).toEqual([markInstanceMosaic(BOOKS_MOSAIC_SOURCE)]);
   });
 
   it("gives each entry a provenance of its own", async function copiesProvenance(): Promise<void> {
@@ -354,7 +358,7 @@ describe("buildCatalog", function describeBuildCatalog(): void {
 
   it("Saved copy", async function listsSavedCopy(): Promise<void> {
     const recording = buildRecordingFetch();
-    const copiedAddress = SAMPLE_MOSAIC_SOURCE;
+    const copiedAddress = BOOKS_MOSAIC_SOURCE;
     const copy: UserCatalogEntry = {
       ...STORED_ENTRY,
       address: "teselarium-browser:///r9/laureates_my_way.yaml",

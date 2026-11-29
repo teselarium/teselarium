@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveDefaultModSettings } from "../lib/core/engine/index.ts";
 import { loadMod } from "../lib/mod/index.ts";
-import { APP_BASE_URL, fetchAppFile } from "../test/sample_files.ts";
+import { APP_BASE_URL, fetchAppFile } from "../test/app_files.ts";
 import { fetchTestFile, testTexts } from "../test/test_files.ts";
 import { launchTestMod } from "../test/test_launches.ts";
 import { DEFAULT_MODS } from "./default_mods.ts";

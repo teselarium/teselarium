@@ -27,12 +27,12 @@ import { createMemorySiteDecisions } from "./memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "./memory_site_decisions.ts";
 import { createMemoryStorage } from "./memory_storage.ts";
 import type { MemoryStorage } from "./memory_storage.ts";
-import { APP_BASE_URL } from "./sample_files.ts";
+import { APP_BASE_URL } from "./app_files.ts";
 import {
   APP_ORIGIN,
   TEST_INSTANCE_CATALOG,
   TEST_NPM_HOST,
-} from "./sample_mods.ts";
+} from "./fixture_mods.ts";
 import { fetchTestFile, readRequestedUrl } from "./test_files.ts";
 import { PAGE_HOME_ROUTING } from "./test_stages.ts";
 

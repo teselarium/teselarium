@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFixtureText, FIXTURES_BASE_URL } from "../../test/sample_files.ts";
+import { readFixtureText, FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import { parseMarkdown } from "../files/index.ts";
 import type { Metadata, ParsedMarkdown, YamlMapping } from "../files/index.ts";
 import { TileTypeError } from "./tile_errors.ts";

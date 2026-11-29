@@ -46,7 +46,7 @@ The dialog SHALL say that each site the user allows can see that the user used t
 ### Requirement: Allow grants the checked lines
 Choosing **Allow** SHALL grant the checked lines and refuse the unchecked ones, then start the mod. A granted line SHALL be granted as for a mod from the app's origin: its host allowed for the requests of its category, and listed in the mount context's `permissions.granted`.
 
-#### Scenario: Allowed covers load
+#### Scenario: Allowed images load
 - **WHEN** the user leaves `show content from https://upload.wikimedia.org` checked and chooses Allow
 - **THEN** the mod starts, images from `https://upload.wikimedia.org` load, and `context.permissions.granted` holds that permission
 
@@ -57,7 +57,7 @@ Choosing **Allow** SHALL grant the checked lines and refuse the unchecked ones, 
 ### Requirement: Show without them refuses the listed lines
 Choosing **Show without them** SHALL refuse every line the dialog lists, whether checked or not, and start the mod. Pressing Escape SHALL do the same without remembering anything. A mod started this way SHALL run as a mod from another origin ran before this change, except for lines allowed by a remembered decision.
 
-#### Scenario: Run without the covers
+#### Scenario: Run without the images
 - **WHEN** the user chooses Show without them for a mod that declares `show` for `https://upload.wikimedia.org`
 - **THEN** the mod starts, images from `https://upload.wikimedia.org` are blocked, and a warning issue names the permission
 

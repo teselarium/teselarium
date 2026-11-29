@@ -4,7 +4,7 @@ import {
   resolveInstanceCatalog,
 } from "../lib/core/engine/index.ts";
 import { loadModFile } from "../lib/mod/index.ts";
-import { APP_BASE_URL, fetchAppFile } from "../test/sample_files.ts";
+import { APP_BASE_URL, fetchAppFile } from "../test/app_files.ts";
 import { DEFAULT_MODS } from "./default_mods.ts";
 import { INSTANCE_CATALOG } from "./instance_catalog.ts";
 import { NPM_HOST } from "./library_host.ts";

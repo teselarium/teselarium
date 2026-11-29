@@ -307,7 +307,7 @@ async function readLabelOffset(item: Locator): Promise<number> {
 }
 
 test.describe("One-row stage bar", function describeLayout(): void {
-  test("Sample mod with its collection", async function ordersItems({
+  test("Mod with its collection", async function ordersItems({
     page,
   }): Promise<void> {
     const files = buildTypedProbeFiles();
@@ -1228,7 +1228,7 @@ async function swapToProbe(page: Page): Promise<void> {
 }
 
 test.describe("Swapping combinations", function describeSwaps(): void {
-  test("Book List on the laureates' map data", async function swapsMod({
+  test("Another mod on the mosaic's collection", async function swapsMod({
     page,
   }): Promise<void> {
     await openSwapMosaic(page);
@@ -1243,7 +1243,7 @@ test.describe("Swapping combinations", function describeSwaps(): void {
     await expect(capsule(page, "Mosaic: Unsaved combination")).toBeVisible();
   });
 
-  test("Kept covers, then Stop using them", async function keepsSites({
+  test("Kept sites, then Stop using them", async function keepsSites({
     page,
   }): Promise<void> {
     await openSwapMosaic(page);

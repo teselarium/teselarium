@@ -11,8 +11,8 @@ import type {
 import type { FileFetchOptions } from "../lib/files/index.ts";
 import { grantModPermissions } from "../lib/core/permissions/index.ts";
 import type { SiteDecision } from "../lib/core/permissions/index.ts";
-import { APP_BASE_URL } from "./sample_files.ts";
-import { APP_ORIGIN, TEST_DEFAULTS } from "./sample_mods.ts";
+import { APP_BASE_URL } from "./app_files.ts";
+import { APP_ORIGIN, TEST_DEFAULTS } from "./fixture_mods.ts";
 import { fetchTestFile } from "./test_files.ts";
 
 /** How a test launch differs from the sample defaults. Every field is optional. */

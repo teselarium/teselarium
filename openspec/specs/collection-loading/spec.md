@@ -9,7 +9,7 @@ Loads a tile collection file (a YAML list of tile paths and URLs) from a relativ
 ### Requirement: Load a tile collection from a location
 The system SHALL load a tile collection file from a relative path, an absolute URL or a picked local file. It SHALL return a tile collection with exactly five properties: `source` (string), `title` (string), `description` (string), `tiles` (list of loaded tiles) and `issues` (list of issues). Each tile SHALL be the same tile the tile loader returns for that location.
 
-#### Scenario: Load the sample collection
+#### Scenario: Load the books fixture collection
 - **WHEN** the collection at `https://example.org/fixtures/tiles/books_collection.yaml` is loaded and the server returns the files under `fixtures/`
 - **THEN** the result has source `https://example.org/fixtures/tiles/books_collection.yaml`, title `"Science fiction books"` and description `"A sample book list for demonstration purposes."`
 - **AND** tiles has three tiles whose metadata.title values are, in order, `"Fahrenheit 451"`, `"Kallocain"` and `"The Library of Babel"`
@@ -251,7 +251,7 @@ The system SHALL return a tile collection that contains no class instances or fu
 ### Requirement: Read a collection's index without loading tiles
 The system SHALL read a collection's index from a location: the collection file alone, with no tile requested. The index SHALL have exactly five properties: `source`, `title` and `description` as for a loaded collection, `tiles` (the resolved address of each tile entry that would be loaded, in entry order) and `issues` (the issues of the entries, found before any tile request).
 
-#### Scenario: Index of the sample collection
+#### Scenario: Index of the books fixture collection
 - **WHEN** the index of `https://example.org/fixtures/tiles/books_collection.yaml` is read
 - **THEN** it has source `https://example.org/fixtures/tiles/books_collection.yaml`, title `"Science fiction books"` and description `"A sample book list for demonstration purposes."`
 - **AND** its tiles are the three addresses the collection's entries resolve to, in entry order

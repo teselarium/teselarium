@@ -17,13 +17,13 @@ import type {
   PlayedCheckFrame,
 } from "../../../test/check_stages.ts";
 import {
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
   serveTestedMod,
   TESTED_MOD_SOURCE,
   TESTED_MOD_TEST_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import { testTexts } from "../../../test/test_files.ts";
 import type { ModCheckReport } from "../engine/index.ts";
 import { CHECK_CASE_LIMIT_MS } from "./stage_check_cases.ts";
@@ -267,21 +267,21 @@ describe("Scripted answers", function describeScriptedAnswers(): void {
         result: {
           mods: [
             {
-              source: SAMPLE_MOD_SOURCE,
+              source: BOOK_LIST_MOD_SOURCE,
               listedBy: "instance",
               place: "remote",
             },
           ],
           collections: [
             {
-              source: SAMPLE_COLLECTION_SOURCE,
+              source: BOOKS_COLLECTION_SOURCE,
               listedBy: "instance",
               place: "remote",
             },
           ],
           mosaics: [
             {
-              source: SAMPLE_MOSAIC_SOURCE,
+              source: BOOKS_MOSAIC_SOURCE,
               listedBy: "instance",
               place: "remote",
               defaultOf: null,

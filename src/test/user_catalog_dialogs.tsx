@@ -13,12 +13,12 @@ import type {
 } from "../main/user_catalog/user_catalog_store.ts";
 import { FakeHistory } from "./fake_history.ts";
 import { createMemoryStorage } from "./memory_storage.ts";
-import { SAMPLE_MOD_SOURCE } from "./sample_mods.ts";
+import { BOOK_LIST_MOD_SOURCE } from "./fixture_mods.ts";
 import { buildTestStage } from "./test_stages.ts";
 import { createTestUserCatalog } from "./test_user_catalog.ts";
 
 /** The mod that asks in the dialogs' tests. */
-export const ASKING_MOD = { title: "Mosaics", source: SAMPLE_MOD_SOURCE };
+export const ASKING_MOD = { title: "Mosaics", source: BOOK_LIST_MOD_SOURCE };
 
 /** The id of the shown action in the dialogs' tests. */
 export const SHOWN_ID = 7;

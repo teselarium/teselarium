@@ -206,7 +206,7 @@ export default defineConfig(function buildConfig({ mode }): ViteUserConfig {
             name: "instance-content",
             include: [INSTANCE_CONTENT_TESTS],
             environment: "node",
-            // `fetchAppFile` serves the samples and pages only in this run (src/test/sample_files.ts).
+            // `fetchAppFile` serves the samples and pages only in this run (src/test/app_files.ts).
             env: { UNIT_RUN: "instance-content" },
           },
         },

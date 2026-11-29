@@ -26,19 +26,19 @@ import {
   waitForMessages,
 } from "../../../test/fake_frames.ts";
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
-import { FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   buildProbeDecision,
   COVER_BOOK_COLLECTION_SOURCE,
   COVER_BOOK_IMAGE_URL,
   MISSING_TYPE_MOD_SOURCE,
   PROBE_MOD_SOURCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_TILE_SOURCES,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_TILE_SOURCES,
   serveCoverBook,
   serveMissingTypeMod,
   serveProbeMod,
@@ -52,7 +52,7 @@ import {
   TWO_BOOKS_REFERENCE,
   TWO_BOOKS_SOURCE,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import { testTexts } from "../../../test/test_files.ts";
 import type { ModCheckReport, ModContext } from "../engine/index.ts";
 import { readModValue, writeModValue } from "../storage/index.ts";
@@ -77,7 +77,7 @@ const FOREIGN_MOSAIC_SOURCE = "https://mosaics.example.net/books/mosaic.yaml";
 const TESTED_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mosaics/tested/mosaic.yaml`;
 const COVERS_HOST = "https://covers.example.net";
 
-/** The lines a mosaic of the mosaic mod gives after `mod`: the sample books, `columns: 4` and `show` for the covers. */
+/** The lines a mosaic of the mosaic mod gives after `mod`: the fixture books, `columns: 4` and `show` for the covers. */
 const MOSAIC_LINES = [
   'collection: "https://example.org/fixtures/tiles/books_collection.yaml"',
   "config:",
@@ -162,11 +162,11 @@ function markReported(reported: { done: boolean }): void {
 }
 
 describe("Check a mod", function describeCheckMod(): void {
-  it("Check the sample mod", async function checksSampleMod(): Promise<void> {
+  it("Check a passing mod", async function checksSampleMod(): Promise<void> {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -174,16 +174,16 @@ describe("Check a mod", function describeCheckMod(): void {
     const report = await reporting;
 
     expect(report).toEqual({
-      source: SAMPLE_MOD_SOURCE,
-      mosaic: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
+      mosaic: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
       status: "pass",
       mountChecked: true,
       testsChecked: false,
       tests: [],
       findings: [],
     });
-    expect(listTileSources(checkFrame.context)).toEqual(SAMPLE_TILE_SOURCES);
-    expect(checkFrame.context.mod.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(listTileSources(checkFrame.context)).toEqual(BOOK_TILE_SOURCES);
+    expect(checkFrame.context.mod.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(checkFrame.context.params).toEqual({});
   });
 
@@ -201,7 +201,7 @@ describe("Check a mod", function describeCheckMod(): void {
 
     expect(checkFrame.context.permissions).toEqual({
       granted: [],
-      denied: [SAMPLE_COVERS_PERMISSION],
+      denied: [BOOK_LIST_COVERS_PERMISSION],
     });
     expect(listSiteConsents(checkStage.stage)).toEqual([null]);
     expect(checkStage.siteDecisions.decisions).toEqual([]);
@@ -211,7 +211,7 @@ describe("Check a mod", function describeCheckMod(): void {
     serveProbeMod();
     const checkStage = await startCheckStage(
       createMemorySiteDecisions([
-        buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+        buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       ]),
     );
 
@@ -225,7 +225,7 @@ describe("Check a mod", function describeCheckMod(): void {
     await reporting;
 
     expect(checkFrame.context.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION],
+      granted: [BOOK_LIST_COVERS_PERMISSION],
       denied: [],
     });
     expect(entry.sandboxDocument).toContain("https://upload.wikimedia.org");
@@ -237,7 +237,7 @@ describe("Check a mod", function describeCheckMod(): void {
     checkStage.fetchSpy.mockClear();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: TWO_BOOKS_REFERENCE,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -245,12 +245,12 @@ describe("Check a mod", function describeCheckMod(): void {
     await reporting;
 
     expect(listTileSources(checkFrame.context)).toEqual([
-      SAMPLE_TILE_SOURCES[1],
-      SAMPLE_TILE_SOURCES[2],
+      BOOK_TILE_SOURCES[1],
+      BOOK_TILE_SOURCES[2],
     ]);
     const requestedUrls = listRequestedUrls(checkStage.fetchSpy);
     expect(requestedUrls).toContain(TWO_BOOKS_SOURCE);
-    expect(requestedUrls).not.toContain(SAMPLE_COLLECTION_SOURCE);
+    expect(requestedUrls).not.toContain(BOOKS_COLLECTION_SOURCE);
   });
 
   it("Mod without a sample collection", async function checksWithoutCollection(): Promise<void> {
@@ -290,7 +290,7 @@ describe("Check a mod", function describeCheckMod(): void {
       jsonrpc: "2.0",
       id: 1,
       method: "mods.check",
-      params: { mod: SAMPLE_MOD_REFERENCE },
+      params: { mod: BOOK_LIST_MOD_REFERENCE },
     });
     const checkFrame = await attachCheckingFrame(checkStage);
     await finishMount(checkFrame);
@@ -301,8 +301,8 @@ describe("Check a mod", function describeCheckMod(): void {
         jsonrpc: "2.0",
         id: 1,
         result: {
-          source: SAMPLE_MOD_SOURCE,
-          mosaic: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+          source: BOOK_LIST_MOD_SOURCE,
+          mosaic: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
           status: "pass",
           mountChecked: true,
           testsChecked: false,
@@ -317,7 +317,7 @@ describe("Check a mod", function describeCheckMod(): void {
     const checkStage = await startCheckStage();
 
     const reporting = checkStageMod(checkStage.stage, "sandbox-hidden", {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
 
@@ -350,7 +350,7 @@ describe("Mount check", function describeMountCheck(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: COVER_BOOK_COLLECTION_SOURCE,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -367,7 +367,7 @@ describe("Mount check", function describeMountCheck(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const entry = await waitForCheckEntry(checkStage.stage);
@@ -389,7 +389,7 @@ describe("Media linked by tiles", function describeCheckTileLinks(): void {
 
     const reporting = startCheck(checkStage, {
       source: UNTYPED_MOD_SOURCE,
-      collection: SAMPLE_COLLECTION_SOURCE,
+      collection: BOOKS_COLLECTION_SOURCE,
     });
     const entry = await waitForCheckEntry(checkStage.stage);
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -408,7 +408,7 @@ describe("Media linked by tiles", function describeCheckTileLinks(): void {
 
     const reporting = startCheck(checkStage, {
       source: UNTYPED_MOD_SOURCE,
-      collection: SAMPLE_COLLECTION_SOURCE,
+      collection: BOOKS_COLLECTION_SOURCE,
     });
     const entry = await waitForCheckEntry(checkStage.stage);
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -427,7 +427,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -443,7 +443,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     expect(report.findings[0]).toMatchObject({
       step: "mount",
       level: "error",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
     });
     expect(report.findings[0].message).toContain("map failed");
   });
@@ -452,7 +452,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -472,7 +472,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -494,7 +494,7 @@ describe("What the mount check records", function describeMountRecords(): void {
       {
         step: "mount",
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "No books found",
       },
     ]);
@@ -504,14 +504,14 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
     sendRequest(checkFrame, 1, "ui.notify", {
       message: "Cannot read the rating",
       level: "warning",
-      source: SAMPLE_TILE_SOURCES[0],
+      source: BOOK_TILE_SOURCES[0],
     });
     await waitForReceived(checkFrame, 1);
     await finishMount(checkFrame);
@@ -522,7 +522,7 @@ describe("What the mount check records", function describeMountRecords(): void {
       {
         step: "mount",
         level: "warning",
-        source: SAMPLE_TILE_SOURCES[0],
+        source: BOOK_TILE_SOURCES[0],
         message: "Cannot read the rating",
       },
     ]);
@@ -532,7 +532,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -555,7 +555,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const before = readStageSnapshot(checkStage.stage).sandboxes[0].messages;
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -577,7 +577,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -598,7 +598,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -624,7 +624,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const reported = { done: false };
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     void reporting.then(markReported.bind(undefined, reported));
@@ -641,7 +641,7 @@ describe("What the mount check records", function describeMountRecords(): void {
       {
         step: "mount",
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "The mod's mount did not finish within 10 seconds.",
       },
     ]);
@@ -652,7 +652,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const reported = { done: false };
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     void reporting.then(markReported.bind(undefined, reported));
@@ -675,7 +675,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     await attachCheckingFrame(checkStage);
@@ -689,7 +689,7 @@ describe("What the mount check records", function describeMountRecords(): void {
       {
         step: "mount",
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "The mod left its page and was stopped.",
       },
     ]);
@@ -702,7 +702,7 @@ describe("Check frame keys", function describeCheckFrameKeys(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const entry = await waitForCheckEntry(checkStage.stage);
@@ -728,7 +728,7 @@ describe("Check frame keys", function describeCheckFrameKeys(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -751,7 +751,7 @@ describe("Requests that need the user", function describeUserRequests(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -837,14 +837,14 @@ describe("Throwaway storage slot", function describeThrowawaySlot(): void {
   it("Real slot untouched", async function keepsRealSlot(): Promise<void> {
     const checkStage = await startCheckStage();
     const realSlot = {
-      mod: SAMPLE_MOD_SOURCE,
-      context: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
+      context: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
     };
     writeModValue(checkStage.storage, realSlot, "selected", "kallocain");
     const storedItems = new Map(checkStage.storage.items);
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -876,7 +876,7 @@ describe("A check leaves the stage unchanged", function describeStageUnchanged()
     const historyBefore = structuredClone(checkStage.history.entries);
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -901,7 +901,7 @@ describe("A check leaves the stage unchanged", function describeStageUnchanged()
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     await attachCheckingFrame(checkStage);
@@ -917,7 +917,7 @@ describe("A check leaves the stage unchanged", function describeStageUnchanged()
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     closeSandbox(checkStage.stage, checkStage.requesterId);
@@ -973,7 +973,7 @@ describe("Tests run in the check", function describeTestsInCheck(): void {
     const checkStage = await startCheckStage();
 
     const reporting = startCheck(checkStage, {
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -1286,7 +1286,7 @@ describe("Checks with a mosaic", function describeMosaicChecks(): void {
       status: "pass",
       mountChecked: true,
     });
-    expect(listTileSources(checkFrame.context)).toEqual(SAMPLE_TILE_SOURCES);
+    expect(listTileSources(checkFrame.context)).toEqual(BOOK_TILE_SOURCES);
     expect(checkFrame.context.config).toEqual({ columns: 4 });
     expect(checkFrame.context.mosaic?.source).toBe(MOSAIC_MOD_MOSAIC_SOURCE);
     expect(listGrantedHosts(checkFrame.context)).toEqual([COVERS_HOST]);

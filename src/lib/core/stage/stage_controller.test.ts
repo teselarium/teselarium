@@ -10,7 +10,7 @@ import type { FakeNavigation } from "../../../test/fake_history.ts";
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_REFERENCE,
   ALIASED_MOSAIC_SOURCE,
@@ -24,15 +24,15 @@ import {
   OTHER_API_RANGE,
   PROBE_CONNECT_PERMISSION,
   PROBE_MOD_SOURCE,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_RUN_HASH,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
-  SAMPLE_RUN_HASH,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_COLLECTION_RUN_HASH,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
+  BOOK_LIST_RUN_HASH,
   serveAliasedMosaic,
   serveLibraryMod,
   serveOtherApiMod,
@@ -43,7 +43,7 @@ import {
   TEST_INSTANCE_CATALOG,
   TEST_NPM_HOST,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -122,11 +122,11 @@ function readIssues(
   return issues;
 }
 
-/** The sample mod with its collection: no section has this link. */
-const COLLECTION_HASH = SAMPLE_COLLECTION_RUN_HASH;
+/** The book list fixture with its collection: no section has this link. */
+const COLLECTION_HASH = BOOK_LIST_COLLECTION_RUN_HASH;
 const VIEWER_LINK = {
-  mod: SAMPLE_MOD_REFERENCE,
-  collection: SAMPLE_COLLECTION_REFERENCE,
+  mod: BOOK_LIST_MOD_REFERENCE,
+  collection: BOOKS_COLLECTION_REFERENCE,
   params: { from: "explorer" },
 };
 
@@ -148,7 +148,7 @@ afterEach(function cleanUp(): void {
   openPorts.length = 0;
 });
 
-/** A stage whose Home is the sample mod, unless `routing` says otherwise. */
+/** A stage whose Home is the book list fixture, unless `routing` says otherwise. */
 function buildStage(
   history: FakeHistory,
   colorScheme: ColorScheme = "light",
@@ -351,7 +351,11 @@ describe("followHistory", function describeFollowHistory(): void {
       hash: "#/",
       status: "running",
       canClose: false,
-      mod: { title: "Book List", version: "1.0.0", source: SAMPLE_MOD_SOURCE },
+      mod: {
+        title: "Book List",
+        version: "1.0.0",
+        source: BOOK_LIST_MOD_SOURCE,
+      },
     });
     expect(visible.sandboxDocument).toContain("Content-Security-Policy");
     expect(readStageSnapshot(stage).visible).toEqual({
@@ -394,7 +398,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("A page hides the mods", async function hidesModsForPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     const runtime = stage.runtimes.get("sandbox-1");
 
@@ -432,7 +436,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("Back from a page to a mod", async function goesBackFromPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     const runtime = stage.runtimes.get("sandbox-1");
     await openSection(stage, "settings");
@@ -444,7 +448,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("Forward to a page", async function goesForwardToPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     await openSection(stage, "settings");
     await follow(stage, history.goBack());
@@ -459,7 +463,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("Reload on a page", async function reloadsOnPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     await openSection(stage, "about");
     const reloadedStage = buildStage(history, "light", PAGE_HOME_ROUTING);
@@ -471,7 +475,7 @@ describe("followHistory", function describeFollowHistory(): void {
     });
     await follow(reloadedStage, history.goBack());
 
-    expect(readVisible(reloadedStage).hash).toBe(SAMPLE_RUN_HASH);
+    expect(readVisible(reloadedStage).hash).toBe(BOOK_LIST_RUN_HASH);
     expect(readStageSnapshot(reloadedStage).sandboxes).toHaveLength(1);
   });
 
@@ -522,7 +526,7 @@ describe("followHistory", function describeFollowHistory(): void {
     const viewerRuntime = stage.runtimes.get("sandbox-2");
     await follow(stage, history.goBack());
 
-    await follow(stage, history.followLink(SAMPLE_RUN_HASH));
+    await follow(stage, history.followLink(BOOK_LIST_RUN_HASH));
 
     expect(viewerRuntime?.status).toBe("stopped");
     expect(stage.runtimes.has("sandbox-2")).toBe(false);
@@ -532,7 +536,7 @@ describe("followHistory", function describeFollowHistory(): void {
   it("New section after going back", async function dropsForwardPages(): Promise<void> {
     const history = new FakeHistory("");
     const stage = await startPageStage(history);
-    await follow(stage, history.followLink(SAMPLE_RUN_HASH));
+    await follow(stage, history.followLink(BOOK_LIST_RUN_HASH));
     const bookList = stage.runtimes.get("sandbox-1");
     await openSection(stage, "settings");
     await follow(stage, history.goBack());
@@ -715,7 +719,7 @@ describe("active section", function describeActiveSection(): void {
   });
 
   it("Link to another mod", async function belongsToNoSection(): Promise<void> {
-    const history = new FakeHistory(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const history = new FakeHistory(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
 
     const stage = await startPageStage(history);
 
@@ -760,7 +764,7 @@ describe("openStageLink", function describeOpenStageLink(): void {
       { state: stageState(0, "home"), hash: "#/" },
       {
         state: stageState(1, "home"),
-        hash: `${SAMPLE_COLLECTION_RUN_HASH}&from=explorer`,
+        hash: `${BOOK_LIST_COLLECTION_RUN_HASH}&from=explorer`,
       },
     ]);
     expect(stage.state.sandboxes[1].openerId).toBe("sandbox-1");
@@ -778,7 +782,7 @@ describe("openStageLink", function describeOpenStageLink(): void {
     openStageLink(
       stage,
       {
-        mod: SAMPLE_MOD_REFERENCE,
+        mod: BOOK_LIST_MOD_REFERENCE,
         collection: null,
         tile: "./fixtures/tiles/books/kallocain.md",
         params: {},
@@ -807,7 +811,7 @@ describe("openStageLink", function describeOpenStageLink(): void {
   });
 
   it("refuses a mod hidden behind a page", async function refusesBehindPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     await openSection(stage, "settings");
 
@@ -816,14 +820,14 @@ describe("openStageLink", function describeOpenStageLink(): void {
   });
 });
 
-/** The sample mod without a collection, which a replace opens in place of the viewer. */
+/** The book list fixture without a collection, which a replace opens in place of the viewer. */
 const REPLACING_LINK = {
-  mod: SAMPLE_MOD_REFERENCE,
+  mod: BOOK_LIST_MOD_REFERENCE,
   collection: null,
   params: { step: "next" },
 };
 
-const REPLACING_HASH = `${SAMPLE_RUN_HASH}&step=next`;
+const REPLACING_HASH = `${BOOK_LIST_RUN_HASH}&step=next`;
 
 /** On the page stage: opens Mods, the viewer from the explorer, then replaces the viewer. */
 async function replaceViewerFromMods(history: FakeHistory): Promise<Stage> {
@@ -972,19 +976,19 @@ describe("Replace the visible sandbox", function describeReplace(): void {
 
   it("stops the requester before the handler answers, so no response reaches it", async function answersNothing(): Promise<void> {
     const { stage, history, received } = await sendOpenFromOpener({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
       replace: true,
     });
 
     expect(received).toEqual([]);
     expect(listIds(stage)).toEqual(["sandbox-2"]);
-    expect(readVisible(stage).hash).toBe(SAMPLE_RUN_HASH);
+    expect(readVisible(stage).hash).toBe(BOOK_LIST_RUN_HASH);
     expect(history.entries).toHaveLength(1);
   });
 
   it("answers null to a request without replace", async function answersPush(): Promise<void> {
     const { stage, history, received } = await sendOpenFromOpener({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
     });
 
     expect(received).toEqual([{ jsonrpc: "2.0", id: 1, result: null }]);
@@ -1011,7 +1015,7 @@ describe("closeSandbox", function describeCloseSandbox(): void {
   });
 
   it("Close a mod opened from a link", async function closesLinkedMod(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
 
     closeSandbox(stage, "sandbox-1");
@@ -1085,7 +1089,7 @@ describe("frameLoadedAgain", function describeFrameLoadedAgain(): void {
     expect(readIssues(visible)).toEqual([
       {
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "The mod left its page and was stopped.",
       },
     ]);
@@ -1127,7 +1131,7 @@ describe("requestStageAction", function describeRequestStageAction(): void {
 
     expect(firstShown).toMatchObject({
       action: { kind: "confirm", message: "First" },
-      mod: { title: "Book List", source: SAMPLE_MOD_SOURCE },
+      mod: { title: "Book List", source: BOOK_LIST_MOD_SOURCE },
     });
     expect(Object.isFrozen(firstShown)).toBe(true);
     answerStageAction(stage, firstShown?.id ?? -1, true);
@@ -1250,7 +1254,7 @@ describe("a mod that leaves gets no", function describeLeftActions(): void {
       buildConfirm("Home asks"),
     );
 
-    await follow(stage, history.followLink(SAMPLE_RUN_HASH));
+    await follow(stage, history.followLink(BOOK_LIST_RUN_HASH));
 
     await expect(answer).resolves.toBe(false);
     expect(readStageSnapshot(stage).action).toBeNull();
@@ -1474,7 +1478,7 @@ describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
       apiMismatch: null,
       siteConsent: {
         lines: [
-          { key: COVERS_KEY, ...SAMPLE_COVERS_PERMISSION },
+          { key: COVERS_KEY, ...BOOK_LIST_COVERS_PERMISSION },
           { key: CONNECT_KEY, ...PROBE_CONNECT_PERMISSION },
         ],
       },
@@ -1501,7 +1505,7 @@ describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
     await follow(
       stage,
       history.followLink(
-        `${SAMPLE_RUN_HASH}&sites=${encodeURIComponent(sitesSource)}`,
+        `${BOOK_LIST_RUN_HASH}&sites=${encodeURIComponent(sitesSource)}`,
       ),
     );
 
@@ -1588,7 +1592,7 @@ describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
     await follow(reloadedStage, history.readNavigation());
 
     expect(siteDecisions.decisions).toEqual([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
     expect(readVisible(reloadedStage)).toMatchObject({
       status: "running",
@@ -1796,8 +1800,8 @@ describe("changeStageTileLinkedMedia", function describeChangeTileLinkedMedia():
 
 const INSTANCE_MARKS = { listedBy: "instance", place: "remote" } as const;
 
-const SAMPLE_MOSAIC_LISTING = {
-  source: SAMPLE_MOSAIC_SOURCE,
+const BOOKS_MOSAIC_LISTING = {
+  source: BOOKS_MOSAIC_SOURCE,
   ...INSTANCE_MARKS,
   defaultOf: null,
   provenance: null,
@@ -1805,21 +1809,21 @@ const SAMPLE_MOSAIC_LISTING = {
 
 /** The catalog of `TEST_INSTANCE_CATALOG` with "List the default mosaics of mods" off. */
 const CATALOG_OFF_LISTING = {
-  mods: [{ source: SAMPLE_MOD_SOURCE, ...INSTANCE_MARKS }],
-  collections: [{ source: SAMPLE_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
-  mosaics: [SAMPLE_MOSAIC_LISTING],
+  mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
+  collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+  mosaics: [BOOKS_MOSAIC_LISTING],
 };
 
 /** The catalog of `TEST_INSTANCE_CATALOG` with the switch on: the fixture mod's default mosaic follows. */
 const CATALOG_ON_LISTING = {
   ...CATALOG_OFF_LISTING,
   mosaics: [
-    SAMPLE_MOSAIC_LISTING,
+    BOOKS_MOSAIC_LISTING,
     {
-      source: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      source: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
       listedBy: "default",
       place: "remote",
-      defaultOf: { source: SAMPLE_MOD_SOURCE, title: "Book List" },
+      defaultOf: { source: BOOK_LIST_MOD_SOURCE, title: "Book List" },
       provenance: null,
     },
   ],
@@ -1845,7 +1849,7 @@ const REMOTE_USER_ENTRY: UserCatalogEntry = {
 const CATALOG_USER_LISTING = {
   ...CATALOG_OFF_LISTING,
   mosaics: [
-    SAMPLE_MOSAIC_LISTING,
+    BOOKS_MOSAIC_LISTING,
     {
       source: REMOTE_USER_ENTRY.address,
       listedBy: "user",
@@ -1903,7 +1907,7 @@ describe("catalog", function describeCatalog(): void {
     try {
       const checkStage = await startCheckStage();
       const reporting = startCheck(checkStage, {
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         collection: null,
       });
       const checkFrame = await attachCheckingFrame(checkStage);
@@ -2217,7 +2221,7 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
       changeStageTheaterMode(checkStage.stage, true);
 
       const reporting = startCheck(checkStage, {
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         collection: null,
       });
       const checkFrame = await attachCheckingFrame(checkStage);
@@ -2272,7 +2276,7 @@ describe("changeStageFullscreen", function describeChangeFullscreen(): void {
 
     expect(readIssues(readVisible(stage))).toContainEqual({
       level: "warning",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message: "Fullscreen is not available: Permissions check failed",
     });
   });
@@ -2316,7 +2320,7 @@ async function reportBlockedImage(stage: Stage, id: string): Promise<void> {
 }
 
 /**
- * Opens the sample mod with its collection as `sandbox-2`, which notifies
+ * Opens the book list fixture with its collection as `sandbox-2`, which notifies
  * the loaded collection, and reloads its tiles until it has `count`
  * notifications.
  */
@@ -2470,7 +2474,7 @@ describe("Messages from the mod", function describeModMessages(): void {
     expect(visible.messages.at(-1)).toMatchObject({
       level: "info",
       producer: "mod",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       text: "Done",
       isRead: false,
     });
@@ -2534,7 +2538,7 @@ function recordTestFetch(
   return fetchTestFile(input);
 }
 
-/** A stage whose browser database stores a mosaic of the sample mod and collection. */
+/** A stage whose browser database stores a mosaic of the book list fixture and the books fixture collection. */
 async function buildStoredMosaicStage(
   history: FakeHistory,
   requested: string[],
@@ -2547,8 +2551,8 @@ async function buildStoredMosaicStage(
         text: [
           "mosaic:",
           '  title: "Stored books"',
-          `  mod: "${SAMPLE_MOD_SOURCE}"`,
-          `  collection: "${SAMPLE_COLLECTION_SOURCE}"`,
+          `  mod: "${BOOK_LIST_MOD_SOURCE}"`,
+          `  collection: "${BOOKS_COLLECTION_SOURCE}"`,
           "",
         ].join("\n"),
       },
@@ -2596,12 +2600,12 @@ describe("stored mosaics", function describeStoredMosaics(): void {
     expect(readVisible(stage)).toMatchObject({
       status: "running",
       link: {
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
         mosaic: STORED_MOSAIC_ADDRESS,
       },
     });
-    expect(requested).toContain(SAMPLE_MOD_SOURCE);
+    expect(requested).toContain(BOOK_LIST_MOD_SOURCE);
     for (const url of requested) {
       expect(url.startsWith("teselarium-browser:")).toBe(false);
     }
@@ -2630,7 +2634,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
 
     expect(readVisible(stage)).toMatchObject({
       link: {
-        mod: SAMPLE_MOD_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
         collection: NAMED_BOOKS_SOURCE,
         tile: null,
         mosaic: ALIASED_MOSAIC_SOURCE,
@@ -2650,13 +2654,13 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
 
   it("gives a collection link's resolved sources, title and params", async function readsCollection(): Promise<void> {
     const stage = await followFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&from=explorer`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&from=explorer`,
     );
 
     expect(readVisible(stage)).toMatchObject({
       link: {
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
         tile: null,
         mosaic: null,
         sites: null,
@@ -2672,7 +2676,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
     const tileSource = `${FIXTURES_BASE_URL}tiles/books/kallocain.md`;
 
     const stage = await followFromHome(
-      `${SAMPLE_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
+      `${BOOK_LIST_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
     );
 
     expect(readVisible(stage)).toMatchObject({
@@ -2686,7 +2690,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
   it("gives the sites mosaic's lines, granted once the mod starts", async function readsSites(): Promise<void> {
     serveCoversSites();
     const stage = await followFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
     );
     const asking = readVisible(stage);
 
@@ -2718,7 +2722,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
     const missingSource = `${FIXTURES_BASE_URL}mosaics/missing/mosaic.yaml`;
 
     const stage = await followFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&sites=${encodeURIComponent("./fixtures/mosaics/missing")}`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&sites=${encodeURIComponent("./fixtures/mosaics/missing")}`,
     );
 
     expect(readVisible(stage)).toMatchObject({
@@ -2729,12 +2733,12 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
   });
 });
 
-/** Book List on the sample collection, from the swapped sandbox's list: a link with no section. */
+/** Book List on the books fixture collection, from the swapped sandbox's list: a link with no section. */
 const SWAP_LINK = {
-  mod: SAMPLE_MOD_SOURCE,
-  collection: SAMPLE_COLLECTION_SOURCE,
+  mod: BOOK_LIST_MOD_SOURCE,
+  collection: BOOKS_COLLECTION_SOURCE,
   tile: null,
-  sites: SAMPLE_MOSAIC_SOURCE,
+  sites: BOOKS_MOSAIC_SOURCE,
   params: {},
 };
 
@@ -2767,7 +2771,7 @@ describe("openStageCombination", function describeOpenStageCombination(): void {
     expect(readVisible(stage)).toMatchObject({
       id: "sandbox-3",
       status: "running",
-      link: { sites: SAMPLE_MOSAIC_SOURCE },
+      link: { sites: BOOKS_MOSAIC_SOURCE },
     });
   });
 
@@ -2779,7 +2783,7 @@ describe("openStageCombination", function describeOpenStageCombination(): void {
 
     expect(readVisible(stage)).toMatchObject({
       id: "sandbox-4",
-      hash: `${SAMPLE_COLLECTION_RUN_HASH}&from=explorer`,
+      hash: `${BOOK_LIST_COLLECTION_RUN_HASH}&from=explorer`,
     });
     expect(listIds(stage)).toEqual(["sandbox-1", "sandbox-3", "sandbox-4"]);
   });
@@ -2868,7 +2872,7 @@ describe("onFilesLoaded", function describeOnFilesLoaded(): void {
 
     expect(recorded).toEqual([
       { kind: "mosaic", source: ALIASED_MOSAIC_SOURCE },
-      { kind: "mod", source: SAMPLE_MOD_SOURCE },
+      { kind: "mod", source: BOOK_LIST_MOD_SOURCE },
       { kind: "collection", source: NAMED_BOOKS_SOURCE },
     ]);
   });
@@ -2877,59 +2881,59 @@ describe("onFilesLoaded", function describeOnFilesLoaded(): void {
     serveCoversSites();
 
     const recorded = await recordFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
     );
 
     expect(recorded).toEqual([
-      { kind: "mod", source: SAMPLE_MOD_SOURCE },
-      { kind: "collection", source: SAMPLE_COLLECTION_SOURCE },
+      { kind: "mod", source: BOOK_LIST_MOD_SOURCE },
+      { kind: "collection", source: BOOKS_COLLECTION_SOURCE },
       {
         kind: "combination",
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
       },
     ]);
   });
 
   it("Tried pair: a collection link reports one combination, after its mod and collection", async function recordsCombination(): Promise<void> {
-    const recorded = await recordFromHome(SAMPLE_COLLECTION_RUN_HASH);
+    const recorded = await recordFromHome(BOOK_LIST_COLLECTION_RUN_HASH);
 
     expect(recorded).toEqual([
-      { kind: "mod", source: SAMPLE_MOD_SOURCE },
-      { kind: "collection", source: SAMPLE_COLLECTION_SOURCE },
+      { kind: "mod", source: BOOK_LIST_MOD_SOURCE },
+      { kind: "collection", source: BOOKS_COLLECTION_SOURCE },
       {
         kind: "combination",
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
       },
     ]);
   });
 
   it("Collection that fails to load: no combination is reported", async function skipsFailedCollection(): Promise<void> {
     const recorded = await recordFromHome(
-      `${SAMPLE_RUN_HASH}&collection=${encodeURIComponent(MISSING_COLLECTION_REFERENCE)}`,
+      `${BOOK_LIST_RUN_HASH}&collection=${encodeURIComponent(MISSING_COLLECTION_REFERENCE)}`,
     );
 
-    expect(recorded).toEqual([{ kind: "mod", source: SAMPLE_MOD_SOURCE }]);
+    expect(recorded).toEqual([{ kind: "mod", source: BOOK_LIST_MOD_SOURCE }]);
   });
 
   it("Explorer not recorded: a mod link without a collection or a tile", async function skipsModLink(): Promise<void> {
-    const recorded = await recordFromHome(SAMPLE_RUN_HASH);
+    const recorded = await recordFromHome(BOOK_LIST_RUN_HASH);
 
     expect(recorded).toEqual([]);
   });
 
   it("reports the mod of a tile link, and not the tile", async function skipsTile(): Promise<void> {
     const recorded = await recordFromHome(
-      `${SAMPLE_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
+      `${BOOK_LIST_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
     );
 
-    expect(recorded).toEqual([{ kind: "mod", source: SAMPLE_MOD_SOURCE }]);
+    expect(recorded).toEqual([{ kind: "mod", source: BOOK_LIST_MOD_SOURCE }]);
   });
 
   it("Mod that fails to load", async function skipsFailedMod(): Promise<void> {
     const recorded = await recordFromHome(
-      `#/run?mod=${encodeURIComponent(MISSING_MOD_REFERENCE)}&collection=${encodeURIComponent(SAMPLE_COLLECTION_REFERENCE)}`,
+      `#/run?mod=${encodeURIComponent(MISSING_MOD_REFERENCE)}&collection=${encodeURIComponent(BOOKS_COLLECTION_REFERENCE)}`,
     );
 
     expect(recorded).toEqual([]);

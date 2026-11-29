@@ -38,11 +38,11 @@ Default mods SHALL run in a sandbox with the same policy, grants and engine API 
 ### Requirement: Mod explorer
 The mod explorer `mod_explorer` SHALL declare `open` for `"*"`, and SHALL list each mod of the catalog, from `catalog.list`, in catalog order, with the title and description it gets from `mods.inspect`. A mod that cannot be inspected SHALL be listed with its source and the error message. A `mods` key in its config SHALL be ignored. Selecting a mod SHALL send `mods.open` for the mod in its config's `viewer`, with the selected mod's source as the `target` parameter.
 
-#### Scenario: Vanilla explorer lists the sample
+#### Scenario: Vanilla mod explorer lists the catalog's mods
 - **WHEN** the mod explorer runs in the vanilla app
 - **THEN** its frame lists each mod of the vanilla catalog, in catalog order, with its title and description
 
-#### Scenario: Vanilla explorer lists the flashcards sample
+#### Scenario: Vanilla mod explorer lists no other mod
 - **WHEN** the mod explorer runs in the vanilla app
 - **THEN** its frame lists no mod that the vanilla catalog does not list
 
@@ -58,19 +58,19 @@ The mod explorer `mod_explorer` SHALL declare `open` for `"*"`, and SHALL list e
 ### Requirement: Mod explorer vanilla config
 The mod explorer's vanilla config SHALL use `mod_viewer` as viewer and SHALL hold no `mods` key: the mods it lists are the vanilla catalog's.
 
-#### Scenario: Select the flashcards sample
+#### Scenario: Select a mod of the vanilla catalog
 - **WHEN** the user selects a mod in the mod explorer of the vanilla app
 - **THEN** the mod viewer is the visible mod and shows that mod
 - **AND** the app's address is a run link with `mod=mod_viewer` and that mod's source as `target`
 
-#### Scenario: Vanilla explorer lists the country map sample
+#### Scenario: Vanilla mod explorer keeps the catalog's order
 - **WHEN** the mod explorer runs in the vanilla app
 - **THEN** the mods it lists are those of the vanilla catalog, in its order
 
 ### Requirement: Mod viewer
 The mod viewer `mod_viewer` SHALL declare `open` for `"*"`, and SHALL show the mod named by its `target` parameter, using `mods.inspect`: title, version, description, source, API range and whether it matches the app's mod API version, tile type, default mosaic, config, and each declared permission with its reason and whether it would be granted. It SHALL NOT need a collection.
 
-#### Scenario: View the sample mod
+#### Scenario: View a mod with a config and a default mosaic
 - **WHEN** the app is opened at the run link of `mod_viewer` whose `target` is a mod with a config and a default mosaic
 - **THEN** the viewer's frame shows the mod's title, its version, its description, its config values, and its default mosaic's address
 - **AND** it shows the mod's API range, marked as matching, and no "Name" row
@@ -191,7 +191,7 @@ While the mod viewer shows a mod, it SHALL have a "Check mod" button that sends 
 ### Requirement: Mod viewer shows the check report
 The mod viewer SHALL show the report's status as a badge, with `data-tes-variant` `success` for `"pass"`, `warning` for `"warn"` and `destructive` for `"fail"`, each test case with its status and message, and each finding with its step, level, source and message. When the request fails, it SHALL show the error message as an alert. The mod viewer SHALL stay the visible mod.
 
-#### Scenario: Sample mod passes
+#### Scenario: Mod with passing tests
 - **WHEN** the viewer shows a mod whose check passes, with a test file of two cases, and the user presses "Check mod"
 - **THEN** the viewer's frame shows that the check passed, with a `success` badge and no findings
 - **AND** it lists the mod's two cases, both passed
@@ -276,7 +276,7 @@ The mod viewer's cases SHALL cover showing the metadata of the mod named by its 
 ### Requirement: Collection explorer
 The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, and SHALL list each collection of the catalog, from `catalog.list`, in catalog order, with the title, description and number of tiles it gets from `collections.inspect`. A collection that cannot be inspected SHALL be listed with its source and the error message. A `collections` key in its config SHALL be ignored. Selecting a collection SHALL send `mods.open` for the mod in its config's `viewer`, with the collection's source as the `target` parameter.
 
-#### Scenario: Vanilla explorer lists the Nobel laureates
+#### Scenario: Vanilla collection explorer lists the catalog's collections
 - **WHEN** the collection explorer runs in the vanilla app
 - **THEN** its frame lists each collection of the vanilla catalog, in catalog order, with its title, its description and its number of tiles
 
@@ -300,14 +300,14 @@ The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, an
 ### Requirement: Collection explorer vanilla config
 The collection explorer's vanilla config SHALL use `collection_viewer` as viewer and SHALL hold no `collections` key: the collections it lists are the vanilla catalog's.
 
-#### Scenario: Vanilla explorer lists the books after the laureates
+#### Scenario: Vanilla collection explorer keeps the catalog's order
 - **WHEN** the collection explorer runs in the vanilla app
 - **THEN** its frame lists the vanilla catalog's collections, in its order, and no other collection
 
 ### Requirement: Collection viewer
 The collection viewer `collection_viewer` SHALL declare `open` for `"*"`, and SHALL show the collection named by its `target` parameter, using `collections.inspect`: title, description, source, each entry issue with its level, source and message, and the list of its tiles. It SHALL NOT need a collection to be opened with, and SHALL request no tile.
 
-#### Scenario: View a sample collection
+#### Scenario: View a collection
 - **WHEN** the app is opened at the run link of `collection_viewer` whose `target` is a collection's source
 - **THEN** the viewer's frame shows the collection's title, its description, its source and one item per tile of the collection
 - **AND** no tile file is requested
@@ -595,7 +595,7 @@ The tile viewer's cases SHALL cover the heading with and without `title`, the me
 ### Requirement: Mosaic explorer
 The mosaic explorer `mosaic_explorer` SHALL declare `open` for `"*"`, and SHALL list each mosaic of the catalog, from `catalog.list`, in catalog order, as a card with the title and description it gets from `mosaics.inspect`. A mosaic that cannot be inspected SHALL be listed with its source and the error message. A `mosaics` key in its config SHALL be ignored. While the mosaics load, the list SHALL be busy. The explorer SHALL send no request that loads a mod, collection or tile.
 
-#### Scenario: Vanilla explorer lists the sample mosaics
+#### Scenario: Vanilla mosaic explorer lists the catalog's mosaics
 - **WHEN** the mosaic explorer runs in the vanilla app, with "List the default mosaics of mods" off
 - **THEN** its frame lists each mosaic of the vanilla catalog, in catalog order, each with its description
 - **AND** no mod file, collection file or tile file is requested
@@ -623,14 +623,14 @@ Each card of the mosaic explorer SHALL have an "Open" button, its primary action
 ### Requirement: Mosaic explorer vanilla config
 The mosaic explorer's vanilla config SHALL use `mosaic_viewer` as viewer and SHALL hold no `mosaics` key: the mosaics it lists are the vanilla catalog's, which hold no default mosaic of a mod unless "List the default mosaics of mods" is on.
 
-#### Scenario: Only the sample mosaics
+#### Scenario: Vanilla mosaic explorer lists no default mosaic
 - **WHEN** the mosaic explorer runs in the vanilla app, with "List the default mosaics of mods" off
 - **THEN** its frame lists the vanilla catalog's mosaics, and none of them is the default mosaic of a catalog mod
 
 ### Requirement: Mosaic viewer
 The mosaic viewer `mosaic_viewer` SHALL declare `open` for `"*"`, and SHALL show the mosaic named by its `target` parameter, using `mosaics.inspect`: title, description, source, its mod, its collection, its config overrides as indented `key: value` lines, its aliases as `field ← names` lines, and each `show` permission with its host, reason and whether it would be granted. It SHALL request no tile.
 
-#### Scenario: View the laureates' map
+#### Scenario: View a mosaic with aliases
 - **WHEN** the app is opened at the run link of `mosaic_viewer` whose `target` is a mosaic with two aliases and a `show` line the app grants
 - **THEN** the viewer's frame shows the mosaic's title, its description and source, one `field ← names` line per alias, and the `show` permission marked as granted
 - **AND** no tile file is requested
@@ -642,7 +642,7 @@ The mosaic viewer `mosaic_viewer` SHALL declare `open` for `"*"`, and SHALL show
 ### Requirement: Mosaic viewer shows its mod and collection
 The mosaic viewer SHALL inspect the mosaic's mod with `mods.inspect` and show its title, version and API range, marked as matching or not, and SHALL inspect its collection with `collections.inspect` and show its title and number of tiles. A mosaic without a collection SHALL say so. A mod or collection that cannot be inspected SHALL be shown as an alert with its address and the error message, and the rest of the mosaic SHALL still be shown.
 
-#### Scenario: Mod and collection of the laureates' map
+#### Scenario: Mod and collection of a mosaic
 - **WHEN** the viewer shows a mosaic whose mod's API range matches and whose collection has `n` tiles
 - **THEN** its frame shows the mod's title with its version and its API range marked as matching, and the collection's title with `n tiles`
 
@@ -777,7 +777,7 @@ The tile viewer's position in its collection, `<i> of <n>`, SHALL stay on one li
 ### Requirement: Mosaic explorer shows where mosaics live
 Each card of the mosaic explorer SHALL show, after its title, a badge for where the mosaic's file lives: "Browser" (secondary) for `place` `"browser"`, or "Remote" (outline) for `"remote"`. A card of a mosaic listed by the user SHALL say `Added by you` under its title, where a default mosaic says `Default mosaic of <title>`.
 
-#### Scenario: Imported and sample mosaics
+#### Scenario: Imported and catalog mosaics
 - **WHEN** the user imported a mosaic and the mosaic explorer runs with a catalog that lists mosaics
 - **THEN** the imported mosaic's card shows "Browser" and says `Added by you`, and each mosaic of the catalog shows "Remote" and no such line
 
@@ -807,7 +807,7 @@ A mosaic that is not a user mosaic SHALL have no such section.
 - **WHEN** the viewer shows a mosaic imported from `my-mosaics/maps/nobel_map.yaml`
 - **THEN** its "Where it comes from" section shows `my-mosaics`, `maps/nobel_map.yaml`, the import time, and the note that it is kept only in this browser
 
-#### Scenario: Sample mosaic
+#### Scenario: Catalog mosaic has no origin section
 - **WHEN** the viewer shows a mosaic the instance catalog lists
 - **THEN** it has no "Where it comes from" section
 
@@ -833,7 +833,7 @@ For a stored mosaic, the "Where it comes from" section SHALL have "Update from f
 ### Requirement: Mosaic viewer edits mosaics
 The mosaic viewer SHALL show an "Edit" button for a stored mosaic, and an "Edit a copy" button for any other, next to "Open mosaic". Each SHALL open edit mode in place, for that mosaic or for a copy of it whose `mod` and `collection` are made absolute (see `mosaic-editing`).
 
-#### Scenario: Edit a copy of a sample
+#### Scenario: Edit a copy of a catalog mosaic
 - **WHEN** the viewer shows a mosaic the instance catalog lists, with a relative `mod` and `collection`, and the user presses "Edit a copy"
 - **THEN** the viewer is in edit mode with the copy's draft, whose `mod` and `collection` are absolute addresses
 
@@ -926,7 +926,7 @@ A card of the mosaic explorer for a remote, instance or default mosaic SHALL hav
 ### Requirement: What "Download" saves
 "Download" SHALL send `files.save` with the text `mosaics.inspect` answered as `content`, unchanged, typed `application/yaml`, named after the last segment of the mosaic's address, decoded, or `mosaic.yaml` when that segment is not a file name. A refusal SHALL be shown in the mod's status region; "Cancel" SHALL show nothing.
 
-#### Scenario: Download a sample from the explorer
+#### Scenario: Download a catalog mosaic from the explorer
 - **WHEN** the explorer lists a mosaic the instance catalog lists, and the user presses its card's "Download" and presses "Save"
 - **THEN** the browser downloads a file named after the last segment of the mosaic's address, with exactly the text that address serves
 

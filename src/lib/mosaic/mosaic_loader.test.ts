@@ -76,7 +76,7 @@ afterEach(function clearTestTexts(): void {
 
 describe("loadMosaicFile", function describeLoadMosaicFile(): void {
   describe("loading", function describeLoading(): void {
-    it("Sample mosaic", async function loadsSampleMosaic(): Promise<void> {
+    it("Load a mosaic file", async function loadsSampleMosaic(): Promise<void> {
       const testFetch = createTestFetch();
       serveTestFile(
         MOSAIC_URL,
@@ -308,7 +308,7 @@ describe("loadMosaicFile", function describeLoadMosaicFile(): void {
   });
 
   describe("aliases", function describeAliases(): void {
-    it("Aliases of the laureates", async function readsAliases(): Promise<void> {
+    it("Aliases as written", async function readsAliases(): Promise<void> {
       const loadedMosaic = await loadServedMosaic([
         ...MINIMAL_LINES,
         "aliases:",

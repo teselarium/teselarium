@@ -1,6 +1,6 @@
 import type { Metadata } from "../lib/files/index.ts";
 import type { Tile } from "../lib/tile/index.ts";
-import { fetchAppFile } from "./sample_files.ts";
+import { fetchAppFile } from "./app_files.ts";
 
 /** Texts served by `fetchTestFile`, keyed by URL. Each test file clears it after each test. */
 export const testTexts = new Map<string, string>();
@@ -51,7 +51,7 @@ export function buildTestTile(source: string, metadata: Metadata): Tile {
   return tile;
 }
 
-/** Metadata with every required field of the sample book type, and no optional one. */
+/** Metadata with every required field of the book fixture type, and no optional one. */
 export function buildBookMetadata(): Metadata {
   const bookMetadata: Metadata = {
     title: "Fahrenheit 451",

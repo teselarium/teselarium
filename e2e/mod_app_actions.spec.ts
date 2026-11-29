@@ -248,7 +248,7 @@ test.describe(
   "The action dialog names the mod",
   { tag: "@frames" },
   function describeNaming(): void {
-    test("Sample mod asks", async function namesSampleMod({
+    test("A running mod asks", async function namesSampleMod({
       page,
     }): Promise<void> {
       const frame = await openTilesMod(page);

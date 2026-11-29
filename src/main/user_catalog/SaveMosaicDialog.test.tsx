@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
-} from "../../test/sample_mods.ts";
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+} from "../../test/fixture_mods.ts";
 import { testTexts } from "../../test/test_files.ts";
 import {
   buildDialogFixture,
@@ -27,14 +27,14 @@ function writeDraft(lines: string[]): string {
 
 const SAVED_TEXT = writeDraft([
   '  title: "Books"',
-  `  mod: "${SAMPLE_MOD_SOURCE}"`,
-  `  collection: "${SAMPLE_COLLECTION_SOURCE}"`,
+  `  mod: "${BOOK_LIST_MOD_SOURCE}"`,
+  `  collection: "${BOOKS_COLLECTION_SOURCE}"`,
 ]);
 
 const DRAFT_WITH_PORTRAITS = writeDraft([
   '  title: "Books"',
-  `  mod: "${SAMPLE_MOD_SOURCE}"`,
-  `  collection: "${SAMPLE_COLLECTION_SOURCE}"`,
+  `  mod: "${BOOK_LIST_MOD_SOURCE}"`,
+  `  collection: "${BOOKS_COLLECTION_SOURCE}"`,
   "  permissions:",
   "    show:",
   `      - host: "${PORTRAITS_HOST}"`,
@@ -125,7 +125,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildStoredFixture();
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
-      content: writeDraft([`  mod: "${SAMPLE_MOD_SOURCE}"`]),
+      content: writeDraft([`  mod: "${BOOK_LIST_MOD_SOURCE}"`]),
       address: STORED_ADDRESS,
       copiedFrom: null,
     });
@@ -237,7 +237,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
       kind: "catalogSave",
       content: writeDraft([
         '  title: "Laureates"',
-        `  mod: "${SAMPLE_MOD_SOURCE}"`,
+        `  mod: "${BOOK_LIST_MOD_SOURCE}"`,
         '  collection: "../tiles/laureates"',
       ]),
       address: null,

@@ -4,7 +4,7 @@ import {
   fetchFixture,
   readFixtureText,
   FIXTURES_BASE_URL,
-} from "../../test/sample_files.ts";
+} from "../../test/app_files.ts";
 import {
   FileFetchError,
   indexLocalFiles,
@@ -35,7 +35,7 @@ function returnLoadError(error: unknown): unknown {
 }
 
 describe("loadTile", function describeLoadTile(): void {
-  it("Load a sample tile", async function loadsSampleTile(): Promise<void> {
+  it("Load a fixture tile", async function loadsSampleTile(): Promise<void> {
     const tile = await loadTile(KALLOCAIN_URL, { fetch: fetchFixture });
 
     expect(Object.keys(tile).sort()).toEqual([

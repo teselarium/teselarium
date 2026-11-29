@@ -46,7 +46,7 @@ The engine API object given to `mount` SHALL have `request(method, params)` and 
 ### Requirement: Mount context
 The mount context SHALL have `mod` (`source`, `title`, `version`, `description`), `mosaic` (`source`, `title`, `description` of the mosaic the mod was opened from, or `null`), `collection` (`source`, `title`, `description` of the collection the mod's tiles were loaded from, or `null` when the mod was opened with a tile or without a collection), `config` (the mod's config, merged with the mosaic's config when the mod was opened from a mosaic), `params` (the parameters of the link that opened the mod, other than `mod`, `collection`, `tile` and `mosaic`, as a mapping of strings), `tiles`, `issues` (the issues from loading and validating the collection or the tile) and `permissions` with `granted` and `denied` lists of `{ category, host, reason }`.
 
-#### Scenario: Sample mount context
+#### Scenario: Mount context of the book list fixture
 - **WHEN** the fixture book list mod, which declares `show` for `https://upload.wikimedia.org`, is opened with its collection from the app's origin
 - **THEN** the context's `mod` is `{ source, title: "Book List", version, description }` with no `name`, its `config` is the mod's config and it has three tiles
 - **AND** `permissions.granted` holds the `show` permission for `https://upload.wikimedia.org` and `permissions.denied` is empty
@@ -98,7 +98,7 @@ When a mod is opened without a collection or a tile, the context's `tiles` and `
 ### Requirement: Mods receive only tiles of their type
 When the mod has a tile type, the engine SHALL validate the collection or the tile with it and give the mod only the tiles that match, with the type name in their `types`. Tiles that do not match SHALL be left out of `tiles` and appear as warnings in `issues`. Without a tile type, the mod SHALL receive every tile.
 
-#### Scenario: Sample tiles are books
+#### Scenario: Tiles of the mod's type
 - **WHEN** a mod whose tile type is `book` is opened with a collection of three tiles of that type
 - **THEN** each of the three tiles has `types` `["book"]` and `issues` is empty
 
@@ -189,7 +189,7 @@ Each mod SHALL have one storage slot per context, identified by the mod's source
 ### Requirement: Inspect a mod
 `mods.inspect` with `{ mod }`, where `mod` is a mod reference, SHALL load the mod file without fetching its entrypoint and return `source`, `title`, `version`, `description`, `typeSource`, `defaultMosaic`, `config`, `libraries`, the mod's declared libraries as the loaded mod carries them, and `permissions`, with the `granted` and `denied` lists that mod would get if it were opened. Inspecting SHALL NOT fetch any library file or the default mosaic. When the mod file cannot be loaded, the engine SHALL answer with error code `-32001` and the load error's message.
 
-#### Scenario: Inspect the sample mod
+#### Scenario: Inspect the book list fixture
 - **WHEN** a mod with `open` granted for the app's origin sends `mods.inspect` with `{ "mod": "./fixtures/mods/book_list" }`
 - **THEN** the result has source `https://example.org/fixtures/mods/book_list/mod_conf.yaml`, title `"Book List"`, `defaultMosaic` `https://example.org/fixtures/mods/book_list/mosaic.yaml`, no `name`, and the `show` permission in `permissions.granted`
 - **AND** neither `main.js` nor `mosaic.yaml` is requested
@@ -427,7 +427,7 @@ The `issues` of the mount context and of `tiles.changed` SHALL hold only the iss
 ### Requirement: Inspect a collection
 `collections.inspect` with `{ collection }`, where `collection` is a collection reference, SHALL read the collection file without requesting any tile and return its index: `source`, `title`, `description`, `tiles` (the resolved address of each tile entry, in entry order, a repeated tile once) and `issues` (the entry issues, each with level `"warning"` or `"error"`). The result SHALL be plain data.
 
-#### Scenario: Inspect the sample collection
+#### Scenario: Inspect the books fixture collection
 - **WHEN** a mod with `open` granted for the app's origin sends `collections.inspect` with `{ "collection": "./fixtures/tiles/books_collection.yaml" }`
 - **THEN** the result has source `https://example.org/fixtures/tiles/books_collection.yaml`, title `"Science fiction books"`, three tile addresses and no issues
 - **AND** no tile file is requested
@@ -514,7 +514,7 @@ For a mod opened from a mosaic, `context.config` SHALL be the mod's config merge
 ### Requirement: A mosaic's aliases rename tile fields
 For a mod opened from a mosaic with `aliases`, the engine SHALL rename each tile's top-level metadata keys before validating the tiles against the mod's tile type. For each field of `aliases` that the metadata lacks, the first listed name the metadata has SHALL be renamed to the field, keeping its value and its place in the key order. A field the metadata already has SHALL be kept, and its listed names SHALL be left as written. The mod SHALL receive the renamed metadata, also in `tiles.changed`.
 
-#### Scenario: Laureates become country tiles
+#### Scenario: Aliases rename tile fields
 - **WHEN** a mod whose tile type needs `title` and `country` is opened from a mosaic with `aliases: { title: ["name"], country: ["birth_country"] }` and a tile has `name: "Bob Dylan"` and `birth_country: "United States"`
 - **THEN** the mod receives that tile with `title: "Bob Dylan"` and `country: "United States"`, and without `name` or `birth_country`
 - **AND** the tile is not left out as a tile of another type
@@ -534,7 +534,7 @@ For a mod opened from a mosaic with `aliases`, the engine SHALL rename each tile
 ### Requirement: Inspect a mosaic
 `mosaics.inspect` with `{ mosaic }`, where `mosaic` is a mosaic reference, SHALL read the mosaic file without requesting its mod, its collection or any tile, and return `source`, `title`, `description`, `mod` (the resolved address of the mod file), `collection` (the resolved address of the collection file, or `null`), `config` (the mosaic's own config), `aliases`, `permissions`, with the `granted` and `denied` lists the mosaic's `show` lines would get if it were opened without asking, and `content`, the mosaic file's text as read.
 
-#### Scenario: Inspect the laureates' map
+#### Scenario: Inspect a fixture mosaic
 - **WHEN** a mod with `open` granted for `"*"` sends `mosaics.inspect` with `{ "mosaic": "./fixtures/mosaics/nobel_map" }`
 - **THEN** the result's `source` is `https://example.org/fixtures/mosaics/nobel_map/mosaic.yaml`, and its `mod` and `collection` are resolved addresses
 - **AND** only the mosaic file is requested
@@ -573,7 +573,7 @@ The engine SHALL answer `mosaics.inspect` and `mosaics.open` with error code `-3
 ### Requirement: Open a mosaic in a new sandbox
 `mosaics.open` with `{ mosaic, params, replace }`, where `mosaic` is a mosaic reference, `params` an optional mapping of strings and `replace` an optional boolean, SHALL open the mosaic as if the user had followed its run link, with the requesting sandbox as its opener, and return `null` once the new sandbox is created. Its load failures SHALL belong to the new sandbox. Only the visible mod SHALL open mosaics.
 
-#### Scenario: Open the laureates' map
+#### Scenario: Open a fixture mosaic
 - **WHEN** the visible mod sends `mosaics.open` with `{ "mosaic": "./fixtures/mosaics/nobel_map.yaml" }`
 - **THEN** the response's result is `null`, the mosaic's mod is the visible mod, and the requester is hidden
 - **AND** the app's address is a run link whose `mosaic` is `https://example.org/fixtures/mosaics/nobel_map.yaml`

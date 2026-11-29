@@ -7,16 +7,16 @@ import {
   checkBundleOnly,
   resolvePassingReport,
 } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_REFERENCE,
   APP_ORIGIN,
   NAMED_BOOKS_SOURCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
   serveNamedBooks,
   serveTestMosaic,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -124,7 +124,7 @@ function readForeignMosaicAllow(): SiteDecision[] {
 }
 
 describe("mosaics.inspect", function describeMosaicsInspect(): void {
-  it("Inspect the laureates' map", async function inspectsMosaic(): Promise<void> {
+  it("Inspect a fixture mosaic", async function inspectsMosaic(): Promise<void> {
     serveTestMosaic(MAP_MOSAIC_SOURCE, MAP_MOSAIC_LINES);
     const { context, fetchSpy } = buildSpiedContext(["*"]);
 
@@ -136,8 +136,8 @@ describe("mosaics.inspect", function describeMosaicsInspect(): void {
       source: MAP_MOSAIC_SOURCE,
       title: "Laureates on the map",
       description: "Where each laureate was born.",
-      mod: SAMPLE_MOD_SOURCE,
-      collection: SAMPLE_COLLECTION_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
+      collection: BOOKS_COLLECTION_SOURCE,
       config: { show_covers: false },
       aliases: { title: ["name"] },
       permissions: { granted: [COVERS_LINE], denied: [] },
@@ -147,7 +147,7 @@ describe("mosaics.inspect", function describeMosaicsInspect(): void {
   });
 
   it("Text of the file", async function answersContent(): Promise<void> {
-    const commentedText = `# My own map.\nmosaic:\n  title: "Map"\n  mod: "${SAMPLE_MOD_SOURCE}"\n`;
+    const commentedText = `# My own map.\nmosaic:\n  title: "Map"\n  mod: "${BOOK_LIST_MOD_SOURCE}"\n`;
     testTexts.set(MAP_MOSAIC_SOURCE, commentedText);
     const { context } = buildSpiedContext(["*"]);
 
@@ -189,7 +189,7 @@ describe("mosaics.inspect", function describeMosaicsInspect(): void {
   it("Inspect a foreign mosaic without decisions", async function deniesForeignLines(): Promise<void> {
     serveTestMosaic(FOREIGN_MOSAIC_SOURCE, [
       ...MAP_MOSAIC_LINES.slice(0, 2),
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       ...MAP_MOSAIC_LINES.slice(8),
     ]);
     const { context } = buildSpiedContext(["*"]);
@@ -206,7 +206,7 @@ describe("mosaics.inspect", function describeMosaicsInspect(): void {
   it("grants a foreign mosaic's line the user allowed for it", async function grantsRememberedLine(): Promise<void> {
     serveTestMosaic(FOREIGN_MOSAIC_SOURCE, [
       'title: "Covers"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       ...MAP_MOSAIC_LINES.slice(8),
     ]);
     const { context } = buildSpiedContext(["*"]);
@@ -281,7 +281,7 @@ describe("mosaics.inspect", function describeMosaicsInspect(): void {
 });
 
 describe("mosaics.open", function describeMosaicsOpen(): void {
-  it("Open the laureates' map", async function opensMosaic(): Promise<void> {
+  it("Open a fixture mosaic", async function opensMosaic(): Promise<void> {
     const { context, fetchSpy, onOpenLink } = buildSpiedContext(["*"]);
 
     const result = await callMosaicMethod("mosaics.open", context, {
@@ -541,7 +541,7 @@ describe("Mosaic check requests follow the open rules", function describeMosaicC
 const NAMED_BOOKS_DRAFT = [
   "mosaic:",
   '  title: "Named books"',
-  `  mod: "${SAMPLE_MOD_SOURCE}"`,
+  `  mod: "${BOOK_LIST_MOD_SOURCE}"`,
   `  collection: "${NAMED_BOOKS_SOURCE}"`,
   "  aliases:",
   '    title: ["name"]',
@@ -551,7 +551,7 @@ const NAMED_BOOKS_DRAFT = [
 
 /** `NAMED_BOOKS_DRAFT` with its mod and collection relative to `ALIASED_MOSAIC_REFERENCE`. */
 const RELATIVE_NAMED_BOOKS_DRAFT = NAMED_BOOKS_DRAFT.replace(
-  SAMPLE_MOD_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
   "../../mods/book_list",
 ).replace(NAMED_BOOKS_SOURCE, "../../tiles/named_books");
 
@@ -593,7 +593,7 @@ describe("mosaics.validate", function describeMosaicsValidate(): void {
   it("Not allowed to open the mod's site", async function refusesModSite(): Promise<void> {
     const { context, fetchSpy } = buildSpiedContext([APP_ORIGIN]);
     const draft = NAMED_BOOKS_DRAFT.replace(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       "https://mods.example.net/map/mod_conf.yaml",
     );
 

@@ -263,7 +263,7 @@ test.describe(
   "The mod entrypoint is mounted",
   { tag: "@frames" },
   function describeMount(): void {
-    test("Sample mod mounts", async function mountsMod({
+    test("Mod mounts with its tiles", async function mountsMod({
       page,
     }): Promise<void> {
       const frame = await openTilesMod(page);
@@ -479,7 +479,7 @@ test.describe(
   "Grant declared permissions to mods from the app's origin",
   { tag: "@frames" },
   function describeGrants(): void {
-    test("Sample covers are shown", async function showsCovers({
+    test("Declared images are shown", async function showsCovers({
       page,
     }): Promise<void> {
       await serveTilesMod(page);

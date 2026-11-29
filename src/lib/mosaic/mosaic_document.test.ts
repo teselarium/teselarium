@@ -333,7 +333,7 @@ const NOTES_MOSAIC_TEXT = buildText([
 ]);
 
 describe("makeCopyDraft", function describeMakeCopyDraft(): void {
-  it("Copy of a sample mosaic", function copiesSample(): void {
+  it("Copy of a mosaic with a relative mod", function copiesSample(): void {
     const copy = makeCopyDraft(NOTES_MOSAIC_TEXT, NOTES_MOSAIC_SOURCE);
 
     expect(listChangedLines(NOTES_MOSAIC_TEXT, copy)).toEqual([
@@ -357,7 +357,7 @@ describe("makeCopyDraft", function describeMakeCopyDraft(): void {
 });
 
 describe("buildNewDraft", function describeBuildNewDraft(): void {
-  it("Flashcards with the laureates' books", function buildsDraft(): void {
+  it("Combination opened with sites", function buildsDraft(): void {
     const draft = buildNewDraft(
       "https://example.org/mods/notes/mod_conf.yaml",
       "https://example.org/tiles/notes/collection.yaml",

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
 import {
   APP_ORIGIN,
-  buildSampleCoversDecision,
+  buildBookListCoversDecision,
   HELPER_SCRIPT_SOURCE,
   LEAFLET_SCRIPT_SOURCE,
   LEAFLET_STYLE_SOURCE,
@@ -12,17 +12,17 @@ import {
   OTHER_API_MOD_SOURCE,
   OTHER_API_RANGE,
   OTHER_APP_ORIGIN,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_ENTRYPOINT,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_TYPE_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_ENTRYPOINT,
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_TYPE_SOURCE,
   serveLibraryMod,
   serveOtherApiMod,
   serveUntypedMod,
   TEST_NPM_HOST,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -52,31 +52,31 @@ function listRequestedUrls(testFetch: Mock<typeof fetch>): string[] {
 }
 
 describe("inspectMod", function describeInspectMod(): void {
-  it("Inspect the sample mod", async function inspectsSampleMod(): Promise<void> {
+  it("Inspect the book list fixture", async function inspectsSampleMod(): Promise<void> {
     const testFetch = createTestFetch();
 
-    const inspection = await inspectMod(SAMPLE_MOD_SOURCE, APP_ORIGIN, [], {
+    const inspection = await inspectMod(BOOK_LIST_MOD_SOURCE, APP_ORIGIN, [], {
       baseUrl: APP_BASE_URL,
       fetch: testFetch,
     });
 
     expect(inspection).toEqual({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       title: "Book List",
       version: "1.0.0",
       description: "A very simple list of books with their covers.",
       api: "^0.2.0",
       apiCompatible: true,
-      typeSource: SAMPLE_TYPE_SOURCE,
-      defaultMosaic: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      typeSource: BOOK_TYPE_SOURCE,
+      defaultMosaic: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
       testSource: null,
       config: { show_covers: true },
       libraries: [],
-      permissions: { granted: [SAMPLE_COVERS_PERMISSION], denied: [] },
+      permissions: { granted: [BOOK_LIST_COVERS_PERMISSION], denied: [] },
     });
-    expect(listRequestedUrls(testFetch)).not.toContain(SAMPLE_ENTRYPOINT);
+    expect(listRequestedUrls(testFetch)).not.toContain(BOOK_LIST_ENTRYPOINT);
     expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
     );
   });
 
@@ -150,7 +150,7 @@ describe("inspectMod", function describeInspectMod(): void {
 
   it("gives the permissions a foreign mod would get", async function inspectsForeignMod(): Promise<void> {
     const inspection = await inspectMod(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       OTHER_APP_ORIGIN,
       [],
       {
@@ -160,20 +160,20 @@ describe("inspectMod", function describeInspectMod(): void {
 
     expect(inspection.permissions).toEqual({
       granted: [],
-      denied: [SAMPLE_COVERS_PERMISSION],
+      denied: [BOOK_LIST_COVERS_PERMISSION],
     });
   });
 
   it("Inspect a foreign mod with a remembered allow", async function inspectsRememberedAllow(): Promise<void> {
     const inspection = await inspectMod(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       OTHER_APP_ORIGIN,
-      [buildSampleCoversDecision(true)],
+      [buildBookListCoversDecision(true)],
       { fetch: fetchTestFile },
     );
 
     expect(inspection.permissions).toEqual({
-      granted: [SAMPLE_COVERS_PERMISSION],
+      granted: [BOOK_LIST_COVERS_PERMISSION],
       denied: [],
     });
   });
@@ -210,7 +210,7 @@ describe("inspectMod", function describeInspectMod(): void {
   });
 
   it("Structured clone of an inspection", async function clonesInspection(): Promise<void> {
-    const inspection = await inspectMod(SAMPLE_MOD_SOURCE, APP_ORIGIN, [], {
+    const inspection = await inspectMod(BOOK_LIST_MOD_SOURCE, APP_ORIGIN, [], {
       fetch: fetchTestFile,
     });
 

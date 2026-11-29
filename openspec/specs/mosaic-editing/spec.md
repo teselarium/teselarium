@@ -38,7 +38,7 @@ Validating a draft SHALL also report the fields it holds as written, so a form c
 ### Requirement: Hints of a draft
 Validating a draft SHALL also report the hints for its aliases: the tile type's fields, each marked required or optional, the field names the collection's tiles use, and how many of the collection's tiles match the tile type after the draft's aliases, out of how many. Without a collection, or when the draft does not parse, there SHALL be no count.
 
-#### Scenario: Laureates on the map
+#### Scenario: Hints with aliases
 - **WHEN** a draft pairs a mod whose tile type requires `title` and `country` with a collection whose tiles have `name` and `birth_country`, and has the aliases `title ← name` and `country ← birth_country`
 - **THEN** validating it reports no error, the tile type's fields `title` and `country` as required, the collection's field names including `name` and `birth_country`, and every tile matching
 
@@ -93,21 +93,21 @@ Saving a new draft SHALL store it as a new user catalog entry with a root of its
 ### Requirement: Copies have absolute references
 Starting a copy of a mosaic SHALL rewrite its relative `mod` and `collection` as the absolute addresses they resolve to from the original, with the form's comment-keeping edits, and keep everything else.
 
-#### Scenario: Copy of a sample mosaic
+#### Scenario: Copy of a mosaic with a relative mod
 - **WHEN** the user starts a copy of `https://example.org/mosaics/notes.yaml`, whose `mod` is `../mods/notes`
 - **THEN** the draft's `mod` is `https://example.org/mods/notes`, and its `config` and `permissions` are as in the original
 
 ### Requirement: A mosaic from a combination
 Starting a mosaic from an unsaved combination SHALL make a new draft titled after the combination (see "Title of a mosaic from a combination"), with the combination's mod and collection as absolute addresses, or no collection for "None", and the `show` lines of its `sites` mosaic, if it has one. A combination opened with a tile SHALL NOT start one.
 
-#### Scenario: Flashcards with the laureates' books
+#### Scenario: Combination opened with sites
 - **WHEN** the user starts a mosaic from a mod with a collection, opened with the `sites` of a mosaic with four `show` lines
 - **THEN** the draft names those mod and collection addresses, and holds that mosaic's four `show` lines
 
 ### Requirement: Title of a mosaic from a combination
 A draft started from a combination SHALL be titled with its mod's title and its collection's title as `<mod> + <collection>`, or the mod's title alone for "None". When either title cannot be read, it SHALL be titled "Untitled mosaic".
 
-#### Scenario: Titled after the laureates' books
+#### Scenario: Titled after the mod and collection
 - **WHEN** the user starts a mosaic from a mod titled `Notes` with a collection titled `Three items`
 - **THEN** the draft is titled "Notes + Three items"
 

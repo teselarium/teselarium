@@ -21,13 +21,13 @@ import type { SiteDecision } from "../lib/core/permissions/index.ts";
 import type { LoadedMod, ModPermission } from "../lib/mod/index.ts";
 import type { UserCatalogEntry } from "../lib/user_catalog/index.ts";
 import { createMemoryStorage } from "./memory_storage.ts";
-import { APP_BASE_URL } from "./sample_files.ts";
+import { APP_BASE_URL } from "./app_files.ts";
 import {
   APP_ORIGIN,
   TEST_DEFAULTS,
   TEST_MOD_API_RANGE,
   TEST_NPM_HOST,
-} from "./sample_mods.ts";
+} from "./fixture_mods.ts";
 import { fetchTestFile } from "./test_files.ts";
 
 /** Source of the mod that sends requests in handler tests. */

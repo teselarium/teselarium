@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { buildMethodContext } from "../../../test/method_contexts.ts";
-import { FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_SOURCE,
   COVER_BOOK_COLLECTION_SOURCE,
@@ -10,7 +10,7 @@ import {
   LEAFLET_STYLE_SOURCE,
   LIBRARY_MOD_SOURCE,
   COVER_BOOK_IMAGE_URL,
-  MISMATCHED_SAMPLE_MOD_SOURCE,
+  MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE,
   MISSING_ENTRYPOINT_MOD_SOURCE,
   MISSING_ENTRYPOINT_SOURCE,
   MISSING_MOD_SOURCE,
@@ -22,14 +22,14 @@ import {
   NO_COUNTRY_TILE_SOURCE,
   OTHER_API_MOD_SOURCE,
   OTHER_API_RANGE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_ENTRYPOINT,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_TILE_SOURCES,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_ENTRYPOINT,
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_TILE_SOURCES,
   serveCoverBook,
   serveLibraryMod,
-  serveMismatchedSampleMod,
+  serveMismatchedDefaultMosaicMod,
   serveMissingEntrypointMod,
   serveAliasedMosaic,
   serveMissingTypeMod,
@@ -43,7 +43,7 @@ import {
   TEST_NPM_HOST,
   TWO_BOOKS_SOURCE,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -165,7 +165,7 @@ describe("Check a mod", function describeCheckMod(): void {
     const testFetch = createTestFetch();
 
     const bundleCheck = await checkModBundle(
-      { source: SAMPLE_MOD_SOURCE, collection: TWO_BOOKS_SOURCE },
+      { source: BOOK_LIST_MOD_SOURCE, collection: TWO_BOOKS_SOURCE },
       TEST_DEFAULTS,
       { fetch: testFetch },
     );
@@ -173,14 +173,12 @@ describe("Check a mod", function describeCheckMod(): void {
     expect(bundleCheck.findings).toEqual([]);
     expect(bundleCheck.modTiles?.tilesSource).toBe(TWO_BOOKS_SOURCE);
     expect(listTileSources(bundleCheck)).toEqual([
-      SAMPLE_TILE_SOURCES[1],
-      SAMPLE_TILE_SOURCES[2],
+      BOOK_TILE_SOURCES[1],
+      BOOK_TILE_SOURCES[2],
     ]);
+    expect(listRequestedUrls(testFetch)).not.toContain(BOOKS_COLLECTION_SOURCE);
     expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_COLLECTION_SOURCE,
-    );
-    expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
     );
     expect(bundleCheck.mosaicSource).toBeNull();
     expect(bundleCheck.mosaic).toBeNull();
@@ -207,15 +205,18 @@ describe("Check a mod", function describeCheckMod(): void {
     expect(bundleCheck.source).toBe(MOSAIC_MOD_SOURCE);
     expect(bundleCheck.mosaicSource).toBe(MOSAIC_MOD_MOSAIC_SOURCE);
     expect(bundleCheck.mosaic?.config).toEqual({ columns: 4 });
-    expect(bundleCheck.collection).toBe(SAMPLE_COLLECTION_SOURCE);
-    expect(listTileSources(bundleCheck)).toEqual(SAMPLE_TILE_SOURCES);
+    expect(bundleCheck.collection).toBe(BOOKS_COLLECTION_SOURCE);
+    expect(listTileSources(bundleCheck)).toEqual(BOOK_TILE_SOURCES);
   });
 
   it("Mount check gets the resolved tiles", async function resolvesCheckedTiles(): Promise<void> {
     serveCoverBook();
 
     const bundleCheck = await checkModBundle(
-      { source: SAMPLE_MOD_SOURCE, collection: COVER_BOOK_COLLECTION_SOURCE },
+      {
+        source: BOOK_LIST_MOD_SOURCE,
+        collection: COVER_BOOK_COLLECTION_SOURCE,
+      },
       TEST_DEFAULTS,
       { fetch: fetchTestFile },
     );
@@ -253,7 +254,7 @@ describe("Check a mod", function describeCheckMod(): void {
 describe("Bundle check", function describeBundleCheck(): void {
   it("Fixture mod", async function checksFixtureMod(): Promise<void> {
     const bundleCheck = await checkModBundle(
-      { source: SAMPLE_MOD_SOURCE, collection: null },
+      { source: BOOK_LIST_MOD_SOURCE, collection: null },
       TEST_DEFAULTS,
       {
         fetch: fetchTestFile,
@@ -261,10 +262,10 @@ describe("Bundle check", function describeBundleCheck(): void {
     );
 
     expect(bundleCheck.findings).toEqual([]);
-    expect(bundleCheck.mod?.entrypoint).toBe(SAMPLE_ENTRYPOINT);
-    expect(bundleCheck.modTiles?.tilesSource).toBe(SAMPLE_COLLECTION_SOURCE);
-    expect(listTileSources(bundleCheck)).toEqual(SAMPLE_TILE_SOURCES);
-    expect(bundleCheck.mosaicSource).toBe(SAMPLE_DEFAULT_MOSAIC_SOURCE);
+    expect(bundleCheck.mod?.entrypoint).toBe(BOOK_LIST_ENTRYPOINT);
+    expect(bundleCheck.modTiles?.tilesSource).toBe(BOOKS_COLLECTION_SOURCE);
+    expect(listTileSources(bundleCheck)).toEqual(BOOK_TILE_SOURCES);
+    expect(bundleCheck.mosaicSource).toBe(BOOK_LIST_DEFAULT_MOSAIC_SOURCE);
   });
 
   it("Missing default mosaic", async function reportsMissingDefaultMosaic(): Promise<void> {
@@ -415,16 +416,14 @@ describe("Bundle check", function describeBundleCheck(): void {
       source: MISSING_TYPE_SOURCE,
     });
     expect(bundleCheck.modTiles).toBeNull();
-    expect(listRequestedUrls(testFetch)).not.toContain(
-      SAMPLE_COLLECTION_SOURCE,
-    );
+    expect(listRequestedUrls(testFetch)).not.toContain(BOOKS_COLLECTION_SOURCE);
   });
 
-  it("Sample tile that does not match", async function reportsMismatchedTile(): Promise<void> {
-    serveMismatchedSampleMod();
+  it("Default mosaic tile that does not match", async function reportsMismatchedTile(): Promise<void> {
+    serveMismatchedDefaultMosaicMod();
 
     const bundleCheck = await checkModBundle(
-      { source: MISMATCHED_SAMPLE_MOD_SOURCE, collection: null },
+      { source: MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE, collection: null },
       TEST_DEFAULTS,
       { fetch: fetchTestFile },
     );
@@ -435,14 +434,14 @@ describe("Bundle check", function describeBundleCheck(): void {
       level: "warning",
       source: NO_COUNTRY_TILE_SOURCE,
     });
-    expect(listTileSources(bundleCheck)).toEqual(SAMPLE_TILE_SOURCES);
+    expect(listTileSources(bundleCheck)).toEqual(BOOK_TILE_SOURCES);
   });
 
   it("findings are plain data", async function keepsPlainData(): Promise<void> {
-    serveMismatchedSampleMod(null);
+    serveMismatchedDefaultMosaicMod(null);
 
     const bundleCheck = await checkModBundle(
-      { source: MISMATCHED_SAMPLE_MOD_SOURCE, collection: null },
+      { source: MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE, collection: null },
       TEST_DEFAULTS,
       { fetch: fetchTestFile },
     );
@@ -496,10 +495,10 @@ describe("API range in the check", function describeApiRangeCheck(): void {
   });
 
   it("Range finding comes first", async function listsRangeFirst(): Promise<void> {
-    serveMismatchedSampleMod(null);
+    serveMismatchedDefaultMosaicMod(null);
 
     const bundleCheck = await checkModBundle(
-      { source: MISMATCHED_SAMPLE_MOD_SOURCE, collection: null },
+      { source: MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE, collection: null },
       TEST_DEFAULTS,
       { fetch: fetchTestFile },
     );
@@ -508,7 +507,7 @@ describe("API range in the check", function describeApiRangeCheck(): void {
     expect(bundleCheck.findings[0]).toEqual({
       step: "bundle",
       level: "warning",
-      source: MISMATCHED_SAMPLE_MOD_SOURCE,
+      source: MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE,
       message: describeMissingApiRange(),
     });
     expect(bundleCheck.findings[1].source).toBe(NO_COUNTRY_TILE_SOURCE);
@@ -543,7 +542,7 @@ describe("A default mosaic names its mod", function describeDefaultMosaicMod(): 
 });
 
 describe("Check a mosaic", function describeCheckMosaic(): void {
-  it("Check the laureates' map", async function checksAliasedMosaic(): Promise<void> {
+  it("Check a mosaic with aliases", async function checksAliasedMosaic(): Promise<void> {
     serveAliasedMosaic();
 
     const bundleCheck = await checkModBundle(
@@ -553,7 +552,7 @@ describe("Check a mosaic", function describeCheckMosaic(): void {
     );
 
     expect(bundleCheck.findings).toEqual([]);
-    expect(bundleCheck.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(bundleCheck.source).toBe(BOOK_LIST_MOD_SOURCE);
     expect(bundleCheck.mosaicSource).toBe(ALIASED_MOSAIC_SOURCE);
     expect(bundleCheck.collection).toBe(NAMED_BOOKS_SOURCE);
     expect(listTileSources(bundleCheck)).toEqual([NAMED_BOOK_SOURCE]);

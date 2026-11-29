@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   MISSING_MOD_SOURCE,
-  SAMPLE_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+  BOOK_LIST_MOD_SOURCE,
+} from "../../../test/fixture_mods.ts";
 import { buildModCheckReport } from "./mod_check_report.ts";
 import type {
   CheckedFiles,
@@ -10,8 +10,8 @@ import type {
   ModTestResult,
 } from "./mod_check_report.ts";
 
-const SAMPLE_MOD_FILES: CheckedFiles = {
-  source: SAMPLE_MOD_SOURCE,
+const BOOK_LIST_MOD_FILES: CheckedFiles = {
+  source: BOOK_LIST_MOD_SOURCE,
   mosaic: null,
 };
 
@@ -26,14 +26,14 @@ const MISSING_MOSAIC_SOURCE =
 const RANGE_WARNING: ModCheckFinding = {
   step: "bundle",
   level: "warning",
-  source: SAMPLE_MOD_SOURCE,
+  source: BOOK_LIST_MOD_SOURCE,
   message: 'The mod declares no "api" range.',
 };
 
 const MOUNT_ERROR: ModCheckFinding = {
   step: "mount",
   level: "error",
-  source: SAMPLE_MOD_SOURCE,
+  source: BOOK_LIST_MOD_SOURCE,
   message: "The mod failed to mount: map failed",
 };
 
@@ -60,10 +60,10 @@ const FAILED_CASE_ERROR: ModCheckFinding = {
 
 describe("Check report", function describeCheckReport(): void {
   it("passes without findings", function passesWithoutFindings(): void {
-    const report = buildModCheckReport(SAMPLE_MOD_FILES, [], true, null);
+    const report = buildModCheckReport(BOOK_LIST_MOD_FILES, [], true, null);
 
     expect(report).toEqual({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       mosaic: null,
       status: "pass",
       mountChecked: true,
@@ -99,7 +99,7 @@ describe("Check report", function describeCheckReport(): void {
 
   it("Warnings only", function warnsWithWarningsOnly(): void {
     const report = buildModCheckReport(
-      SAMPLE_MOD_FILES,
+      BOOK_LIST_MOD_FILES,
       [RANGE_WARNING],
       true,
       null,
@@ -111,7 +111,7 @@ describe("Check report", function describeCheckReport(): void {
 
   it("fails when a finding is an error", function failsWithError(): void {
     const report = buildModCheckReport(
-      SAMPLE_MOD_FILES,
+      BOOK_LIST_MOD_FILES,
       [RANGE_WARNING, MOUNT_ERROR],
       true,
       null,
@@ -130,7 +130,12 @@ describe("Check report", function describeCheckReport(): void {
   it("does not share the findings it was given", function copiesFindings(): void {
     const findings = [RANGE_WARNING];
 
-    const report = buildModCheckReport(SAMPLE_MOD_FILES, findings, true, null);
+    const report = buildModCheckReport(
+      BOOK_LIST_MOD_FILES,
+      findings,
+      true,
+      null,
+    );
     findings.push(MOUNT_ERROR);
 
     expect(report.findings).toEqual([RANGE_WARNING]);
@@ -139,7 +144,7 @@ describe("Check report", function describeCheckReport(): void {
 
   it("Plain data", function isPlainData(): void {
     const report = buildModCheckReport(
-      SAMPLE_MOD_FILES,
+      BOOK_LIST_MOD_FILES,
       [RANGE_WARNING, MOUNT_ERROR],
       true,
       null,
@@ -149,7 +154,7 @@ describe("Check report", function describeCheckReport(): void {
   });
 
   it("Mod without tests", function hasNoTests(): void {
-    const report = buildModCheckReport(SAMPLE_MOD_FILES, [], true, null);
+    const report = buildModCheckReport(BOOK_LIST_MOD_FILES, [], true, null);
 
     expect(report.testsChecked).toBe(false);
     expect(report.tests).toEqual([]);
@@ -157,7 +162,7 @@ describe("Check report", function describeCheckReport(): void {
   });
 
   it("Passing case", function keepsPassingCase(): void {
-    const report = buildModCheckReport(SAMPLE_MOD_FILES, [], true, [
+    const report = buildModCheckReport(BOOK_LIST_MOD_FILES, [], true, [
       PASSING_CASE,
     ]);
 
@@ -170,7 +175,7 @@ describe("Check report", function describeCheckReport(): void {
 
   it("Failed case in the findings", function failsWithFailedCase(): void {
     const report = buildModCheckReport(
-      SAMPLE_MOD_FILES,
+      BOOK_LIST_MOD_FILES,
       [FAILED_CASE_ERROR],
       true,
       [PASSING_CASE, FAILING_CASE],
@@ -184,7 +189,7 @@ describe("Check report", function describeCheckReport(): void {
   it("does not share the test results it was given", function copiesTests(): void {
     const tests = [PASSING_CASE];
 
-    const report = buildModCheckReport(SAMPLE_MOD_FILES, [], true, tests);
+    const report = buildModCheckReport(BOOK_LIST_MOD_FILES, [], true, tests);
     tests.push(FAILING_CASE);
     report.tests[0].name = "renamed";
 
@@ -194,7 +199,7 @@ describe("Check report", function describeCheckReport(): void {
 
   it("Plain data with tests", function isPlainDataWithTests(): void {
     const report = buildModCheckReport(
-      SAMPLE_MOD_FILES,
+      BOOK_LIST_MOD_FILES,
       [FAILED_CASE_ERROR],
       true,
       [PASSING_CASE, FAILING_CASE],

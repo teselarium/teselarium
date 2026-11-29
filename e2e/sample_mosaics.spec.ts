@@ -215,7 +215,7 @@ test.describe(
   "The books' sites for another mod",
   { tag: "@instance-content" },
   function describeBooksSites(): void {
-    test("Covers kept for another mod", async function keepsCovers({
+    test("Sites kept for another mod", async function keepsCovers({
       page,
     }): Promise<void> {
       await page.addInitScript(turnOffTileLinkedMedia);
