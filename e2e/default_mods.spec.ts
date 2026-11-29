@@ -2253,11 +2253,20 @@ async function expectCellsInsideFrame(
   }
 }
 
+/**
+ * How far, in CSS pixels, a box may start before the previous one ends and
+ * still count as beside it. Engines lay out in fractions of a pixel, so the
+ * edges of touching boxes differ by rounding.
+ */
+const SUB_PIXEL_TOLERANCE = 0.5;
+
 /** Expects the boxes to sit side by side, in order, on one line. */
 function expectSideBySide(boxes: ElementBox[]): void {
   for (let index = 1; index < boxes.length; index++) {
     expect(boxes[index].top).toBeCloseTo(boxes[0].top, 0);
-    expect(boxes[index].left).toBeGreaterThanOrEqual(boxes[index - 1].right);
+    expect(boxes[index].left).toBeGreaterThanOrEqual(
+      boxes[index - 1].right - SUB_PIXEL_TOLERANCE,
+    );
   }
 }
 

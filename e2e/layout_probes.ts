@@ -323,13 +323,20 @@ export function readDocumentWidth(): number {
 
 /**
  * Runs on an element: true when its content is fully shown, neither cut by
- * its own box nor past its document's viewport sideways.
+ * its own box nor past its document's viewport sideways. An inline element
+ * always fits its own box, so only its box is checked against the viewport.
+ * Self-contained, since it runs in a frame.
  */
 export function isFullyShown(element: Element): boolean {
   const rect = element.getBoundingClientRect();
+  // `overflow` does not apply to inline boxes, so they cannot cut what they
+  // hold. Their sizes can't tell either: Firefox gives them a `scrollWidth`
+  // and `scrollHeight` while their `clientWidth` and `clientHeight` are 0.
+  const isInline = getComputedStyle(element).display === "inline";
   const fitsItself =
-    element.scrollWidth <= element.clientWidth &&
-    element.scrollHeight <= element.clientHeight;
+    isInline ||
+    (element.scrollWidth <= element.clientWidth &&
+      element.scrollHeight <= element.clientHeight);
   const fitsDocument =
     rect.left >= 0 && rect.right <= document.documentElement.clientWidth;
   return fitsItself && fitsDocument;
