@@ -24,6 +24,7 @@ function renderSidebar(fixture: AppFixture): RenderResult {
       <Sidebar
         stage={fixture.stage}
         sections={fixture.sections}
+        externalLinks={fixture.externalLinks}
         switches={fixture.switches}
         layout={fixture.layout}
         appTheme={fixture.appTheme}
@@ -272,13 +273,65 @@ describe("Sidebar", function describeSidebar(): void {
   });
 });
 
+function externalLinksNav(): HTMLElement {
+  return screen.getByRole("navigation", { name: "External links" });
+}
+
+describe("external links", function describeExternalLinks(): void {
+  it("Between About and the theme control", async function followsAbout(): Promise<void> {
+    renderSidebar(await startTestApp(""));
+
+    const links = within(externalLinksNav()).getAllByRole("link");
+
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName("GitHub, opens in a new tab");
+    expect(readRowTexts().slice(-3)).toEqual(["About", "GitHub", "Theme"]);
+    expect(within(sectionsNav()).queryByText("GitHub")).toBeNull();
+  });
+
+  it("Never the current item", async function isNeverCurrent(): Promise<void> {
+    renderSidebar(await startTestApp(""));
+
+    expect(readCurrentItems()).toEqual(["Home"]);
+    expect(within(externalLinksNav()).getByRole("link")).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("No external links", async function showsNoList(): Promise<void> {
+    renderSidebar(await startTestApp("", { externalLinks: [] }));
+
+    expect(
+      screen.queryByRole("navigation", { name: "External links" }),
+    ).toBeNull();
+    expect(readRowTexts().slice(-2)).toEqual(["About", "Theme"]);
+  });
+
+  it("The same list in the drawer", async function showsListInDrawer(): Promise<void> {
+    const fixture = await startTestApp("", { isNarrow: true });
+    renderSidebar(fixture);
+    act(function openDrawer(): void {
+      expandSidebar(fixture.layout);
+    });
+
+    const drawer = screen.getByRole("dialog");
+    const nav = within(drawer).getByRole("navigation", {
+      name: "External links",
+    });
+
+    expect(within(nav).getByRole("link")).toHaveAccessibleName(
+      "GitHub, opens in a new tab",
+    );
+  });
+});
+
 describe("theme control", function describeThemeControl(): void {
-  it("Below About", async function followsAbout(): Promise<void> {
+  it("Below the external links", async function followsExternalLinks(): Promise<void> {
     renderSidebar(await startTestApp(""));
 
     const rows = readRowTexts();
 
-    expect(rows.slice(-2)).toEqual(["About", "Theme"]);
+    expect(rows.slice(-3)).toEqual(["About", "GitHub", "Theme"]);
     expect(themeButton()).toHaveAccessibleName("Theme: System");
     expect(within(sectionsNav()).queryByRole("button")).toBeNull();
   });

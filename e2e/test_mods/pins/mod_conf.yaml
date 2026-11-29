@@ -1,0 +1,7 @@
+mod:
+  api: "^0.2.0"
+  title: "Pins"
+  version: "1.0.0"
+  description: "The e2e tests' own mod for tiles with a place."
+  entrypoint: "./main.js"
+  type_path: "./pin_type.md"

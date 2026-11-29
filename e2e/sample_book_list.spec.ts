@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type {
   Frame,
   FrameLocator,
@@ -329,7 +329,7 @@ async function expectExpandedStates(
 
 test.describe(
   "Books in a grid",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeGrid(): void {
     test("The sample books", async function showsSampleBooks({
       page,
@@ -387,7 +387,7 @@ test.describe(
 
 test.describe(
   "Placeholder book",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describePlaceholder(): void {
     test("Cover fails to load", async function showsPlaceholderForMissingCover({
       page,
@@ -420,7 +420,7 @@ test.describe(
 
 test.describe(
   "Books per row",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeBooksPerRow(): void {
     test("Default books per row", async function showsSixPerRow({
       page,
@@ -502,7 +502,7 @@ test.describe(
 
 test.describe(
   "Book card",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeBookCard(): void {
     test("Open Kallocain's card", async function opensCard({
       page,
@@ -523,7 +523,7 @@ test.describe(
 
 test.describe(
   "Book card behind",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeGridBehindCard(): void {
     test("Grid behind the card", async function keepsGridInert({
       page,
@@ -553,7 +553,7 @@ test.describe(
 
 test.describe(
   "No cover in the card",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeNoCoverInCard(): void {
     test("Covers switched off in the card", async function leavesOutSmallBook({
       page,
@@ -590,7 +590,7 @@ function cardHeading(card: Locator): Locator {
 
 test.describe(
   "Card in a narrow frame",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeNarrowCard(): void {
     test("Kallocain's card on a phone", async function stacksCover({
       page,
@@ -639,7 +639,7 @@ test.describe(
 
 test.describe(
   "Card body",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeCardBody(): void {
     test("A link in the body", async function opensBodyLink({
       page,
@@ -662,7 +662,7 @@ test.describe(
 
 test.describe(
   "Closing the card",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeClosingCard(): void {
     test("Escape", async function closesOnEscape({ page }): Promise<void> {
       const frame = await openSample(page);
@@ -736,7 +736,7 @@ test.describe(
 
 test.describe(
   "Card follows the tiles",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeCardFollowsTiles(): void {
     test("Tiles reloaded with the book", async function updatesOpenCard({
       page,
@@ -783,7 +783,7 @@ test.describe(
 
 test.describe(
   "Raised book",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeRaisedBook(): void {
     test("Raised on hover", async function raisesHoveredBook({
       page,
@@ -847,7 +847,7 @@ test.describe(
 
 test.describe(
   "The open book's state",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeOpenBookState(): void {
     test("State while the card is open", async function marksOpenBook({
       page,
@@ -876,61 +876,67 @@ test.describe(
   },
 );
 
-test.describe("Mod file", { tag: "@sample" }, function describeModFile(): void {
-  test("Books with covers", async function showsCovers({
-    page,
-  }): Promise<void> {
-    const frame = await openSample(page);
+test.describe(
+  "Mod file",
+  { tag: "@instance-content" },
+  function describeModFile(): void {
+    test("Books with covers", async function showsCovers({
+      page,
+    }): Promise<void> {
+      const frame = await openSample(page);
 
-    for (const title of SAMPLE_TITLES) {
-      await expect(bookButton(frame, title)).toBeVisible();
-    }
-    await expect(frame.getByText("Karin Boye")).toBeVisible();
-    await expect(frame.getByText("Ray Bradbury")).toBeVisible();
-    await expect(frame.getByText("Jorge Luis Borges")).toBeVisible();
-    await expect
-      .poll(frame.evaluate.bind(frame, readLoadedCovers))
-      .toEqual([
-        "Cover of Fahrenheit 451",
-        "Cover of Kallocain",
-        "Cover of The Library of Babel",
-      ]);
-  });
+      for (const title of SAMPLE_TITLES) {
+        await expect(bookButton(frame, title)).toBeVisible();
+      }
+      await expect(frame.getByText("Karin Boye")).toBeVisible();
+      await expect(frame.getByText("Ray Bradbury")).toBeVisible();
+      await expect(frame.getByText("Jorge Luis Borges")).toBeVisible();
+      await expect
+        .poll(frame.evaluate.bind(frame, readLoadedCovers))
+        .toEqual([
+          "Cover of Fahrenheit 451",
+          "Cover of Kallocain",
+          "Cover of The Library of Babel",
+        ]);
+    });
 
-  test("The mod declares no permissions", async function inspectsSample({
-    page,
-  }): Promise<void> {
-    await page.goto(`/#/run?mod=mod_viewer&target=${SAMPLE_MOD_REFERENCE}`);
-    const viewer = page.frameLocator('iframe[title="Mod Viewer"]');
-    await expect(
-      viewer.getByRole("heading", { level: 1, name: /Book List/ }),
-    ).toBeVisible();
+    test("The mod declares no permissions", async function inspectsSample({
+      page,
+    }): Promise<void> {
+      await page.goto(`/#/run?mod=mod_viewer&target=${SAMPLE_MOD_REFERENCE}`);
+      const viewer = page.frameLocator('iframe[title="Mod Viewer"]');
+      await expect(
+        viewer.getByRole("heading", { level: 1, name: /Book List/ }),
+      ).toBeVisible();
 
-    await expect(viewerDefinition(viewer, "Default mosaic")).toHaveText(
-      /samples\/mods\/book_list\/mosaic\.yaml$/,
-    );
-    await expect(viewerDefinition(viewer, "API range")).toContainText("^0.2.0");
-    await expect(viewerDefinition(viewer, "API range")).toContainText(
-      "matches",
-    );
-    await expect(viewer.locator("dt", { hasText: /^Name$/ })).toHaveCount(0);
-    await expect(
-      viewer
-        .getByRole("heading", { name: "Permissions" })
-        .locator("xpath=following-sibling::*[1]"),
-    ).toHaveText("(none)");
-  });
+      await expect(viewerDefinition(viewer, "Default mosaic")).toHaveText(
+        /samples\/mods\/book_list\/mosaic\.yaml$/,
+      );
+      await expect(viewerDefinition(viewer, "API range")).toContainText(
+        "^0.2.0",
+      );
+      await expect(viewerDefinition(viewer, "API range")).toContainText(
+        "matches",
+      );
+      await expect(viewer.locator("dt", { hasText: /^Name$/ })).toHaveCount(0);
+      await expect(
+        viewer
+          .getByRole("heading", { name: "Permissions" })
+          .locator("xpath=following-sibling::*[1]"),
+      ).toHaveText("(none)");
+    });
 
-  test("Sample matches the app's API", async function startsWithoutAsking({
-    page,
-  }): Promise<void> {
-    await openSample(page);
+    test("Sample matches the app's API", async function startsWithoutAsking({
+      page,
+    }): Promise<void> {
+      await openSample(page);
 
-    await expect(stageBar(page)).toContainText("Book List");
-    await expectNoIssues(page);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-  });
-});
+      await expect(stageBar(page)).toContainText("Book List");
+      await expectNoIssues(page);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  },
+);
 
 /** The description of `term` in the mod viewer's metadata list. */
 function viewerDefinition(viewer: FrameLocator, term: string): Locator {
@@ -952,7 +958,7 @@ function recordRequestTo(
 
 test.describe(
   "Mod tests",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeModTests(): void {
     test("Sample tests", async function runsSampleTests({
       page,
@@ -974,7 +980,7 @@ test.describe(
 
 test.describe(
   "Theme look",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeThemeLook(): void {
     test("Dark sample mod", async function drawsDarkSample({
       page,

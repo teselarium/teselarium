@@ -4,7 +4,7 @@ import type { TileCollection } from "../tile/index.ts";
 import { aliasCollectionTiles, applyMosaicAliases } from "./index.ts";
 
 describe("applyMosaicAliases", function describeApplyMosaicAliases(): void {
-  it("Laureates become country tiles", function renamesLaureateFields(): void {
+  it("Aliases rename tile fields", function renamesLaureateFields(): void {
     const aliasedMetadata = applyMosaicAliases(
       { name: "Bob Dylan", birth_country: "United States", year: 2016 },
       { title: ["name"], country: ["birth_country"] },

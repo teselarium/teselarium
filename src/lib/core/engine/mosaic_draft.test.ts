@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import { FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_SOURCE,
   NAMED_BOOKS_SOURCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
   serveNamedBooks,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -35,11 +35,11 @@ function buildDraft(mosaicLines: string[]): string {
 
 const NAMED_BOOKS_DRAFT = buildDraft([
   'title: "Named books on the shelf"',
-  `mod: "${SAMPLE_MOD_SOURCE}"`,
+  `mod: "${BOOK_LIST_MOD_SOURCE}"`,
   `collection: "${NAMED_BOOKS_SOURCE}"`,
   "aliases:",
   '  title: ["name"]',
-  '  country: ["origin"]',
+  '  country: ["birth_country"]',
 ]);
 
 function createTestFetch(): Mock<typeof fetch> {
@@ -75,7 +75,7 @@ afterEach(function clearTestTexts(): void {
 });
 
 describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
-  it("Laureates on the map", async function validatesAliasedDraft(): Promise<void> {
+  it("Hints with aliases", async function validatesAliasedDraft(): Promise<void> {
     serveNamedBooks();
 
     const validation = await validateMosaicDraft(
@@ -100,19 +100,19 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     });
     expect(validation.collectionFields).toEqual([
       "authors",
+      "birth_country",
       "date",
       "genres",
       "name",
-      "origin",
     ]);
     expect(validation.tiles).toEqual({ matching: 1, total: 1 });
     expect(validation.draft).toEqual({
       title: "Named books on the shelf",
       description: null,
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
       collection: NAMED_BOOKS_SOURCE,
       config: {},
-      aliases: { title: ["name"], country: ["origin"] },
+      aliases: { title: ["name"], country: ["birth_country"] },
       show: [],
     });
   });
@@ -121,7 +121,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     serveNamedBooks();
     const draft = buildDraft([
       'title: "Named books on the shelf"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       `collection: "${NAMED_BOOKS_SOURCE}"`,
     ]);
 
@@ -137,7 +137,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
   it("Missing collection", async function reportsMissingCollection(): Promise<void> {
     const draft = buildDraft([
       'title: "Missing"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       `collection: "${MISSING_COLLECTION_SOURCE}"`,
     ]);
 
@@ -163,7 +163,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     const draft = buildDraft([
       'title: "Missing"',
       `mod: "${missingMod}"`,
-      `collection: "${SAMPLE_COLLECTION_SOURCE}"`,
+      `collection: "${BOOKS_COLLECTION_SOURCE}"`,
     ]);
 
     const validation = await validateMosaicDraft(
@@ -181,8 +181,8 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
   it("Unknown alias field", async function warnsAboutAlias(): Promise<void> {
     const draft = buildDraft([
       'title: "Books"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
-      `collection: "${SAMPLE_COLLECTION_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
+      `collection: "${BOOKS_COLLECTION_SOURCE}"`,
       "aliases:",
       '  colour: ["color"]',
     ]);
@@ -201,7 +201,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
   it("warns about an unknown config key", async function warnsAboutConfig(): Promise<void> {
     const draft = buildDraft([
       'title: "Books"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       "config:",
       "  colums: 8",
     ]);
@@ -221,8 +221,8 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     const testFetch = createTestFetch();
     const draft = buildDraft([
       'title: "Books"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
-      `\tcollection: "${SAMPLE_COLLECTION_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
+      `\tcollection: "${BOOKS_COLLECTION_SOURCE}"`,
     ]).replace("  \t", "\t");
 
     const validation = await validateMosaicDraft(
@@ -243,7 +243,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
 
   it("reports a format error", async function reportsFormatError(): Promise<void> {
     const testFetch = createTestFetch();
-    const draft = buildDraft([`mod: "${SAMPLE_MOD_SOURCE}"`]);
+    const draft = buildDraft([`mod: "${BOOK_LIST_MOD_SOURCE}"`]);
 
     const validation = await validateMosaicDraft(
       draft,
@@ -257,7 +257,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     );
     expect(validation.draft).toMatchObject({
       title: null,
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
     });
     expect(testFetch).not.toHaveBeenCalled();
   });
@@ -266,7 +266,7 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
     const testFetch = createTestFetch();
     const draft = buildDraft([
       'title: "Laureates"',
-      `mod: "${SAMPLE_MOD_SOURCE}"`,
+      `mod: "${BOOK_LIST_MOD_SOURCE}"`,
       'collection: "../tiles/laureates"',
     ]);
 
@@ -317,8 +317,8 @@ describe("validateMosaicDraft", function describeValidateMosaicDraft(): void {
 
     const validating = validateMosaicDraft(NAMED_BOOKS_DRAFT, null, options);
 
-    await expect(validating).rejects.toThrow(`Denied ${SAMPLE_MOD_SOURCE}`);
-    expect(checkedSources).toEqual([SAMPLE_MOD_SOURCE]);
+    await expect(validating).rejects.toThrow(`Denied ${BOOK_LIST_MOD_SOURCE}`);
+    expect(checkedSources).toEqual([BOOK_LIST_MOD_SOURCE]);
     expect(testFetch).not.toHaveBeenCalled();
   });
 

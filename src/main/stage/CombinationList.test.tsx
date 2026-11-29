@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -21,10 +28,6 @@ import { buildTestRow, buildTestScore } from "./test_rows.ts";
 afterEach(function useRealTimers(): void {
   vi.useRealTimers();
 });
-
-function waitForTimers(resolve: () => void): void {
-  setTimeout(resolve, 0);
-}
 
 const UNTYPED_SCORE: EntryScore = {
   state: "loaded",
@@ -92,6 +95,16 @@ function openList(): void {
   fireEvent.click(screen.getByRole("button", { name: "Mod: Map" }));
 }
 
+function expectListClosed(): void {
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Mod: Map" })).toHaveFocus();
+}
+
+/** Waits until the list closed: Radix gives the focus back to the capsule once the list is removed. */
+async function waitForListClosed(): Promise<void> {
+  await waitFor(expectListClosed);
+}
+
 function listOptionIds(): string[] {
   const ids: string[] = [];
   for (const option of screen.getAllByRole("option")) {
@@ -107,14 +120,6 @@ function findOption(id: string): HTMLElement {
     }
   }
   throw new Error(`Expected the option ${id}`);
-}
-
-async function flushTurns(): Promise<void> {
-  await act(async function waitTurns(): Promise<void> {
-    for (let turn = 0; turn < 3; turn += 1) {
-      await new Promise<void>(waitForTimers);
-    }
-  });
 }
 
 function findDetails(): HTMLElement | null {
@@ -167,12 +172,9 @@ describe("CombinationList", function describeCombinationList(): void {
     render(<ListHarness rows={buildRows([buildTestRow("Book List")])} />);
     openList();
 
-    // Radix gives the focus back a moment after the list is removed.
-    await act(async function pressEscape(): Promise<void> {
-      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
-      await new Promise<void>(waitForTimers);
-    });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
 
+    await waitForListClosed();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByRole("button", { name: "Mod: Map" })).toHaveFocus();
   });
@@ -322,6 +324,11 @@ describe("columns", function describeColumns(): void {
   });
 });
 
+function expectMenuClosedWithFocusOn(trigger: HTMLElement): void {
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(trigger).toHaveFocus();
+}
+
 describe("toolbar", function describeToolbar(): void {
   it("Details button: after the filter button, pressed only while the details page is shown", async function showsDetailsButton(): Promise<void> {
     render(<ListHarness rows={buildRows([buildTestRow("Book List")])} />);
@@ -336,7 +343,6 @@ describe("toolbar", function describeToolbar(): void {
     expect(await readTooltipOnHover(findDetailsButton())).toBe("Details");
 
     pressDetails();
-    await flushTurns();
 
     expect(findDetailsButton()).toHaveAttribute("aria-pressed", "true");
     expect(findDetailsButton()).toHaveClass(
@@ -360,7 +366,6 @@ describe("toolbar", function describeToolbar(): void {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(4);
     fireEvent.click(within(menu).getByRole("menuitemradio", { name: "Name" }));
-    await flushTurns();
 
     expect(listOptionIds()).toEqual(["Book List", "Country Map", "Flashcards"]);
     expect(readListChoicesSnapshot(listChoices).mod.sort).toBe("name");
@@ -381,10 +386,9 @@ describe("toolbar", function describeToolbar(): void {
     fireEvent.keyDown(sort, { key: "Enter" });
     const menu = await screen.findByRole("menu");
     fireEvent.keyDown(menu, { key: "Escape" });
-    await flushTurns();
 
-    expect(screen.queryByRole("menu")).toBeNull();
-    expect(sort).toHaveFocus();
+    // The menu gives the focus back once it closed.
+    await waitFor(expectMenuClosedWithFocusOn.bind(undefined, sort));
     expect(screen.getByRole("combobox")).toBeInTheDocument();
     expect(onChoose).not.toHaveBeenCalled();
   });
@@ -401,7 +405,6 @@ describe("toolbar", function describeToolbar(): void {
     const menu = await screen.findByRole("menu");
 
     fireEvent.keyDown(menu, { key: "Escape" });
-    await flushTurns();
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("combobox")).toBeInTheDocument();
@@ -423,7 +426,6 @@ describe("toolbar", function describeToolbar(): void {
     fireEvent.click(
       within(menu).getByRole("menuitemcheckbox", { name: "Compatible only" }),
     );
-    await flushTurns();
 
     expect(screen.getByRole("combobox")).toBeInTheDocument();
     expect(screen.getByRole("menu")).toBeInTheDocument();
@@ -449,7 +451,6 @@ describe("toolbar", function describeToolbar(): void {
         name: "Matching tiles",
       }),
     );
-    await flushTurns();
 
     const snapshot = readListChoicesSnapshot(listChoices);
     expect(snapshot.mod.sort).toBe("tiles");
@@ -492,7 +493,6 @@ describe("pages", function describePages(): void {
     expect(findOption("Country Map")).toHaveTextContent("17/17");
 
     fireEvent.click(findOption("Country Map"));
-    await flushTurns();
 
     expect(listOptionIds()).toEqual([
       "back",
@@ -513,10 +513,8 @@ describe("pages", function describePages(): void {
     );
     openList();
     fireEvent.click(findOption("Country Map"));
-    await flushTurns();
 
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Backspace" });
-    await flushTurns();
 
     expect(listOptionIds()).toEqual(["Country Map", "Flashcards"]);
     expect(findOption("Country Map")).toHaveAttribute("aria-selected", "true");
@@ -558,7 +556,6 @@ async function openDetailsFromFlashcards(): Promise<void> {
   fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
   expect(readHighlighted()).toBe("Flashcards");
   pressDetails();
-  await flushTurns();
 }
 
 /** What the list shows: its rows, the highlighted one, and whether the details page is shown. */
@@ -605,7 +602,6 @@ describe("details page", function describeDetailsPage(): void {
     await openDetailsFromFlashcards();
 
     fireEvent.click(findOption("back"));
-    await flushTurns();
 
     expect(readShownList()).toEqual(MAIN_LIST_WITH_FLASHCARDS);
     expect(
@@ -617,7 +613,6 @@ describe("details page", function describeDetailsPage(): void {
     await openDetailsFromFlashcards();
 
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Backspace" });
-    await flushTurns();
 
     expect(readShownList()).toEqual(MAIN_LIST_WITH_FLASHCARDS);
   });
@@ -626,7 +621,6 @@ describe("details page", function describeDetailsPage(): void {
     await openDetailsFromFlashcards();
 
     pressDetails();
-    await flushTurns();
 
     expect(readShownList()).toEqual(MAIN_LIST_WITH_FLASHCARDS);
   });
@@ -637,7 +631,6 @@ describe("details page", function describeDetailsPage(): void {
     fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "map" },
     });
-    await flushTurns();
 
     expect(listOptionIds()).toEqual(["Country Map"]);
     expect(findDetails()).toBeNull();
@@ -652,7 +645,6 @@ describe("details page", function describeDetailsPage(): void {
         name: "Name",
       }),
     );
-    await flushTurns();
 
     expect(readShownList()).toEqual(MAIN_LIST_WITH_FLASHCARDS);
   });
@@ -666,7 +658,6 @@ describe("details page", function describeDetailsPage(): void {
       { name: "Compatible only" },
     );
     fireEvent.click(item);
-    await flushTurns();
 
     expect(findDetails()).toBeNull();
     expect(findDetailsButton()).toHaveAttribute("aria-pressed", "false");
@@ -681,12 +672,9 @@ describe("details page", function describeDetailsPage(): void {
     );
     openList();
     fireEvent.click(findOption("Country Map"));
-    await flushTurns();
     pressDetails();
-    await flushTurns();
 
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Backspace" });
-    await flushTurns();
 
     expect(listOptionIds()).toEqual([
       "back",
@@ -700,11 +688,8 @@ describe("details page", function describeDetailsPage(): void {
   it("Opened again: Escape closes the list, which opens again on its main list", async function reopensOnMainList(): Promise<void> {
     await openDetailsFromFlashcards();
 
-    await act(async function closeList(): Promise<void> {
-      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
-      await new Promise<void>(waitForTimers);
-    });
-    expect(screen.queryByRole("combobox")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    await waitForListClosed();
     openList();
 
     expect(listOptionIds()).toEqual(["Book List", "Country Map", "Flashcards"]);
@@ -883,7 +868,8 @@ describe("settling", function describeSettling(): void {
     expect(findOption("Flashcards")).toHaveAttribute("aria-selected", "true");
   });
 
-  it("choosing the sort already chosen sorts the stopped list again", async function sortsAgainOnSort(): Promise<void> {
+  it("choosing the sort already chosen sorts the stopped list again", function sortsAgainOnSort(): void {
+    vi.useFakeTimers();
     const listChoices = buildRatioChoices();
     const { rerender } = render(
       <ListHarness
@@ -899,16 +885,16 @@ describe("settling", function describeSettling(): void {
         listChoices={listChoices}
       />,
     );
-    await flushTurns();
+    // A settling list would have sorted again by then.
+    advanceTime(SETTLE_INTERVAL_MS);
     expect(listOptionIds()).toEqual(["Book List", "Flashcards"]);
 
     openMenu("Sort");
     fireEvent.click(
-      within(await screen.findByRole("menu")).getByRole("menuitemradio", {
+      within(screen.getByRole("menu")).getByRole("menuitemradio", {
         name: "Match ratio",
       }),
     );
-    await flushTurns();
 
     expect(listOptionIds()).toEqual(["Flashcards", "Book List"]);
   });
@@ -1073,7 +1059,6 @@ describe("opening highlight", function describeOpeningHighlight(): void {
     openList();
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "o" } });
-    await flushTurns();
 
     expect(listOptionIds()).toEqual(["Country Map", "Book List"]);
     expect(readHighlighted()).toBe("Country Map");
@@ -1090,10 +1075,8 @@ describe("opening highlight", function describeOpeningHighlight(): void {
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowUp" });
     expect(readHighlighted()).not.toBe("Flashcards");
 
-    await act(async function closeAndOpen(): Promise<void> {
-      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
-      await new Promise<void>(waitForTimers);
-    });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    await waitForListClosed();
     openList();
 
     expect(readHighlighted()).toBe("Flashcards");

@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { TEST_CATALOG_PREVIEW_URL } from "./app_servers.ts";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Dialog, Frame, Page, Request, Route } from "@playwright/test";
 import {
   addFullscreenButton,
@@ -172,7 +171,7 @@ test.describe(
       page,
     }): Promise<void> {
       await serveExplorerOfTilesMod(page);
-      await page.goto(`${TEST_CATALOG_PREVIEW_URL}${EXPLORER_RUN_LINK}`);
+      await page.goto(EXPLORER_RUN_LINK);
       const explorer = await findModFrame(page, "Mods");
 
       await explorer.getByRole("button", { name: /Tiles/ }).click();
@@ -264,7 +263,7 @@ test.describe(
   "The mod entrypoint is mounted",
   { tag: "@frames" },
   function describeMount(): void {
-    test("Sample mod mounts", async function mountsMod({
+    test("Mod mounts with its tiles", async function mountsMod({
       page,
     }): Promise<void> {
       const frame = await openTilesMod(page);
@@ -480,7 +479,7 @@ test.describe(
   "Grant declared permissions to mods from the app's origin",
   { tag: "@frames" },
   function describeGrants(): void {
-    test("Sample covers are shown", async function showsCovers({
+    test("Declared images are shown", async function showsCovers({
       page,
     }): Promise<void> {
       await serveTilesMod(page);

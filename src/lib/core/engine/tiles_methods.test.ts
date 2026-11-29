@@ -4,9 +4,9 @@ import {
   catchMethodError,
 } from "../../../test/method_contexts.ts";
 import {
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_MOD_REFERENCE,
-} from "../../../test/sample_mods.ts";
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_MOD_REFERENCE,
+} from "../../../test/fixture_mods.ts";
 import { launchTestMod } from "../../../test/test_launches.ts";
 import type { Tile } from "../../tile/index.ts";
 import { renderTileBody } from "../tile_bodies/index.ts";
@@ -66,8 +66,8 @@ function renderBody(
 describe("tiles.renderBody", function describeRenderBody(): void {
   it("Body of a tile", async function rendersSampleTile(): Promise<void> {
     const launch = await launchTestMod({
-      mod: SAMPLE_MOD_REFERENCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
       params: {},
     });
     const context = buildMethodContext([]);

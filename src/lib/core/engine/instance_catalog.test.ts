@@ -30,9 +30,9 @@ describe("resolveInstanceCatalog", function describeResolveInstanceCatalog(): vo
   it("Entries are resolved by kind", function resolvesByKind(): void {
     const resolution = resolveInstanceCatalog(
       buildInstanceCatalog({
-        mods: ["./samples/mods/book_list"],
-        collections: ["./samples/tiles/literature_nobel_laureates"],
-        mosaics: ["./samples/mosaics/nobel_books_list.yaml"],
+        mods: ["./mods/notes"],
+        collections: ["./tiles/notes"],
+        mosaics: ["./mosaics/notes.yaml"],
       }),
       APP_URL,
       buildDefaults([]),
@@ -40,11 +40,9 @@ describe("resolveInstanceCatalog", function describeResolveInstanceCatalog(): vo
 
     expect(resolution.errors).toEqual([]);
     expect(resolution.catalog).toEqual({
-      mods: ["https://example.org/samples/mods/book_list/mod_conf.yaml"],
-      collections: [
-        "https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml",
-      ],
-      mosaics: ["https://example.org/samples/mosaics/nobel_books_list.yaml"],
+      mods: ["https://example.org/mods/notes/mod_conf.yaml"],
+      collections: ["https://example.org/tiles/notes/collection.yaml"],
+      mosaics: ["https://example.org/mosaics/notes.yaml"],
     });
   });
 
@@ -63,17 +61,14 @@ describe("resolveInstanceCatalog", function describeResolveInstanceCatalog(): vo
   it("Two references to one mod", function reportsRepeat(): void {
     const resolution = resolveInstanceCatalog(
       buildInstanceCatalog({
-        mods: [
-          "./samples/mods/book_list",
-          "./samples/mods/book_list/mod_conf.yaml",
-        ],
+        mods: ["./mods/notes", "./mods/notes/mod_conf.yaml"],
       }),
       APP_URL,
       buildDefaults([]),
     );
 
     expect(resolution.errors).toEqual([
-      'Instance catalog mods: "./samples/mods/book_list/mod_conf.yaml" repeats an earlier entry (https://example.org/samples/mods/book_list/mod_conf.yaml).',
+      'Instance catalog mods: "./mods/notes/mod_conf.yaml" repeats an earlier entry (https://example.org/mods/notes/mod_conf.yaml).',
     ]);
   });
 
@@ -105,8 +100,8 @@ describe("resolveInstanceCatalog", function describeResolveInstanceCatalog(): vo
   it("compares repeats within a list only", function keepsListsApart(): void {
     const resolution = resolveInstanceCatalog(
       buildInstanceCatalog({
-        mosaics: ["./samples/mods/book_list/mosaic.yaml"],
-        collections: ["./samples/mods/book_list/mosaic.yaml"],
+        mosaics: ["./mods/notes/mosaic.yaml"],
+        collections: ["./mods/notes/mosaic.yaml"],
       }),
       APP_URL,
       buildDefaults([]),
@@ -118,7 +113,7 @@ describe("resolveInstanceCatalog", function describeResolveInstanceCatalog(): vo
   it("Switched-off tile viewer", function leavesOutSwitchedOff(): void {
     const resolution = resolveInstanceCatalog(
       buildInstanceCatalog({
-        mods: ["tile_viewer", "./samples/mods/book_list"],
+        mods: ["tile_viewer", "./mods/notes"],
       }),
       APP_URL,
       buildDefaults(["tile_viewer"]),
@@ -126,7 +121,7 @@ describe("resolveInstanceCatalog", function describeResolveInstanceCatalog(): vo
 
     expect(resolution.errors).toEqual([]);
     expect(resolution.catalog.mods).toEqual([
-      "https://example.org/samples/mods/book_list/mod_conf.yaml",
+      "https://example.org/mods/notes/mod_conf.yaml",
     ]);
   });
 

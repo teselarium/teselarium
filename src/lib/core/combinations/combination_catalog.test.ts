@@ -155,7 +155,7 @@ function readCount(
 }
 
 describe("requestCounts", function describeRequestCounts(): void {
-  it("Laureates without aliases: no person tile is a book", async function countsNoMatch(): Promise<void> {
+  it("Mod page score without aliases: no person tile is a book", async function countsNoMatch(): Promise<void> {
     const { catalog } = buildCatalog();
 
     await requestCounts(catalog, [BOOK_MOD], {
@@ -285,7 +285,7 @@ function readMosaicCount(
 }
 
 describe("requestMosaicCounts", function describeRequestMosaicCounts(): void {
-  it("Laureates on the map: the mosaic's aliases make every person a book, the pair's count stays without them", async function countsWithAliases(): Promise<void> {
+  it("Mosaic score with aliases: the mosaic's aliases make every person a book, the pair's count stays without them", async function countsWithAliases(): Promise<void> {
     const { catalog } = buildCatalog();
     await requestSummaries(catalog, { mosaics: [MOSAIC] });
 

@@ -9,7 +9,7 @@ Loads a single tile (a markdown document with YAML frontmatter) from a relative 
 ### Requirement: Load a tile from a location
 The system SHALL load a tile from a relative path, an absolute URL or a picked local file and return a tile with exactly four properties: `source` (string), `metadata` (mapping parsed from the frontmatter), `body` (string) and `types` (list of tile type names). `types` SHALL be empty for a newly loaded tile.
 
-#### Scenario: Load a sample tile
+#### Scenario: Load a fixture tile
 - **WHEN** the tile at `https://example.org/fixtures/tiles/books/kallocain.md` is loaded and the server returns the contents of `fixtures/tiles/books/kallocain.md`
 - **THEN** the result has source `https://example.org/fixtures/tiles/books/kallocain.md`
 - **AND** metadata.title is `"Kallocain"`, metadata.authors is `["Karin Boye"]` and metadata.pages is the number `220`
@@ -116,7 +116,7 @@ The system SHALL fail with a fetch error, without any network request, when a `f
 ### Requirement: Parse the frontmatter into metadata
 The system SHALL parse a frontmatter block into the tile's metadata. A frontmatter block starts with a `---` line at the very start of the file and ends at the next `---` line. Both LF and CRLF line endings SHALL be accepted.
 
-#### Scenario: Sample frontmatter
+#### Scenario: Fixture frontmatter
 - **WHEN** `fixtures/tiles/books/farenheit_451.md` is loaded
 - **THEN** metadata.title is `"Fahrenheit 451"`, metadata.genres is `["Dystopian", "Science fiction"]` and metadata.pages is the number `156`
 
@@ -131,7 +131,7 @@ The system SHALL parse a frontmatter block into the tile's metadata. A frontmatt
 ### Requirement: Keep the body unchanged
 The system SHALL return as body the exact text that follows the line closing the frontmatter, without rendering, trimming or otherwise transforming it.
 
-#### Scenario: Sample body
+#### Scenario: Fixture body
 - **WHEN** `fixtures/tiles/books/farenheit_451.md` is loaded
 - **THEN** body equals the file's text after the line `---` that closes the frontmatter, character for character
 - **AND** body starts with an empty line followed by `Fahrenheit 451 is a 1953 dystopian novel`
@@ -212,7 +212,7 @@ The system SHALL report fetch failures and parse failures as two distinguishable
 The system SHALL return a tile that contains no class instances or functions and does not share objects with any other loaded tile. Changing one loaded tile SHALL NOT change another tile, even one loaded from the same file.
 
 #### Scenario: Structured clone of a tile
-- **WHEN** a sample tile is loaded and a structured clone of it is made
+- **WHEN** a fixture tile is loaded and a structured clone of it is made
 - **THEN** the clone deep-equals the tile
 
 #### Scenario: Same file loaded twice

@@ -2,12 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import type { QuestionAction, QuestionSnapshot } from "./ActionDialog.tsx";
-import { SAMPLE_MOD_SOURCE } from "../../test/sample_mods.ts";
+import { BOOK_LIST_MOD_SOURCE } from "../../test/fixture_mods.ts";
 import { ActionDialog } from "./ActionDialog.tsx";
 
 const MOD = {
   title: "Book List",
-  source: SAMPLE_MOD_SOURCE,
+  source: BOOK_LIST_MOD_SOURCE,
 };
 
 let onAnswer: Mock<(id: number, accepted: boolean) => void>;

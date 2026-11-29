@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import type {
+  BrowserContext,
   Frame,
   FrameLocator,
   Locator,
@@ -49,6 +50,12 @@ export const PROBE_MOD_CODE = `export default function mount(engine, context) {
 }
 `;
 
+/**
+ * Where a test adds its routes: a page, or its browser context, whose routes
+ * also answer the tabs the app opens.
+ */
+export type RouteHost = Page | BrowserContext;
+
 /** Inline files of a test mod, keyed by their path under the mod host, e.g. `probe/mod_conf.yaml`. */
 export type ModFiles = Record<string, string>;
 
@@ -76,17 +83,17 @@ async function answerImage(seenUrls: string[], route: Route): Promise<void> {
 
 /** Answers every request under `pattern` with a 1×1 PNG. Returns the list of URLs the route saw. */
 export async function routeImages(
-  page: Page,
+  host: RouteHost,
   pattern: string,
 ): Promise<string[]> {
   const seenUrls: string[] = [];
-  await page.route(pattern, answerImage.bind(undefined, seenUrls));
+  await host.route(pattern, answerImage.bind(undefined, seenUrls));
   return seenUrls;
 }
 
 /** Answers every cover request with a 1×1 PNG. Returns the list of URLs the route saw. */
-export async function routeCovers(page: Page): Promise<string[]> {
-  const seenUrls = await routeImages(page, `${COVER_HOST}/**`);
+export async function routeCovers(host: RouteHost): Promise<string[]> {
+  const seenUrls = await routeImages(host, `${COVER_HOST}/**`);
   return seenUrls;
 }
 
@@ -156,11 +163,11 @@ async function answerRecorded(seenUrls: string[], route: Route): Promise<void> {
 
 /** Serves inline mod files under `/test-mods/` on the preview origin. Returns the URLs the route saw. */
 export async function serveAppOriginMod(
-  page: Page,
+  host: RouteHost,
   files: ModFiles,
 ): Promise<string[]> {
   const seenUrls: string[] = [];
-  await page.route(
+  await host.route(
     `**${APP_ORIGIN_MOD_PATH}**`,
     answerModFile.bind(undefined, files, APP_ORIGIN_MOD_PATH, {}, seenUrls),
   );
@@ -594,11 +601,12 @@ export function readProbeCalls(): unknown[] {
 /** Runs in a mod frame: posts a request to the app's window instead of the channel, and keeps any answer. */
 export function postRequestToParent(): void {
   const probeGlobal = globalThis as unknown as ProbeGlobal;
-  probeGlobal.windowMessages = [];
-  window.addEventListener(
-    "message",
-    Array.prototype.push.bind(probeGlobal.windowMessages),
-  );
+  const windowMessages: unknown[] = [];
+  probeGlobal.windowMessages = windowMessages;
+  function keepData(event: MessageEvent): void {
+    windowMessages.push(event.data);
+  }
+  window.addEventListener("message", keepData);
   parent.postMessage(
     {
       jsonrpc: "2.0",
@@ -608,6 +616,20 @@ export function postRequestToParent(): void {
     },
     "*",
   );
+}
+
+/**
+ * Runs in the app's page: answers each window message from a frame with
+ * `{ probeMarker: "after" }`. The listener runs after the app's own, so a
+ * reply of the app to that message reaches the frame before the marker.
+ */
+export function answerFrameMessagesWithMarker(): void {
+  function postMarker(event: MessageEvent): void {
+    if (event.source !== null && event.source !== window) {
+      (event.source as Window).postMessage({ probeMarker: "after" }, "*");
+    }
+  }
+  window.addEventListener("message", postMarker);
 }
 
 export function readWindowMessages(): unknown[] {

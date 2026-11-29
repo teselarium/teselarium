@@ -207,15 +207,30 @@ export function readFrameEdge(element: Element): {
 /** How many times `sizeModFrame` resizes the viewport before it gives up. */
 const FRAME_SIZING_ATTEMPTS = 4;
 
-/** Runs in the page: resolves after two animation frames, once a resize has been laid out. */
-function waitForLayout(): Promise<void> {
-  return new Promise<void>(function waitTwoFrames(resolve): void {
-    requestAnimationFrame(function waitSecondFrame(): void {
-      requestAnimationFrame(function resolveLaidOut(): void {
-        resolve();
-      });
+/**
+ * Runs on an element: its width, in CSS pixels, once a `ResizeObserver`
+ * reported it. The browser reports an observed element after it laid the
+ * page out, so the width is the one after a resize made before.
+ */
+function readLaidOutWidth(element: Element): Promise<number> {
+  return new Promise<number>(function observeWidth(resolve): void {
+    const observer = new ResizeObserver(function reportWidth(): void {
+      observer.disconnect();
+      resolve(element.getBoundingClientRect().width);
     });
+    observer.observe(element);
   });
+}
+
+/** The width of the mod frame titled `frameTitle`, in CSS pixels, once the page is laid out after a resize. */
+async function readLaidOutFrameWidth(
+  page: Page,
+  frameTitle: string,
+): Promise<number> {
+  const width = await page
+    .locator(`iframe[title="${frameTitle}"]`)
+    .evaluate(readLaidOutWidth);
+  return width;
 }
 
 /** The width of the mod frame titled `frameTitle`, in CSS pixels. */
@@ -251,8 +266,7 @@ export async function sizeModFrame(
       width: viewportWidth,
       height: viewport.height,
     });
-    await page.evaluate(waitForLayout);
-    frameWidth = await readFrameWidth(page, frameTitle);
+    frameWidth = await readLaidOutFrameWidth(page, frameTitle);
   }
   if (frameWidth !== width) {
     throw new Error(
@@ -309,13 +323,20 @@ export function readDocumentWidth(): number {
 
 /**
  * Runs on an element: true when its content is fully shown, neither cut by
- * its own box nor past its document's viewport sideways.
+ * its own box nor past its document's viewport sideways. An inline element
+ * always fits its own box, so only its box is checked against the viewport.
+ * Self-contained, since it runs in a frame.
  */
 export function isFullyShown(element: Element): boolean {
   const rect = element.getBoundingClientRect();
+  // `overflow` does not apply to inline boxes, so they cannot cut what they
+  // hold. Their sizes can't tell either: Firefox gives them a `scrollWidth`
+  // and `scrollHeight` while their `clientWidth` and `clientHeight` are 0.
+  const isInline = getComputedStyle(element).display === "inline";
   const fitsItself =
-    element.scrollWidth <= element.clientWidth &&
-    element.scrollHeight <= element.clientHeight;
+    isInline ||
+    (element.scrollWidth <= element.clientWidth &&
+      element.scrollHeight <= element.clientHeight);
   const fitsDocument =
     rect.left >= 0 && rect.right <= document.documentElement.clientWidth;
   return fitsItself && fitsDocument;

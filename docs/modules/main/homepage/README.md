@@ -24,6 +24,8 @@ A page section's pages are markdown files in `pages/<section>/`, next to the app
 
 The vanilla app ships an index page for Home, Guides and About: a level 1 heading and a note that the section is a work in progress.
 
+The vanilla Home page links to the repository (`https://github.com/teselarium/teselarium`) in "Next steps", as the place to send feedback. The vanilla About page ends with the GitHub mark (`public/icons/github.svg`, the file the sidebar's GitHub row also draws) inside a link with the text `Teselarium on GitHub`, as a [tinted image](#tinted-images) with an empty `alt`. The mark is a tinted image, so it follows the text color in both color schemes. These are content: an instantiation rewrites them, and the sidebar's links come from [`EXTERNAL_LINKS`](../README.md#external-links), not from the pages.
+
 ## Pages look like mods
 
 A page is rendered in an isolated shadow root that holds the theme tokens and the mods' base stylesheet (`THEME_FRAME_STYLES`, see the [theme module](../../lib/core/theme/README.md)), plus a few rules that give the page's body what a frame's `<body>` gets: padding, text color and font. Not the background: a page is drawn on the app's canvas (see [Canvas and panels](../README.md#canvas-and-panels)), so in light it is white where a mod's frame is cream.
@@ -42,6 +44,7 @@ Pages are [GitHub-flavored markdown](https://github.github.com/gfm/): headings, 
 - `role="alert"` and `role="status"` on any element.
 - `data-tes-variant` on a `<span>`, with `primary`, `secondary`, `outline`, `destructive`, `success` or `warning`.
 - `data-tes-color-scheme="light"` or `"dark"` on any element.
+- `data-tes-tint` on an `<img>`, to draw it in the text color (see [Tinted images](#tinted-images)).
 
 Scripts, frames, forms, `<style>`, `style` attributes, event handler attributes (`onclick`, `onerror`, ...) and `javascript:` links are removed. Ids get the prefix `user-content-`, as on GitHub.
 
@@ -106,6 +109,18 @@ A **color scheme section**, drawn in the dark colors whatever the app's color sc
 | anything else relative, `../about/team.pdf` | resolved against the page's file: `https://example.org/pages/about/team.pdf` |
 
 A relative image address resolves against the page's file: in `pages/about/index.md`, `![Logo](./logo.svg)` shows `https://example.org/pages/about/logo.svg`. Keep a page's images next to it.
+
+### Tinted images
+
+A page cannot carry styles, so an image cannot take the page's colors by itself. An `<img>` with `data-tes-tint` is drawn in the text color instead, as the sidebar draws its icons:
+
+```html
+<img src="./logo.svg" alt="Logo" data-tes-tint>
+```
+
+The image is the mask of a box in `currentColor` (`PageImage` in `page_markdown.tsx`, with `buildTintedImageStyle` in `src/main/tinted_image.ts`, shared with the sidebar's icons), so it follows the text color, the app's Light and Dark choice and `data-tes-color-scheme` sections, inside a link too (it takes the link's color). It is as tall and wide as the text line (`1.25em`). Its `alt` is its accessible name; with an empty `alt`, as next to a link's text, it is hidden from assistive technologies. Write it as HTML: the markdown image syntax `![]()` cannot carry the attribute.
+
+Limits: only the image's shape counts, so a multi-color SVG shows as a silhouette; and a mask that cannot be loaded (a missing file, or another site without CORS headers) shows as a solid box, so keep tinted images next to the page or in the app.
 
 ## Module details
 

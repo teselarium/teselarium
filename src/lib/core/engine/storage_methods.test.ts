@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createFullStorage } from "../../../test/memory_storage.ts";
 import { buildMethodContext } from "../../../test/method_contexts.ts";
-import { FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_REFERENCE,
-  SAMPLE_MOSAIC_SOURCE,
-  SAMPLE_TILE_SOURCES,
-} from "../../../test/sample_mods.ts";
+  BOOKS_COLLECTION_REFERENCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_REFERENCE,
+  BOOKS_MOSAIC_SOURCE,
+  BOOK_TILE_SOURCES,
+} from "../../../test/fixture_mods.ts";
 import { launchTestMod } from "../../../test/test_launches.ts";
 import { ModMethodError } from "./engine_errors.ts";
 import { INVALID_PARAMS, STORAGE_FAILED } from "./mod_messages.ts";
@@ -157,52 +157,52 @@ describe("Storage slot of a launch", function describeLaunchSlot(): void {
     const launch = await launchTestMod({
       mod: "",
       collection: null,
-      mosaic: SAMPLE_MOSAIC_REFERENCE,
+      mosaic: BOOKS_MOSAIC_REFERENCE,
       params: {},
     });
 
     expect(buildLaunchSlot(launch)).toEqual({
-      mod: SAMPLE_MOD_SOURCE,
-      context: SAMPLE_MOSAIC_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
+      context: BOOKS_MOSAIC_SOURCE,
     });
   });
 
   it("is the collection for a mod opened with one", async function readsCollectionContext(): Promise<void> {
     const launch = await launchTestMod({
-      mod: SAMPLE_MOD_REFERENCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
       params: {},
     });
 
     expect(buildLaunchSlot(launch)).toEqual({
-      mod: SAMPLE_MOD_SOURCE,
-      context: SAMPLE_COLLECTION_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
+      context: BOOKS_COLLECTION_SOURCE,
     });
   });
 
   it("is the tile for a mod opened with one", async function readsTileContext(): Promise<void> {
     const launch = await launchTestMod({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
       collection: null,
-      tile: SAMPLE_TILE_SOURCES[1],
+      tile: BOOK_TILE_SOURCES[1],
       params: {},
     });
 
     expect(buildLaunchSlot(launch)).toEqual({
-      mod: SAMPLE_MOD_SOURCE,
-      context: SAMPLE_TILE_SOURCES[1],
+      mod: BOOK_LIST_MOD_SOURCE,
+      context: BOOK_TILE_SOURCES[1],
     });
   });
 
   it("has no context for a mod opened without tiles", async function readsNoContext(): Promise<void> {
     const launch = await launchTestMod({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
       collection: null,
       params: {},
     });
 
     expect(buildLaunchSlot(launch)).toEqual({
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
       context: "",
     });
   });
@@ -210,12 +210,12 @@ describe("Storage slot of a launch", function describeLaunchSlot(): void {
   it("reads and writes the session's slot", async function usesContextSlot(): Promise<void> {
     const context = buildMethodContext([]);
     context.storageSlot = {
-      mod: SAMPLE_MOD_SOURCE,
-      context: SAMPLE_COLLECTION_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
+      context: BOOKS_COLLECTION_SOURCE,
     };
     await setValue(context, { key: "selected", value: "kallocain" });
 
-    context.storageSlot = { mod: SAMPLE_MOD_SOURCE, context: "" };
+    context.storageSlot = { mod: BOOK_LIST_MOD_SOURCE, context: "" };
 
     expect(await getValue(context, { key: "selected" })).toBeNull();
   });

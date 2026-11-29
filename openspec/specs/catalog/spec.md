@@ -15,18 +15,18 @@ The app SHALL have one catalog: three ordered lists, `mods`, `collections` and `
 
 #### Scenario: Vanilla catalog with the switch on
 - **WHEN** "List the default mosaics of mods" is on in the vanilla app, with an empty user catalog
-- **THEN** the catalog's mods and collections are those of the instance catalog, and its mosaics are the instance catalog's two sample mosaics followed by the default mosaics
+- **THEN** the catalog's mods and collections are those of the instance catalog, and its mosaics are the instance catalog's mosaics followed by the default mosaics
 
 #### Scenario: With user mosaics
 - **WHEN** the switch is on and the user catalog holds a stored mosaic and a remote one
-- **THEN** the catalog's mosaics are the two sample mosaics, then the default mosaics, then the stored mosaic and the remote one, in the order they were added
+- **THEN** the catalog's mosaics are the instance catalog's mosaics, then the default mosaics, then the stored mosaic and the remote one, in the order they were added
 
 ### Requirement: The instance catalog
 The instantiation SHALL set the instance catalog: three ordered lists of references, `mods` (mod references), `collections` (collection references) and `mosaics` (mosaic references). Each entry SHALL be resolved against the app's address with the rules of its kind, so a default mod name stays a default mod name and a collection folder means the `collection.yaml` in it.
 
 #### Scenario: Entries are resolved by kind
-- **WHEN** the app at `https://example.org/` has an instance catalog whose `mods` lists `./samples/mods/book_list`, whose `collections` lists `./samples/tiles/literature_nobel_laureates` and whose `mosaics` lists `./samples/mosaics/nobel_books_list.yaml`
-- **THEN** the catalog holds the mod `https://example.org/samples/mods/book_list/mod_conf.yaml`, the collection `https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml` and the mosaic `https://example.org/samples/mosaics/nobel_books_list.yaml`
+- **WHEN** the app at `https://example.org/` has an instance catalog whose `mods` lists `./mods/notes`, whose `collections` lists `./tiles/notes` and whose `mosaics` lists `./mosaics/notes.yaml`
+- **THEN** the catalog holds the mod `https://example.org/mods/notes/mod_conf.yaml`, the collection `https://example.org/tiles/notes/collection.yaml` and the mosaic `https://example.org/mosaics/notes.yaml`
 
 #### Scenario: Default mod name
 - **WHEN** the instance catalog's `mods` lists `tile_viewer`
@@ -36,8 +36,8 @@ The instantiation SHALL set the instance catalog: three ordered lists of referen
 When an entry of the instance catalog is not a non-empty string, cannot be resolved, or resolves to the same file as an earlier entry of the same list, the app SHALL NOT start. It SHALL report an error that names the instance catalog, the list, the entry as written and the reason, under a title that says the instance catalog is invalid, as for an invalid section registry.
 
 #### Scenario: Two references to one mod
-- **WHEN** the app starts with an instance catalog whose `mods` lists `./samples/mods/book_list` and `./samples/mods/book_list/mod_conf.yaml`
-- **THEN** the app does not render the sidebar or the stage, and reports, under the title "The app cannot start: the instance catalog is invalid", an error that starts with `Instance catalog mods:`, names `./samples/mods/book_list/mod_conf.yaml` and says it repeats an earlier entry
+- **WHEN** the app starts with an instance catalog whose `mods` lists `./mods/notes` and `./mods/notes/mod_conf.yaml`
+- **THEN** the app does not render the sidebar or the stage, and reports, under the title "The app cannot start: the instance catalog is invalid", an error that starts with `Instance catalog mods:`, names `./mods/notes/mod_conf.yaml` and says it repeats an earlier entry
 
 #### Scenario: Empty entry
 - **WHEN** the app starts with an instance catalog whose `collections` lists `""`
@@ -47,43 +47,43 @@ When an entry of the instance catalog is not a non-empty string, cannot be resol
 An instance catalog mod entry that names a default mod switched off by the instantiation SHALL be left out of the catalog, whatever reference names it, and SHALL NOT stop the app.
 
 #### Scenario: Switched-off tile viewer
-- **WHEN** the instance catalog's `mods` lists `tile_viewer` and `./samples/mods/book_list`, and `tile_viewer` is switched off
-- **THEN** the catalog's mods hold only the book list mod
+- **WHEN** the instance catalog's `mods` lists `tile_viewer` and `./mods/notes`, and `tile_viewer` is switched off
+- **THEN** the catalog's mods hold only the notes mod
 
 ### Requirement: Vanilla instance catalog
-The vanilla instance catalog SHALL list, as `mods`, the sample book list, flashcards and country map mods; as `collections`, the sample collection of Nobel Prize in Literature laureates, then the sample collection of their books; and as `mosaics`, `./samples/mosaics/nobel_books_list.yaml`, then `./samples/mosaics/nobel_laureates_map.yaml`. It SHALL list no default mod, no fixture, no collection of a mod and no default mosaic.
+The vanilla instance catalog SHALL list the mods, collections and mosaics of the shipped samples (see "Samples in the vanilla catalog" in `sample-mosaics`). It SHALL list no default mod, no fixture, no collection of a mod and no default mosaic.
 
 #### Scenario: Vanilla lists
 - **WHEN** the vanilla app starts
-- **THEN** the catalog's mods are Book List, Flashcards and Country Map, in that order, its collections are the laureates and then their books, and its mosaics are "Books by Nobel laureates" and then "Nobel laureates on the map"
+- **THEN** every mod, collection and mosaic of the catalog is a file under `samples/`, and none is a default mod, a fixture or a mod's collection
 
 #### Scenario: No default mosaic listed
 - **WHEN** the vanilla app starts with "List the default mosaics of mods" off
-- **THEN** the catalog's mosaics hold neither `samples/mods/book_list/mosaic.yaml`, `samples/mods/flashcards/mosaic.yaml` nor `samples/mods/country_map/mosaic.yaml`
+- **THEN** the catalog's mosaics hold no default mosaic of the catalog's mods
 
 ### Requirement: Default mosaics join the catalog's mosaics
 While "List the default mosaics of mods" is on, the catalog's mosaics SHALL also hold the default mosaic of each catalog mod that declares one, after the instance catalog's mosaics, in the order of the mods. Each SHALL be marked with its mod's source and title. A mod whose mod file cannot be loaded SHALL add nothing, and SHALL NOT stop the catalog from being read.
 
 #### Scenario: Vanilla default mosaics
 - **WHEN** "List the default mosaics of mods" is on in the vanilla app
-- **THEN** the catalog's mosaics are the two sample mosaics, then the default mosaics of Book List, Flashcards and Country Map, each marked with its mod's title
+- **THEN** the catalog's mosaics are the instance catalog's mosaics, then the default mosaic of each catalog mod that declares one, in the order of the mods, each marked with its mod's title
 
 #### Scenario: Mod that cannot be loaded
-- **WHEN** the switch is on and the instance catalog's `mods` lists a mod whose mod file answers HTTP 404, then the book list mod
-- **THEN** the catalog's mosaics end with the book list's default mosaic, and nothing for the missing mod
+- **WHEN** the switch is on and the instance catalog's `mods` lists a mod whose mod file answers HTTP 404, then a mod with a default mosaic
+- **THEN** the catalog's mosaics end with that mod's default mosaic, and nothing for the missing mod
 
 ### Requirement: A default mosaic is listed once
 A default mosaic that the instance catalog's `mosaics` already lists, or that an earlier mod already added, SHALL appear once, at its first place. A default mosaic at the place of an instance catalog entry SHALL NOT be marked with a mod.
 
 #### Scenario: Default mosaic also in the instance catalog
-- **WHEN** the switch is on and the instance catalog's `mosaics` lists `./samples/mods/book_list/mosaic.yaml`, and its `mods` lists the book list mod
+- **WHEN** the switch is on and the instance catalog's `mosaics` lists the default mosaic of a mod, and its `mods` lists that mod
 - **THEN** the catalog's mosaics hold that mosaic once, at the instance catalog's place, without a mod mark
 
 ### Requirement: The user catalog joins the catalog's mosaics
 The catalog's mosaics SHALL end with the user catalog's mosaics, in the order they were added (see `user-catalog`). A user mosaic whose address an earlier mosaic of the catalog already has SHALL appear once, at its earlier place, and SHALL stay in the user catalog.
 
 #### Scenario: Default mosaic also added by the user
-- **WHEN** the user added the book list's default mosaic by URL while the switch was off, and then switches it on
+- **WHEN** the user added a catalog mod's default mosaic by URL while the switch was off, and then switches it on
 - **THEN** the catalog's mosaics hold that mosaic once, at the default mosaics' place, marked as a default mosaic
 - **AND** once the switch is off again, the catalog lists it at the user catalog's place, marked as listed by the user
 
@@ -92,4 +92,4 @@ Each entry of the catalog SHALL tell who listed it: `"instance"` for an entry of
 
 #### Scenario: Marks of the vanilla catalog with a user mosaic
 - **WHEN** the switch is on and the user imported a mosaic
-- **THEN** the sample mosaics are listed by the instance and remote, the default mosaics by default and remote, and the imported mosaic by the user and in the browser
+- **THEN** the instance catalog's mosaics are listed by the instance and remote, the default mosaics by default and remote, and the imported mosaic by the user and in the browser

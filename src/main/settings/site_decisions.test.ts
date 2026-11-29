@@ -9,8 +9,8 @@ import type { MemoryStorage } from "../../test/memory_storage.ts";
 import {
   buildProbeDecision,
   PROBE_CONNECT_PERMISSION,
-  SAMPLE_COVERS_PERMISSION,
-} from "../../test/sample_mods.ts";
+  BOOK_LIST_COVERS_PERMISSION,
+} from "../../test/fixture_mods.ts";
 import {
   createSiteDecisions,
   readSiteDecisionsSnapshot,
@@ -21,8 +21,8 @@ import {
   subscribeSiteDecisions,
 } from "./site_decisions.ts";
 
-const COVERS_ALLOW = buildProbeDecision(SAMPLE_COVERS_PERMISSION, true);
-const COVERS_REFUSAL = buildProbeDecision(SAMPLE_COVERS_PERMISSION, false);
+const COVERS_ALLOW = buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true);
+const COVERS_REFUSAL = buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, false);
 const CONNECT_REFUSAL = buildProbeDecision(PROBE_CONNECT_PERMISSION, false);
 const MOSAIC_SOURCE = "https://mosaics.example.net/nobel/mosaic.yaml";
 const MOSAIC_COVERS_ALLOW: SiteDecision = {

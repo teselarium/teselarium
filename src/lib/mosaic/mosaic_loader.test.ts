@@ -76,7 +76,7 @@ afterEach(function clearTestTexts(): void {
 
 describe("loadMosaicFile", function describeLoadMosaicFile(): void {
   describe("loading", function describeLoading(): void {
-    it("Sample mosaic", async function loadsSampleMosaic(): Promise<void> {
+    it("Load a mosaic file", async function loadsSampleMosaic(): Promise<void> {
       const testFetch = createTestFetch();
       serveTestFile(
         MOSAIC_URL,
@@ -261,13 +261,13 @@ describe("loadMosaicFile", function describeLoadMosaicFile(): void {
   describe("mod and collection", function describeModAndCollection(): void {
     it("Paths next to the mosaic", async function resolvesAgainstMosaic(): Promise<void> {
       const testFetch = createTestFetch();
-      const mosaicUrl = "https://example.org/samples/mosaics/nobel_map.yaml";
+      const mosaicUrl = "https://example.org/library/mosaics/notes.yaml";
       serveTestFile(
         mosaicUrl,
         buildMosaicText([
-          'title: "Laureates on the map"',
-          'mod: "../mods/country_map"',
-          'collection: "../tiles/literature_nobel_laureates"',
+          'title: "Notes"',
+          'mod: "../mods/notes"',
+          'collection: "../tiles/notes"',
         ]),
       );
 
@@ -277,10 +277,10 @@ describe("loadMosaicFile", function describeLoadMosaicFile(): void {
       });
 
       expect(loadedMosaic.mod).toBe(
-        "https://example.org/samples/mods/country_map/mod_conf.yaml",
+        "https://example.org/library/mods/notes/mod_conf.yaml",
       );
       expect(loadedMosaic.collection).toBe(
-        "https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml",
+        "https://example.org/library/tiles/notes/collection.yaml",
       );
     });
 
@@ -308,7 +308,7 @@ describe("loadMosaicFile", function describeLoadMosaicFile(): void {
   });
 
   describe("aliases", function describeAliases(): void {
-    it("Aliases of the laureates", async function readsAliases(): Promise<void> {
+    it("Aliases as written", async function readsAliases(): Promise<void> {
       const loadedMosaic = await loadServedMosaic([
         ...MINIMAL_LINES,
         "aliases:",

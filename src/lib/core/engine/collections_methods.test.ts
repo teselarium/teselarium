@@ -5,7 +5,7 @@ import {
   buildOpenPermission,
   catchMethodError,
 } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -19,8 +19,8 @@ import {
 } from "./mod_messages.ts";
 import type { ModMethodContext, OpenLinkOutcome } from "./mod_methods.ts";
 
-const SAMPLE_COLLECTION_REFERENCE = "./fixtures/tiles/books_collection.yaml";
-const SAMPLE_COLLECTION_SOURCE = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
+const BOOKS_COLLECTION_REFERENCE = "./fixtures/tiles/books_collection.yaml";
+const BOOKS_COLLECTION_SOURCE = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
 const BOOKS_URL = `${FIXTURES_BASE_URL}tiles/books/`;
 const MISSING_COLLECTION_SOURCE = `${FIXTURES_BASE_URL}tiles/missing.yaml`;
 const REMOTE_COLLECTION_SOURCE = "https://tiles.example.net/books.yaml";
@@ -73,17 +73,17 @@ function refuseOpenLink(): OpenLinkOutcome {
 
 describe("collections.inspect", function describeCollectionsInspect(): void {
   describe("index", function describeIndex(): void {
-    it("Inspect the sample collection", async function inspectsSample(): Promise<void> {
+    it("Inspect the books fixture collection", async function inspectsSample(): Promise<void> {
       const { context, fetchSpy } = buildSpiedContext([
         APP_BASE_URL.slice(0, -1),
       ]);
 
       const inspection = await inspectCollection(context, {
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
       });
 
       expect(inspection).toStrictEqual({
-        source: SAMPLE_COLLECTION_SOURCE,
+        source: BOOKS_COLLECTION_SOURCE,
         title: "Science fiction books",
         description: "A sample book list for demonstration purposes.",
         tiles: [
@@ -93,7 +93,7 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
         ],
         issues: [],
       });
-      expect(readRequestedUrls(fetchSpy)).toEqual([SAMPLE_COLLECTION_SOURCE]);
+      expect(readRequestedUrls(fetchSpy)).toEqual([BOOKS_COLLECTION_SOURCE]);
     });
 
     it("Collection folder", async function inspectsFolder(): Promise<void> {
@@ -114,12 +114,12 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
     it("Entry issues are returned", async function returnsEntryIssues(): Promise<void> {
       const { context } = buildSpiedContext(["*"]);
       testTexts.set(
-        SAMPLE_COLLECTION_SOURCE,
+        BOOKS_COLLECTION_SOURCE,
         'collection:\n  title: "A"\n  tiles:\n    - path: "./books/kallocain.md"\n    - { path: "./a.md", url: "https://example.org/a.md" }\n',
       );
 
       const inspection = (await inspectCollection(context, {
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
       })) as { tiles: string[]; issues: { level: string; message: string }[] };
 
       expect(inspection.tiles).toEqual([`${BOOKS_URL}kallocain.md`]);
@@ -132,7 +132,7 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
       const { context } = buildSpiedContext(["*"]);
 
       const inspection = await inspectCollection(context, {
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
       });
 
       expect(structuredClone(inspection)).toStrictEqual(inspection);
@@ -146,10 +146,10 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
       };
 
       const inspection = await inspectCollection(context, {
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
       });
 
-      expect(inspection).toMatchObject({ source: SAMPLE_COLLECTION_SOURCE });
+      expect(inspection).toMatchObject({ source: BOOKS_COLLECTION_SOURCE });
     });
 
     it("Hidden mod inspects", async function answersHiddenMod(): Promise<void> {
@@ -159,10 +159,10 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
       context.onCheckMod = returnNotVisible;
 
       const inspection = await inspectCollection(context, {
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
       });
 
-      expect(inspection).toMatchObject({ source: SAMPLE_COLLECTION_SOURCE });
+      expect(inspection).toMatchObject({ source: BOOKS_COLLECTION_SOURCE });
     });
   });
 
@@ -183,11 +183,11 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
 
     it("Collection without a tiles list", async function reportsMissingTiles(): Promise<void> {
       const { context } = buildSpiedContext(["*"]);
-      testTexts.set(SAMPLE_COLLECTION_SOURCE, 'collection:\n  title: "A"\n');
+      testTexts.set(BOOKS_COLLECTION_SOURCE, 'collection:\n  title: "A"\n');
 
       const error = await catchMethodError(function sendInspect(): unknown {
         return inspectCollection(context, {
-          collection: SAMPLE_COLLECTION_REFERENCE,
+          collection: BOOKS_COLLECTION_REFERENCE,
         });
       });
 

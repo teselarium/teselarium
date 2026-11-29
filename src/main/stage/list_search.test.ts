@@ -51,7 +51,7 @@ describe("matchEntries", function describeMatchEntries(): void {
     expect(matchEntries(buildModEntries(), "")).toHaveLength(3);
   });
 
-  it("Found by its mosaic: `laureates on` matches Country Map through its mosaic", function matchesThroughMosaics(): void {
+  it("Found by its mosaic: text that only a mosaic's title holds matches its mod", function matchesThroughMosaics(): void {
     const matched = matchEntries(buildModEntries(), "laureates on");
 
     expect(matched).toHaveLength(1);
@@ -68,7 +68,7 @@ describe("matchEntries", function describeMatchEntries(): void {
     expect(found.pageSearch).toBe("laureates on");
   });
 
-  it("Found by its own title: `country` matches Country Map by title, and its page opens with no search", function matchesByTitle(): void {
+  it("Found by its own title: text in a mod's title matches it, and its page opens with no search", function matchesByTitle(): void {
     const matched = matchEntries(buildModEntries(), "country");
 
     expect(matched[0].match.by).toBe("title");

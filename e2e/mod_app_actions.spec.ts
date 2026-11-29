@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Download, Frame, Page, Route } from "@playwright/test";
 import {
   actionDialog,
@@ -248,7 +248,7 @@ test.describe(
   "The action dialog names the mod",
   { tag: "@frames" },
   function describeNaming(): void {
-    test("Sample mod asks", async function namesSampleMod({
+    test("A running mod asks", async function namesSampleMod({
       page,
     }): Promise<void> {
       const frame = await openTilesMod(page);

@@ -244,12 +244,15 @@ function buildFakeFactory(request: FakeOpenRequest): IDBFactory {
   return factory as unknown as IDBFactory;
 }
 
-function waitForNextTask(resolve: () => void): void {
-  setTimeout(resolve, 0);
+function expectHandlersSet(request: FakeOpenRequest): void {
+  expect(request.onsuccess).not.toBeNull();
+  expect(request.onerror).not.toBeNull();
+  expect(request.onblocked).not.toBeNull();
 }
 
-function waitForMicrotasks(): Promise<void> {
-  return new Promise(waitForNextTask);
+/** Waits until the opening listens to the request, as IndexedDB's events need. */
+async function waitForHandlers(request: FakeOpenRequest): Promise<void> {
+  await vi.waitFor(expectHandlersSet.bind(undefined, request));
 }
 
 describe("openBrowserDatabase", function describeOpenBrowserDatabase(): void {
@@ -268,7 +271,7 @@ describe("openBrowserDatabase", function describeOpenBrowserDatabase(): void {
     const opening = openBrowserDatabase<TestEntry>({
       factory: buildFakeFactory(request),
     });
-    await waitForMicrotasks();
+    await waitForHandlers(request);
     request.error = new DOMException("The upgrade was aborted", "AbortError");
     request.onerror?.();
 
@@ -282,7 +285,7 @@ describe("openBrowserDatabase", function describeOpenBrowserDatabase(): void {
       factory: buildFakeFactory(request),
       onBlocked,
     });
-    await waitForMicrotasks();
+    await waitForHandlers(request);
 
     request.onblocked?.();
 
@@ -303,7 +306,7 @@ describe("openBrowserDatabase", function describeOpenBrowserDatabase(): void {
       factory: buildFakeFactory(request),
       onVersionChange,
     });
-    await waitForMicrotasks();
+    await waitForHandlers(request);
     request.result = connection;
     request.onsuccess?.();
     await opening;

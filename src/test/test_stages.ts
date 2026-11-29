@@ -15,14 +15,14 @@ import { FakeHistory } from "./fake_history.ts";
 import { createMemorySiteDecisions } from "./memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "./memory_site_decisions.ts";
 import { createMemoryStorage } from "./memory_storage.ts";
-import { APP_BASE_URL } from "./sample_files.ts";
+import { APP_BASE_URL } from "./app_files.ts";
 import {
   APP_ORIGIN,
-  SAMPLE_MOD_REFERENCE,
+  BOOK_LIST_MOD_REFERENCE,
   TEST_INSTANCE_CATALOG,
   TEST_DEFAULTS,
   TEST_NPM_HOST,
-} from "./sample_mods.ts";
+} from "./fixture_mods.ts";
 import { fetchTestFile } from "./test_files.ts";
 
 /** Where a test stage reads and remembers its site decisions. */
@@ -34,8 +34,8 @@ export const EXPLORER_LINK: RunLink = Object.freeze({
   params: Object.freeze({}),
 });
 
-export const SAMPLE_LINK: RunLink = Object.freeze({
-  mod: SAMPLE_MOD_REFERENCE,
+export const BOOK_LIST_LINK: RunLink = Object.freeze({
+  mod: BOOK_LIST_MOD_REFERENCE,
   collection: null,
   params: Object.freeze({}),
 });
@@ -49,19 +49,19 @@ export const PAGE_HOME_ROUTING: StageRouting = Object.freeze({
   ]),
 });
 
-/** An instantiation whose Home is the sample mod, so `#/` runs a mod. */
+/** An instantiation whose Home is the book list fixture, so `#/` runs a mod. */
 export const MOD_HOME_ROUTING: StageRouting = Object.freeze({
   pageSections: Object.freeze(["guides", "settings", "about"]),
-  home: Object.freeze({ kind: "mod", section: "home", link: SAMPLE_LINK }),
+  home: Object.freeze({ kind: "mod", section: "home", link: BOOK_LIST_LINK }),
   sectionLinks: Object.freeze([
-    Object.freeze({ section: "home", link: SAMPLE_LINK }),
+    Object.freeze({ section: "home", link: BOOK_LIST_LINK }),
     Object.freeze({ section: "mods", link: EXPLORER_LINK }),
   ]),
 });
 
 /**
  * A stage on a fake history, serving `public/` at `APP_BASE_URL`, with the
- * remembered site decisions of `siteDecisions`. Home is the sample mod unless
+ * remembered site decisions of `siteDecisions`. Home is the book list fixture unless
  * `routing` says otherwise.
  */
 export function buildTestStage(

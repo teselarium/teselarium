@@ -1,0 +1,7 @@
+collection:
+  title: "Three items, in a collection whose title is longer than any capsule"
+  description: "The tiles of Three items, under a long title."
+  tiles:
+    - path: "../tiles/items/first.md"
+    - path: "../tiles/items/second.md"
+    - path: "../tiles/items/third.md"

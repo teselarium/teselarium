@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
-import { FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
-} from "../../../test/sample_mods.ts";
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
+} from "../../../test/fixture_mods.ts";
 import * as storageModule from "./index.ts";
 import { readModValue, writeModValue } from "./index.ts";
 import type { ModSlot } from "./index.ts";
@@ -19,8 +19,11 @@ function buildSlot(mod: string, context: string): ModSlot {
   return slot;
 }
 
-/** The sample mod opened with the sample collection. */
-const COLLECTION_SLOT = buildSlot(SAMPLE_MOD_SOURCE, SAMPLE_COLLECTION_SOURCE);
+/** The book list fixture opened with the books fixture collection. */
+const COLLECTION_SLOT = buildSlot(
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+);
 
 describe("mod storage slots", function describeModStorage(): void {
   it("Store and read a value", function storesValue(): void {
@@ -75,7 +78,7 @@ describe("mod storage slots", function describeModStorage(): void {
     writeModValue(storage, COLLECTION_SLOT, "selected", true);
 
     expect([...storage.items.keys()]).toEqual([
-      `teselarium.mod-storage:["${SAMPLE_MOD_SOURCE}","${SAMPLE_COLLECTION_SOURCE}","selected"]`,
+      `teselarium.mod-storage:["${BOOK_LIST_MOD_SOURCE}","${BOOKS_COLLECTION_SOURCE}","selected"]`,
     ]);
   });
 
@@ -99,7 +102,7 @@ describe("Storage slots are separate per mod and context", function describeSlot
     expect(
       readModValue(
         storage,
-        buildSlot(OTHER_BOOK_LIST_SOURCE, SAMPLE_COLLECTION_SOURCE),
+        buildSlot(OTHER_BOOK_LIST_SOURCE, BOOKS_COLLECTION_SOURCE),
         "selected",
       ),
     ).toBeNull();
@@ -113,7 +116,7 @@ describe("Storage slots are separate per mod and context", function describeSlot
     expect(
       readModValue(
         storage,
-        buildSlot(SAMPLE_MOD_SOURCE, OTHER_COLLECTION_SOURCE),
+        buildSlot(BOOK_LIST_MOD_SOURCE, OTHER_COLLECTION_SOURCE),
         "study_fields",
       ),
     ).toBeNull();
@@ -125,7 +128,7 @@ describe("Storage slots are separate per mod and context", function describeSlot
 
     writeModValue(
       storage,
-      buildSlot(SAMPLE_MOD_SOURCE, SAMPLE_MOSAIC_SOURCE),
+      buildSlot(BOOK_LIST_MOD_SOURCE, BOOKS_MOSAIC_SOURCE),
       "selected",
       "kallocain",
     );
@@ -133,7 +136,7 @@ describe("Storage slots are separate per mod and context", function describeSlot
     expect(
       readModValue(
         storage,
-        buildSlot(SAMPLE_MOD_SOURCE, otherMosaicSource),
+        buildSlot(BOOK_LIST_MOD_SOURCE, otherMosaicSource),
         "selected",
       ),
     ).toBeNull();
@@ -144,7 +147,7 @@ describe("Storage slots are separate per mod and context", function describeSlot
 
     writeModValue(
       storage,
-      buildSlot(SAMPLE_MOD_SOURCE, SAMPLE_MOSAIC_SOURCE),
+      buildSlot(BOOK_LIST_MOD_SOURCE, BOOKS_MOSAIC_SOURCE),
       "selected",
       "kallocain",
     );
@@ -154,12 +157,12 @@ describe("Storage slots are separate per mod and context", function describeSlot
 
   it("No tiles", function keepsNoContextSlot(): void {
     const storage = createMemoryStorage();
-    const noTilesSlot = buildSlot(SAMPLE_MOD_SOURCE, "");
+    const noTilesSlot = buildSlot(BOOK_LIST_MOD_SOURCE, "");
 
     writeModValue(storage, noTilesSlot, "selected", "kallocain");
 
     expect(
-      readModValue(storage, buildSlot(SAMPLE_MOD_SOURCE, ""), "selected"),
+      readModValue(storage, buildSlot(BOOK_LIST_MOD_SOURCE, ""), "selected"),
     ).toBe("kallocain");
     expect(readModValue(storage, COLLECTION_SLOT, "selected")).toBeNull();
   });
@@ -167,12 +170,12 @@ describe("Storage slots are separate per mod and context", function describeSlot
   it("Value stored before contexts", function ignoresFormerKey(): void {
     const storage = createMemoryStorage();
     storage.setItem(
-      `teselarium.mod-storage:${JSON.stringify([SAMPLE_MOD_SOURCE, "selected"])}`,
+      `teselarium.mod-storage:${JSON.stringify([BOOK_LIST_MOD_SOURCE, "selected"])}`,
       JSON.stringify("kallocain"),
     );
 
     expect(
-      readModValue(storage, buildSlot(SAMPLE_MOD_SOURCE, ""), "selected"),
+      readModValue(storage, buildSlot(BOOK_LIST_MOD_SOURCE, ""), "selected"),
     ).toBeNull();
     expect(readModValue(storage, COLLECTION_SLOT, "selected")).toBeNull();
   });

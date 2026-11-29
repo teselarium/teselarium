@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { Mock } from "vitest";
 import type {
   ModCheckReport,
@@ -18,22 +18,30 @@ import type { SandboxTestParams } from "../lib/core/sandbox/index.ts";
 import {
   collectMessages,
   createFakeFrame,
+  listenForClose,
   readModPort,
-  waitForMessages,
+  readReceivedBefore,
+  waitForClose,
 } from "./fake_frames.ts";
+import type { PortClosing } from "./fake_frames.ts";
 import { FakeHistory } from "./fake_history.ts";
 import { describeCheckRequest } from "./method_contexts.ts";
 import { createMemorySiteDecisions } from "./memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "./memory_site_decisions.ts";
 import { createMemoryStorage } from "./memory_storage.ts";
 import type { MemoryStorage } from "./memory_storage.ts";
-import { APP_BASE_URL } from "./sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "./app_files.ts";
 import {
   APP_ORIGIN,
   TEST_INSTANCE_CATALOG,
   TEST_NPM_HOST,
-} from "./sample_mods.ts";
-import { fetchTestFile, readRequestedUrl } from "./test_files.ts";
+} from "./fixture_mods.ts";
+import {
+  fetchMemoryFile,
+  readMemoryFiles,
+  readRequestedUrl,
+} from "./test_files.ts";
+import type { MemoryFiles } from "./test_files.ts";
 import { PAGE_HOME_ROUTING } from "./test_stages.ts";
 
 /** The mod viewer, granted `open` for `"*"`: the visible mod that asks for checks. */
@@ -57,6 +65,8 @@ export interface PlayedCheckFrame {
   context: ModContext;
   /** The `test` of the frame's `sandbox.connect`, or `null` for the mount check's frame. */
   test: SandboxTestParams | null;
+  /** Whether the frame's channel closed, as when the stage ends its check. */
+  closing: PortClosing;
 }
 
 /** The mod ports of the played frames. Each test file closes them after each test with `closeCheckPorts`. */
@@ -74,13 +84,45 @@ export function closeCheckPorts(): void {
   checkPorts.length = 0;
 }
 
-/** A stage showing the mod viewer, whose launch settled, with the remembered site decisions of `siteDecisions`. */
+/**
+ * The files the check stage reads besides the test texts: the mod viewer,
+ * which asks for the checks, and the fixtures the checked mods use.
+ */
+const CHECK_STAGE_FILES = [
+  `${APP_BASE_URL}default_mods/mod_viewer/mod_conf.yaml`,
+  `${APP_BASE_URL}default_mods/mod_viewer/main.js`,
+  `${FIXTURES_BASE_URL}mods/book_list/mod_conf.yaml`,
+  `${FIXTURES_BASE_URL}mods/book_list/main.js`,
+  `${FIXTURES_BASE_URL}mods/book_list/mosaic.yaml`,
+  `${FIXTURES_BASE_URL}mods/missing_type/book_type.md`,
+  `${FIXTURES_BASE_URL}mods/tested/test.js`,
+  `${FIXTURES_BASE_URL}tiles/books_collection.yaml`,
+  `${FIXTURES_BASE_URL}tiles/books/farenheit_451.md`,
+  `${FIXTURES_BASE_URL}tiles/books/fictions.md`,
+  `${FIXTURES_BASE_URL}tiles/books/kallocain.md`,
+  `${FIXTURES_BASE_URL}types/book.md`,
+];
+
+/**
+ * Reads the check stage's files, for `startCheckStage`. The tests of checks
+ * fake the clock, so they read them before (docs/code_principles.md, Tests).
+ */
+export function readCheckStageFiles(): Promise<MemoryFiles> {
+  return readMemoryFiles(CHECK_STAGE_FILES);
+}
+
+/**
+ * A stage showing the mod viewer, whose launch settled, with the remembered
+ * site decisions of `siteDecisions`. It reads the test texts and `files`, read
+ * by `readCheckStageFiles`, and nothing else.
+ */
 export async function startCheckStage(
+  files: MemoryFiles,
   siteDecisions: MemorySiteDecisions = createMemorySiteDecisions(),
 ): Promise<CheckStage> {
   const history = new FakeHistory(VIEWER_HASH);
   const storage = createMemoryStorage();
-  const fetchSpy = vi.fn<typeof fetch>(fetchTestFile);
+  const fetchSpy = vi.fn<typeof fetch>(fetchMemoryFile.bind(undefined, files));
   const stage = createStage({
     history,
     defaults: { folder: "./default_mods/", switchedOff: [] },
@@ -122,19 +164,28 @@ export function listRequestedUrls(fetchSpy: Mock<typeof fetch>): string[] {
   return requestedUrls;
 }
 
+function readCheckEntry(
+  stage: Stage,
+  previousKey: string | null,
+): CheckSnapshot {
+  const entry = readStageSnapshot(stage).checks[0];
+  if (entry === undefined || entry.key === previousKey) {
+    throw new Error(
+      `Expected the stage to list a check frame other than ${previousKey ?? "none"}`,
+    );
+  }
+  return entry;
+}
+
 /** Waits until the stage's snapshot lists a check frame other than `previousKey`. */
 export async function waitForCheckEntry(
   stage: Stage,
   previousKey: string | null = null,
 ): Promise<CheckSnapshot> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const entry = readStageSnapshot(stage).checks[0];
-    if (entry !== undefined && entry.key !== previousKey) {
-      return entry;
-    }
-    await waitForMessages();
-  }
-  throw new Error("Expected the stage to list a check frame");
+  const entry = await vi.waitFor(
+    readCheckEntry.bind(undefined, stage, previousKey),
+  );
+  return entry;
 }
 
 /**
@@ -159,6 +210,7 @@ export async function attachCheckingFrame(
     received: collectMessages(modPort),
     context: connect.params.context,
     test: connect.params.test ?? null,
+    closing: listenForClose(modPort),
   };
   return checkFrame;
 }
@@ -185,18 +237,27 @@ export async function waitForReceived(
   checkFrame: PlayedCheckFrame,
   count: number,
 ): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (checkFrame.received.length >= count) {
-      return;
-    }
-    await waitForMessages();
-  }
+  await vi.waitFor(expectReceived.bind(undefined, checkFrame, count));
+}
+
+function expectReceived(checkFrame: PlayedCheckFrame, count: number): void {
+  expect(
+    checkFrame.received.length,
+    "the messages the check frame received",
+  ).toBeGreaterThanOrEqual(count);
+}
+
+/** Waits until the check frame's session handled what was sent before (see `readReceivedBefore`). */
+export async function waitForHandled(
+  checkFrame: PlayedCheckFrame,
+): Promise<void> {
+  await readReceivedBefore(checkFrame.modPort, checkFrame.received);
 }
 
 /** Plays a `mount` that resolves, then lets the settle time pass. */
 export async function finishMount(checkFrame: PlayedCheckFrame): Promise<void> {
   sendNotification(checkFrame, "sandbox.mounted", {});
-  await waitForMessages();
+  await waitForHandled(checkFrame);
   await vi.advanceTimersByTimeAsync(CHECK_SETTLE_MS);
 }
 
@@ -238,7 +299,6 @@ export async function startCases(
   await finishMount(mountFrame);
   const listFrame = await attachCheckingFrame(checkStage, mountFrame.key);
   sendNotification(listFrame, "sandbox.testsListed", { names });
-  await waitForMessages();
   const caseFrame = await attachCheckingFrame(checkStage, listFrame.key);
   return caseFrame;
 }
@@ -252,5 +312,6 @@ export async function finishPlayedCase(
     status: message === null ? "pass" : "fail",
     message,
   });
-  await waitForMessages();
+  // The stage ends the case's frame once it finished.
+  await waitForClose(caseFrame.closing);
 }

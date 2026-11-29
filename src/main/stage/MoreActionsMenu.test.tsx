@@ -92,10 +92,9 @@ function openMenu(): void {
 
 async function chooseCopyLink(): Promise<void> {
   openMenu();
+  // The async act returns once React's work and the clipboard's answer are done.
   await act(async function clickCopy(): Promise<void> {
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" }));
-    await Promise.resolve();
-    await Promise.resolve();
   });
 }
 

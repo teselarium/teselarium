@@ -315,37 +315,30 @@ describe("applyMosaicEdits", function describeApplyMosaicEdits(): void {
   });
 });
 
-const BOOKS_LIST_SOURCE =
-  "https://example.org/samples/mosaics/nobel_books_list.yaml";
+const NOTES_MOSAIC_SOURCE = "https://example.org/mosaics/notes.yaml";
 
-/** A copy of the text of `public/samples/mosaics/nobel_books_list.yaml`. */
-const BOOKS_LIST_TEXT = buildText([
+/** A mosaic next to its mod and collection, with a config and permissions. */
+const NOTES_MOSAIC_TEXT = buildText([
   "mosaic:",
-  '  title: "Books by Nobel laureates"',
-  '  description: "The book list with the books of the Nobel Prize in Literature laureates, eight per row."',
-  '  mod: "../mods/book_list"',
-  '  collection: "../tiles/literature_nobel_laureates_books"',
+  '  title: "Notes"',
+  '  description: "The notes mod with its notes, four per row."',
+  '  mod: "../mods/notes"',
+  '  collection: "../tiles/notes"',
   "  config:",
-  "    columns: 8",
+  "    columns: 4",
   "  permissions:",
   "    show:",
-  '      - host: "https://upload.wikimedia.org"',
-  '        reason: "Shows the book covers"',
-  '      - host: "https://covers.openlibrary.org"',
-  '        reason: "Shows the book covers"',
-  '      - host: "https://*.archive.org"',
-  '        reason: "Shows the book covers"',
-  '      - host: "https://archive.org"',
-  '        reason: "Shows the book covers"',
+  '      - host: "https://images.example.net"',
+  '        reason: "Shows the images"',
 ]);
 
 describe("makeCopyDraft", function describeMakeCopyDraft(): void {
-  it("Copy of a sample mosaic", function copiesSample(): void {
-    const copy = makeCopyDraft(BOOKS_LIST_TEXT, BOOKS_LIST_SOURCE);
+  it("Copy of a mosaic with a relative mod", function copiesSample(): void {
+    const copy = makeCopyDraft(NOTES_MOSAIC_TEXT, NOTES_MOSAIC_SOURCE);
 
-    expect(listChangedLines(BOOKS_LIST_TEXT, copy)).toEqual([
-      '  mod: "https://example.org/samples/mods/book_list"',
-      '  collection: "https://example.org/samples/tiles/literature_nobel_laureates_books"',
+    expect(listChangedLines(NOTES_MOSAIC_TEXT, copy)).toEqual([
+      '  mod: "https://example.org/mods/notes"',
+      '  collection: "https://example.org/tiles/notes"',
     ]);
   });
 
@@ -357,30 +350,41 @@ describe("makeCopyDraft", function describeMakeCopyDraft(): void {
       '  collection: "https://tiles.example.net/books"',
     ]);
 
-    const copy = makeCopyDraft(content, BOOKS_LIST_SOURCE);
+    const copy = makeCopyDraft(content, NOTES_MOSAIC_SOURCE);
 
     expect(copy).toBe(content);
   });
 });
 
 describe("buildNewDraft", function describeBuildNewDraft(): void {
-  it("Flashcards with the laureates' books", function buildsDraft(): void {
+  it("Combination opened with sites", function buildsDraft(): void {
     const draft = buildNewDraft(
-      "https://example.org/samples/mods/flashcards/mod_conf.yaml",
-      "https://example.org/samples/tiles/literature_nobel_laureates_books/collection.yaml",
-      [{ host: "https://archive.org", reason: "Shows the book covers" }],
+      "https://example.org/mods/notes/mod_conf.yaml",
+      "https://example.org/tiles/notes/collection.yaml",
+      [
+        { host: "https://images.example.net", reason: "Shows the images" },
+        { host: "https://covers.example.net", reason: "Shows the covers" },
+        { host: "https://*.archive.org", reason: "Shows the covers" },
+        { host: "https://archive.org", reason: "Shows the covers" },
+      ],
     );
 
     expect(draft).toBe(
       buildText([
         "mosaic:",
         '  title: "Untitled mosaic"',
-        '  mod: "https://example.org/samples/mods/flashcards/mod_conf.yaml"',
-        '  collection: "https://example.org/samples/tiles/literature_nobel_laureates_books/collection.yaml"',
+        '  mod: "https://example.org/mods/notes/mod_conf.yaml"',
+        '  collection: "https://example.org/tiles/notes/collection.yaml"',
         "  permissions:",
         "    show:",
+        '      - host: "https://images.example.net"',
+        '        reason: "Shows the images"',
+        '      - host: "https://covers.example.net"',
+        '        reason: "Shows the covers"',
+        '      - host: "https://*.archive.org"',
+        '        reason: "Shows the covers"',
         '      - host: "https://archive.org"',
-        '        reason: "Shows the book covers"',
+        '        reason: "Shows the covers"',
       ]),
     );
   });

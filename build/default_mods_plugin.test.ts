@@ -217,9 +217,7 @@ describe("defaultModsPlugin in dev", function describeDevServer(): void {
 
     // Written again on each try, since the watcher misses edits made before its first scan ends.
     await expect
-      .poll(editThenFetchText.bind(undefined, root, mainUrl), {
-        timeout: 5000,
-      })
+      .poll(editThenFetchText.bind(undefined, root, mainUrl))
       .toContain("after_edit");
   });
 });

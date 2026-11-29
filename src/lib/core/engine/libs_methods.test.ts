@@ -4,8 +4,8 @@ import {
   buildMethodContext,
   catchMethodError,
 } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
-import { TEST_NPM_HOST } from "../../../test/sample_mods.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
+import { TEST_NPM_HOST } from "../../../test/fixture_mods.ts";
 import { readRequestedUrl } from "../../../test/test_files.ts";
 import { SHIPPED_LIBRARY_NAMES } from "../../mod/index.ts";
 import type { LoadedLibrary } from "../../mod/index.ts";

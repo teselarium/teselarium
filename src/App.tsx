@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/vendor/shadcn/ui/tooltip.tsx";
 import type { CombinationCatalog } from "./lib/core/combinations/index.ts";
 import type { Stage } from "./lib/core/stage/index.ts";
 import { PageView } from "./main/pages/PageView.tsx";
+import type { ExternalLinkDefinition } from "./main/sections/external_links.ts";
 import type { SectionDefinition } from "./main/sections/section_registry.ts";
 import type { SectionSwitches } from "./main/sections/section_switches.ts";
 import type { PlayerSites } from "./main/settings/player_sites.ts";
@@ -40,6 +41,8 @@ interface AppProps {
   appTheme: AppTheme;
   /** The available sections, in registry order. */
   sections: readonly SectionDefinition[];
+  /** The sidebar's external links, in order. */
+  externalLinks: readonly ExternalLinkDefinition[];
   switches: SectionSwitches;
   tileMedia: TileMediaSetting;
   catalogSetting: CatalogSetting;
@@ -73,6 +76,7 @@ function App({
   userCatalog,
   appTheme,
   sections,
+  externalLinks,
   switches,
   tileMedia,
   catalogSetting,
@@ -99,6 +103,7 @@ function App({
         <Sidebar
           stage={stage}
           sections={sections}
+          externalLinks={externalLinks}
           switches={switches}
           layout={layout}
           appTheme={appTheme}

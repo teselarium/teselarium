@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_MOD_SOURCE } from "../../test/sample_mods.ts";
+import { BOOK_LIST_MOD_SOURCE } from "../../test/fixture_mods.ts";
 import { ModFormatError } from "./mod_errors.ts";
 
 describe("ModFormatError", function describeModFormatError(): void {
   it("is an Error named after its class", function isNamedError(): void {
     const error = new ModFormatError(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       'a "mod" mapping is required',
     );
 
@@ -16,21 +16,21 @@ describe("ModFormatError", function describeModFormatError(): void {
 
   it("exposes the source", function exposesSource(): void {
     const error = new ModFormatError(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       'a "mod" mapping is required',
     );
 
-    expect(error.source).toBe(SAMPLE_MOD_SOURCE);
+    expect(error.source).toBe(BOOK_LIST_MOD_SOURCE);
   });
 
   it("builds the message from the source and the reason", function buildsMessage(): void {
     const error = new ModFormatError(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       'a "mod" mapping is required',
     );
 
     expect(error.message).toBe(
-      `Invalid mod "${SAMPLE_MOD_SOURCE}": a "mod" mapping is required`,
+      `Invalid mod "${BOOK_LIST_MOD_SOURCE}": a "mod" mapping is required`,
     );
   });
 
@@ -38,7 +38,7 @@ describe("ModFormatError", function describeModFormatError(): void {
     const formatError = new Error("not a mapping");
 
     const error = new ModFormatError(
-      SAMPLE_MOD_SOURCE,
+      BOOK_LIST_MOD_SOURCE,
       'a "mod" mapping is required',
       { cause: formatError },
     );

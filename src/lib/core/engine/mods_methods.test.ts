@@ -6,25 +6,25 @@ import {
   checkBundleOnly,
   resolvePassingReport,
 } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL } from "../../../test/app_files.ts";
 import {
   APP_ORIGIN,
-  buildSampleCoversDecision,
+  buildBookListCoversDecision,
   MISSING_MOD_REFERENCE,
   MISSING_MOD_SOURCE,
   OTHER_API_MOD_SOURCE,
   OTHER_API_RANGE,
   OTHER_APP_ORIGIN,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
   serveOtherApiMod,
   serveUntypedMod,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import { fetchTestFile, testTexts } from "../../../test/test_files.ts";
 import type { SiteDecision } from "../permissions/index.ts";
 import { resolveDefaultModSettings } from "./default_mod_settings.ts";
@@ -45,7 +45,7 @@ import type {
 } from "./mod_methods.ts";
 import { MODS_METHODS } from "./mods_methods.ts";
 
-const VIEWER_TARGET = SAMPLE_MOD_SOURCE;
+const VIEWER_TARGET = BOOK_LIST_MOD_SOURCE;
 const CLOCK_MOD_SOURCE = "https://example.org/mods/clock/mod_conf.yaml";
 const CLOCK_TEST_SOURCE = "https://example.org/mods/clock/test.js";
 
@@ -107,9 +107,9 @@ function buildSpiedContext(
   return spiedContext;
 }
 
-/** The `readSiteDecisions` of a user who remembered Allow for the sample mod's covers. */
+/** The `readSiteDecisions` of a user who remembered Allow for the book list fixture's covers. */
 function readCoversAllow(): SiteDecision[] {
-  const decisions = [buildSampleCoversDecision(true)];
+  const decisions = [buildBookListCoversDecision(true)];
   return decisions;
 }
 
@@ -150,18 +150,18 @@ function buildCheckingContext(
 }
 
 describe("mods.inspect", function describeModsInspect(): void {
-  it("Inspect the sample mod", async function inspectsSampleMod(): Promise<void> {
+  it("Inspect a matching mod", async function inspectsSampleMod(): Promise<void> {
     const { context } = buildSpiedContext(["https://example.org"]);
 
     const inspection = await inspect(context, {
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
     });
 
     expect(inspection).toMatchObject({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       title: "Book List",
-      defaultMosaic: SAMPLE_DEFAULT_MOSAIC_SOURCE,
-      permissions: { granted: [SAMPLE_COVERS_PERMISSION], denied: [] },
+      defaultMosaic: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+      permissions: { granted: [BOOK_LIST_COVERS_PERMISSION], denied: [] },
       api: "^0.2.0",
       apiCompatible: true,
     });
@@ -219,10 +219,10 @@ describe("mods.inspect", function describeModsInspect(): void {
     };
 
     const inspection = await inspect(context, {
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
     });
 
-    expect(inspection).toMatchObject({ source: SAMPLE_MOD_SOURCE });
+    expect(inspection).toMatchObject({ source: BOOK_LIST_MOD_SOURCE });
   });
 
   it("Inspect a missing mod", async function reportsMissingMod(): Promise<void> {
@@ -270,10 +270,10 @@ describe("mods.inspect", function describeModsInspect(): void {
     context.appOrigin = OTHER_APP_ORIGIN;
     context.readSiteDecisions = readCoversAllow;
 
-    const inspection = await inspect(context, { mod: SAMPLE_MOD_SOURCE });
+    const inspection = await inspect(context, { mod: BOOK_LIST_MOD_SOURCE });
 
     expect(inspection).toMatchObject({
-      permissions: { granted: [SAMPLE_COVERS_PERMISSION], denied: [] },
+      permissions: { granted: [BOOK_LIST_COVERS_PERMISSION], denied: [] },
     });
   });
 
@@ -282,7 +282,7 @@ describe("mods.inspect", function describeModsInspect(): void {
     context.grants = { granted: [], denied: [buildOpenPermission("*")] };
 
     const error = await catchMethodError(
-      inspect(context, { mod: SAMPLE_MOD_REFERENCE }),
+      inspect(context, { mod: BOOK_LIST_MOD_REFERENCE }),
     );
 
     expect(error.code).toBe(PERMISSION_DENIED);
@@ -321,7 +321,7 @@ describe("mods.open", function describeModsOpen(): void {
 
     const result = await open(context, {
       mod: "mod_viewer",
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
       params: { target: VIEWER_TARGET },
     });
 
@@ -329,7 +329,7 @@ describe("mods.open", function describeModsOpen(): void {
     expect(openLinkSpy).toHaveBeenCalledExactlyOnceWith(
       {
         mod: "mod_viewer",
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
         tile: null,
         params: { target: VIEWER_TARGET },
       },
@@ -340,10 +340,15 @@ describe("mods.open", function describeModsOpen(): void {
   it("defaults the collection and the tile to null, the params to {} and replace to false", async function defaultsLink(): Promise<void> {
     const { context, openLinkSpy } = buildSpiedContext(["*"]);
 
-    await open(context, { mod: SAMPLE_MOD_REFERENCE });
+    await open(context, { mod: BOOK_LIST_MOD_REFERENCE });
 
     expect(openLinkSpy).toHaveBeenCalledExactlyOnceWith(
-      { mod: SAMPLE_MOD_REFERENCE, collection: null, tile: null, params: {} },
+      {
+        mod: BOOK_LIST_MOD_REFERENCE,
+        collection: null,
+        tile: null,
+        params: {},
+      },
       { replace: false },
     );
   });
@@ -354,7 +359,7 @@ describe("mods.open", function describeModsOpen(): void {
     const result = await open(context, {
       mod: "tile_viewer",
       tile: "https://example.org/fixtures/tiles/books/kallocain.md",
-      params: { from: SAMPLE_COLLECTION_SOURCE },
+      params: { from: BOOKS_COLLECTION_SOURCE },
     });
 
     expect(result).toBeNull();
@@ -363,7 +368,7 @@ describe("mods.open", function describeModsOpen(): void {
         mod: "tile_viewer",
         collection: null,
         tile: "https://example.org/fixtures/tiles/books/kallocain.md",
-        params: { from: SAMPLE_COLLECTION_SOURCE },
+        params: { from: BOOKS_COLLECTION_SOURCE },
       },
       { replace: false },
     );
@@ -395,7 +400,7 @@ describe("mods.open", function describeModsOpen(): void {
     const error = await catchMethodError(
       open(context, {
         mod: "tile_viewer",
-        collection: SAMPLE_COLLECTION_REFERENCE,
+        collection: BOOKS_COLLECTION_REFERENCE,
         tile: "./a.md",
       }),
     );
@@ -512,7 +517,7 @@ describe("mods.open", function describeModsOpen(): void {
     const { context, openLinkSpy } = buildSpiedContext(["*"]);
 
     const error = await catchMethodError(
-      open(context, { collection: SAMPLE_COLLECTION_REFERENCE }),
+      open(context, { collection: BOOKS_COLLECTION_REFERENCE }),
     );
 
     expect(error.code).toBe(INVALID_PARAMS);
@@ -605,16 +610,16 @@ describe("Check a mod", function describeCheckMod(): void {
     const { context, checkSpy } = buildCheckingContext(["*"]);
 
     const report = await check(context, {
-      mod: SAMPLE_MOD_REFERENCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
     });
 
     expect(checkSpy).toHaveBeenCalledExactlyOnceWith({
-      source: SAMPLE_MOD_SOURCE,
-      collection: SAMPLE_COLLECTION_REFERENCE,
+      source: BOOK_LIST_MOD_SOURCE,
+      collection: BOOKS_COLLECTION_REFERENCE,
     });
     expect(report).toEqual({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       mosaic: null,
       status: "pass",
       mountChecked: true,
@@ -627,10 +632,10 @@ describe("Check a mod", function describeCheckMod(): void {
   it("defaults the collection to null", async function defaultsCollection(): Promise<void> {
     const { context, checkSpy } = buildCheckingContext(["*"]);
 
-    await check(context, { mod: SAMPLE_MOD_REFERENCE, collection: null });
+    await check(context, { mod: BOOK_LIST_MOD_REFERENCE, collection: null });
 
     expect(checkSpy).toHaveBeenCalledExactlyOnceWith({
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       collection: null,
     });
   });
@@ -655,7 +660,7 @@ describe("Check requests follow the inspect rules", function describeCheckRules(
     const { context } = buildCheckingContext(["*"], false);
 
     const error = await catchMethodError(
-      check(context, { mod: SAMPLE_MOD_REFERENCE }),
+      check(context, { mod: BOOK_LIST_MOD_REFERENCE }),
     );
 
     expect(error.code).toBe(PERMISSION_DENIED);
@@ -692,10 +697,10 @@ describe("Check requests follow the inspect rules", function describeCheckRules(
     const { context, checkSpy } = buildCheckingContext(["*"]);
 
     const emptyError = await catchMethodError(
-      check(context, { mod: SAMPLE_MOD_REFERENCE, collection: "" }),
+      check(context, { mod: BOOK_LIST_MOD_REFERENCE, collection: "" }),
     );
     const numberError = await catchMethodError(
-      check(context, { mod: SAMPLE_MOD_REFERENCE, collection: 3 }),
+      check(context, { mod: BOOK_LIST_MOD_REFERENCE, collection: 3 }),
     );
 
     for (const error of [emptyError, numberError]) {

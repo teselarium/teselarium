@@ -59,7 +59,7 @@ describe("buildModChoice", function describeBuildModChoice(): void {
     });
   });
 
-  it("Book List on the laureates' map data: the mosaic becomes sites", function keepsMosaicAsSites(): void {
+  it("Another mod on the mosaic's collection: the mosaic becomes sites", function keepsMosaicAsSites(): void {
     expect(buildModChoice(MOSAIC_LINK, BOOK_MOD)).toEqual({
       mod: BOOK_MOD,
       collection: LAUREATES,

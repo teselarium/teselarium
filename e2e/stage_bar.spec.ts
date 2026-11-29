@@ -1,11 +1,5 @@
-import { expect, test } from "@playwright/test";
-import type {
-  Frame,
-  FrameLocator,
-  Locator,
-  Page,
-  Request,
-} from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
+import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 import {
   buildProbeFiles,
   COVER_HOST,
@@ -44,11 +38,23 @@ import {
   LABELS_MOSAIC_HASH,
   LABELS_MOSAIC_PATH,
   LABELS_MOSAIC_TITLE,
+  LONG_COLLECTION_RUN_HASH,
+  LONG_MOD_TITLE,
+  LONG_MOSAIC_HASH,
+  LONG_MOSAIC_TITLE,
+  NOTES_COLLECTION_RUN_HASH,
+  NOTES_TITLE,
   openProbe,
   openTypedProbe,
+  PINNED_MOSAIC_ALIAS,
+  PINNED_MOSAIC_HASH,
+  PINNED_MOSAIC_TITLE,
+  PINS_TITLE,
   PROBE_LINK,
+  serveTestCatalog,
   serveTilesMod,
   TILES_COLLECTION_RUN_HASH,
+  TILES_COLLECTION_TITLE,
   TILES_TITLE,
   TILES_VERSION,
 } from "./test_mods.ts";
@@ -58,10 +64,7 @@ import {
   sectionItem,
   sidebarHeadingRow,
 } from "./app_layout.ts";
-import {
-  HOME_MOD_PREVIEW_URL,
-  TEST_CATALOG_PREVIEW_URL,
-} from "./app_servers.ts";
+import { HOME_MOD_PREVIEW_URL, PREVIEW_URL } from "./app_servers.ts";
 import {
   MINIMUM_TEXT_CONTRAST,
   readContrastRatio,
@@ -304,7 +307,7 @@ async function readLabelOffset(item: Locator): Promise<number> {
 }
 
 test.describe("One-row stage bar", function describeLayout(): void {
-  test("Sample mod with its collection", async function ordersItems({
+  test("Mod with its collection", async function ordersItems({
     page,
   }): Promise<void> {
     const files = buildTypedProbeFiles();
@@ -594,35 +597,28 @@ test.describe("Details page", function describeDetails(): void {
     page,
     context,
   }): Promise<void> {
-    await page.goto(NOBEL_MAP_MOSAIC_LINK);
-    const mosaicSource = new URL(
-      "./samples/mosaics/nobel_laureates_map.yaml",
-      page.url(),
-    ).href;
+    // On the context, so the viewer's new tab is served the mosaic too.
+    await serveTilesMod(context, buildLabelsMosaicFiles());
+    await page.goto(`/${LABELS_MOSAIC_HASH}`);
+    await waitForProbe(await findModFrame(page, TILES_TITLE));
+    const mosaicSource = new URL(LABELS_MOSAIC_PATH, page.url()).href;
     const viewerLink = new URL(
       `#/run?mod=mosaic_viewer&target=${encodeURIComponent(mosaicSource)}`,
       page.url(),
     ).href;
-    await stageBar(page)
-      .getByRole("button", { name: `Mosaic: ${MAP_MOSAIC_TITLE}` })
-      .click();
-    await detailsButton(page).click();
-
-    const open = detailsSection(page).getByRole("link", {
-      name: "Open mosaic in the mosaic viewer",
-    });
-    await expect(open).toHaveAttribute("href", viewerLink);
-    await expect(open).toHaveAttribute("target", "_blank");
-    await expect(open).toHaveAttribute("rel", "noopener noreferrer");
+    await openMosaicDetails(page);
     const viewerPagePromise = context.waitForEvent("page");
-    await open.click();
-    const viewerPage = await viewerPagePromise;
 
+    await detailsSection(page)
+      .getByRole("link", { name: "Open mosaic in the mosaic viewer" })
+      .click();
+
+    const viewerPage = await viewerPagePromise;
     await expect(viewerPage).toHaveURL(viewerLink);
     await expect(
       viewerPage
         .frameLocator('iframe[title="Mosaic Viewer"]')
-        .getByRole("heading", { name: MAP_MOSAIC_TITLE }),
+        .getByRole("heading", { name: LABELS_MOSAIC_TITLE }),
     ).toBeVisible();
   });
 
@@ -1149,15 +1145,15 @@ test.describe("Messages from the mod in the stage bar", function describeModMess
 });
 
 /*
- * The swap flows and the width ladder run on the e2e build whose catalog
- * lists the tiles mod and the labels mosaic. The typed probe and its notes
+ * The swap flows and the width ladder run on the test catalog, which lists
+ * the tiles mod and the labels mosaic. The typed probe and its notes
  * are recently used, so the lists also offer them, marked with the ring.
  */
 
-/** The typed probe's mod file and its notes collection, on the test catalog's origin. */
-const PROBE_SOURCE = `${TEST_CATALOG_PREVIEW_URL}/test-mods/probe/mod_conf.yaml`;
-const NOTES_SOURCE = `${TEST_CATALOG_PREVIEW_URL}/test-mods/collection.yaml`;
-const LABELS_MOSAIC_SOURCE = `${TEST_CATALOG_PREVIEW_URL}${LABELS_MOSAIC_PATH}`;
+/** The typed probe's mod file and its notes collection, on the app's origin. */
+const PROBE_SOURCE = `${PREVIEW_URL}/test-mods/probe/mod_conf.yaml`;
+const NOTES_SOURCE = `${PREVIEW_URL}/test-mods/collection.yaml`;
+const LABELS_MOSAIC_SOURCE = `${PREVIEW_URL}${LABELS_MOSAIC_PATH}`;
 
 /** Runs in the page before the app: the typed probe and its notes are recently used. */
 function storeRecentProbe(sources: { mod: string; collection: string }): void {
@@ -1199,7 +1195,7 @@ async function openSwapMosaic(
     collection: NOTES_SOURCE,
   });
   await serveTilesMod(page, files);
-  await page.goto(`${TEST_CATALOG_PREVIEW_URL}/${LABELS_MOSAIC_HASH}`);
+  await page.goto(`${PREVIEW_URL}/${LABELS_MOSAIC_HASH}`);
   await waitForProbe(await findModFrame(page, TILES_TITLE));
 }
 
@@ -1232,7 +1228,7 @@ async function swapToProbe(page: Page): Promise<void> {
 }
 
 test.describe("Swapping combinations", function describeSwaps(): void {
-  test("Book List on the laureates' map data", async function swapsMod({
+  test("Another mod on the mosaic's collection", async function swapsMod({
     page,
   }): Promise<void> {
     await openSwapMosaic(page);
@@ -1247,7 +1243,7 @@ test.describe("Swapping combinations", function describeSwaps(): void {
     await expect(capsule(page, "Mosaic: Unsaved combination")).toBeVisible();
   });
 
-  test("Kept covers, then Stop using them", async function keepsSites({
+  test("Kept sites, then Stop using them", async function keepsSites({
     page,
   }): Promise<void> {
     await openSwapMosaic(page);
@@ -1482,14 +1478,6 @@ test.describe("Each capsule opens a list", function describeListPlace(): void {
   });
 });
 
-/** A Flashcards sandbox on the laureates, from a run link of the vanilla app's samples. */
-const FLASHCARDS_LAUREATES_LINK =
-  "/#/run?mod=./samples/mods/flashcards&collection=./samples/tiles/literature_nobel_laureates/collection.yaml";
-const BOOKS_MOSAIC_LINK =
-  "/#/run?mosaic=./samples/mosaics/nobel_books_list.yaml";
-const LAUREATES_TITLE = "Nobel Prize in Literature laureates";
-const MAP_MOSAIC_TITLE = "Nobel laureates on the map";
-
 function openList(page: Page): Locator {
   return page.locator("[data-slot=popover-content]");
 }
@@ -1505,11 +1493,28 @@ async function readOptionTitles(page: Page): Promise<string[]> {
     .allTextContents();
 }
 
-async function openSampleSandbox(page: Page, link: string): Promise<void> {
-  await page.goto(link);
-  await expect(
-    stageBar(page).getByRole("button", { name: /^Collection: / }),
-  ).toBeVisible();
+/**
+ * Serves the test catalog's entries, opens the app at `hash` and waits for
+ * the frame titled `frameTitle`.
+ */
+async function openCatalogSandbox(
+  page: Page,
+  hash: string,
+  frameTitle: string,
+): Promise<void> {
+  await serveTestCatalog(page);
+  await page.goto(`/${hash}`);
+  await waitForProbe(await findModFrame(page, frameTitle));
+}
+
+/** Opens the notes mod on Three items, a pair no mosaic saves. */
+async function openNotesSandbox(page: Page): Promise<void> {
+  await openCatalogSandbox(page, NOTES_COLLECTION_RUN_HASH, NOTES_TITLE);
+}
+
+/** Opens Pinned items, the mosaic of the pins mod on Three items, with an alias. */
+async function openPinnedMosaic(page: Page): Promise<void> {
+  await openCatalogSandbox(page, PINNED_MOSAIC_HASH, PINS_TITLE);
 }
 
 async function openModList(page: Page): Promise<void> {
@@ -1518,9 +1523,6 @@ async function openModList(page: Page): Promise<void> {
     .click();
   await expect(page.getByRole("combobox")).toBeFocused();
 }
-
-const NOBEL_MAP_MOSAIC_LINK =
-  "/#/run?mosaic=./samples/mosaics/nobel_laureates_map.yaml";
 
 /** The computed colors of a highlighted row's alias and background, and of `--tes-accent-foreground`. */
 interface HighlightColors {
@@ -1562,28 +1564,26 @@ async function readAliasContrast(alias: Locator): Promise<number> {
   return readContrastRatio(colors.aliasColor, colors.rowBackground);
 }
 
-/** Opens the Nobel map mosaic's list, with its own row highlighted, and checks its aliases' colors. */
+/** Opens Pinned items' list, with its own row highlighted, and checks its alias's colors. */
 async function expectReadableAliases(page: Page): Promise<void> {
-  await page.goto(NOBEL_MAP_MOSAIC_LINK);
+  await openPinnedMosaic(page);
   await stageBar(page)
-    .getByRole("button", { name: `Mosaic: ${MAP_MOSAIC_TITLE}` })
+    .getByRole("button", { name: `Mosaic: ${PINNED_MOSAIC_TITLE}` })
     .click();
   // The mosaic's own row is the current one: other rows can name it too.
   const row = openList(page).locator('[cmdk-item][aria-current="true"]');
-  await expect(row).toContainText(MAP_MOSAIC_TITLE);
+  await expect(row).toContainText(PINNED_MOSAIC_TITLE);
   await expect(row).toHaveAttribute("aria-selected", "true");
-  await expect(row.locator("[data-column=score]")).toHaveText("17/17");
+  await expect(row.locator("[data-column=score]")).toHaveText("3/3");
   // The pointer highlights the row too, and stops the list's settling, so its rows stay.
   await row.hover();
   await expect(row).toHaveAttribute("aria-selected", "true");
 
-  for (const aliasText of ["title <- name", "country <- birth_country"]) {
-    const alias = row.getByText(aliasText, { exact: true });
-    await expect.poll(readAliasMatchesAccent.bind(undefined, alias)).toBe(true);
-    await expect
-      .poll(readAliasContrast.bind(undefined, alias))
-      .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
-  }
+  const alias = row.getByText(PINNED_MOSAIC_ALIAS, { exact: true });
+  await expect.poll(readAliasMatchesAccent.bind(undefined, alias)).toBe(true);
+  await expect
+    .poll(readAliasContrast.bind(undefined, alias))
+    .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
 }
 
 test.describe("Combination lists", function describeCombinationLists(): void {
@@ -1606,176 +1606,83 @@ test.describe("Combination lists", function describeCombinationLists(): void {
   test("Default order and columns", async function ordersEntries({
     page,
   }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
+    await openPinnedMosaic(page);
 
     await openModList(page);
 
-    await expect
-      .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Country Map", "Book List", "Flashcards"]);
-    const flashcards = listOption(page, "Flashcards");
-    await expect(
-      flashcards.getByRole("img", { name: "Current" }),
-    ).toBeVisible();
-    await expect(flashcards).toHaveAttribute("aria-current", "true");
-    await expect(flashcards).toHaveAttribute("aria-selected", "true");
-    const countryMap = listOption(page, "Country Map");
-    await expect(
-      countryMap.getByRole("img", { name: "1 mosaic" }),
-    ).toBeVisible();
-    await expect(countryMap.locator("[data-column=score]")).toHaveText("17/17");
-    const countryTitle = await readBox(
-      countryMap.locator("[data-column=title]"),
-    );
-    const flashcardsTitle = await readBox(
-      flashcards.locator("[data-column=title]"),
-    );
-    expect(countryTitle.x).toBe(flashcardsTitle.x);
-    const countryScore = await readBox(
-      countryMap.locator("[data-column=score]"),
-    );
-    const flashcardsScore = await readBox(
-      flashcards.locator("[data-column=score]"),
-    );
-    expect(countryScore.x + countryScore.width).toBe(
-      flashcardsScore.x + flashcardsScore.width,
-    );
-  });
-
-  test("Country Map's page: its mosaic with aliases, then Without a mosaic", async function opensCountryMapPage({
-    page,
-  }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
-    await openModList(page);
-
-    await listOption(page, "Country Map").click();
-
-    await expect(
-      openList(page).getByRole("option", { name: "Back to Country Map" }),
-    ).toBeVisible();
-    await expect(
-      listOption(page, MAP_MOSAIC_TITLE).locator("[data-column=score]"),
-    ).toHaveText("17/17");
-    await expect(
-      listOption(page, "Without a mosaic").locator("[data-column=score]"),
-    ).toHaveText("0/17");
-
-    await listOption(page, MAP_MOSAIC_TITLE).click();
-
-    await expect(
-      stageBar(page).getByRole("button", {
-        name: `Mosaic: ${MAP_MOSAIC_TITLE}`,
-      }),
-    ).toBeVisible();
-  });
-
-  test("Without a mosaic: Country Map with the laureates, and no mosaic", async function choosesWithoutMosaic({
-    page,
-  }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
-    await openModList(page);
-    await listOption(page, "Country Map").click();
-
-    await listOption(page, "Without a mosaic").click();
-
-    await expect(
-      stageBar(page).getByRole("button", { name: /^Mod: Country Map/ }),
-    ).toBeVisible();
-    const params = readRunParams(page);
-    expect(params.get("mosaic")).toBeNull();
-    expect(params.get("collection")).toContain("literature_nobel_laureates");
-  });
-
-  test("Search through mosaics: laureates on", async function searchesMosaics({
-    page,
-  }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
-    await openModList(page);
-
-    await page.keyboard.type("laureates on");
-
-    await expect
-      .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Country Map"]);
-    const countryMap = listOption(page, "Country Map");
-    await expect(countryMap).toContainText(MAP_MOSAIC_TITLE);
-    await expect(
-      countryMap.getByRole("img", { name: "1 of 1 mosaics match" }),
-    ).toBeVisible();
-    await countryMap.click();
-    await expect(page.getByRole("combobox")).toHaveValue("laureates on");
-    await expect(listOption(page, "Without a mosaic")).toHaveCount(0);
+    // Pins is current and has one mosaic, Notes has neither.
+    const pins = listOption(page, PINS_TITLE);
+    const notes = listOption(page, NOTES_TITLE);
+    await expect(pins.getByRole("img", { name: "1 mosaic" })).toBeVisible();
+    await expect(pins.locator("[data-column=score]")).toHaveText("3/3");
+    await expect(notes.locator("[data-column=score]")).toHaveText("1/3");
+    // The list zooms in as it opens, so its boxes are read once it settled,
+    // unrounded, so both edges are compared as drawn.
+    await openList(page).evaluate(finishAnimations);
+    const pinsTitle = await pins
+      .locator("[data-column=title]")
+      .evaluate(readElementBox);
+    const notesTitle = await notes
+      .locator("[data-column=title]")
+      .evaluate(readElementBox);
+    expect(pinsTitle.left).toBeCloseTo(notesTitle.left, 1);
+    const pinsScore = await pins
+      .locator("[data-column=score]")
+      .evaluate(readElementBox);
+    const notesScore = await notes
+      .locator("[data-column=score]")
+      .evaluate(readElementBox);
+    expect(pinsScore.right).toBeCloseTo(notesScore.right, 1);
   });
 
   test("Sort by Name: kept for the next sandbox, reset by a reload", async function keepsSort({
     page,
   }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
+    await openNotesSandbox(page);
     await openModList(page);
     await page.getByRole("button", { name: "Sort" }).click();
     await page.getByRole("menuitemradio", { name: "Name" }).click();
-    await expect
-      .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Book List", "Country Map", "Flashcards"]);
 
-    await listOption(page, "Book List").click();
+    await listOption(page, TILES_TITLE).click();
     await expect(openList(page)).toHaveCount(0);
     await expect(
-      stageBar(page).getByRole("button", { name: /^Mod: Book List/ }),
+      stageBar(page).getByRole("button", { name: `Mod: ${TILES_TITLE}` }),
     ).toBeVisible();
     await openModList(page);
     await expect
       .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Book List", "Country Map", "Flashcards"]);
+      .toEqual([NOTES_TITLE, PINS_TITLE, TILES_TITLE]);
 
     await page.reload();
     await openModList(page);
+    // Mosaics first: Pins has Pinned items with Three items.
     await expect
       .poll(readOptionTitles.bind(undefined, page))
-      .toEqual(["Country Map", "Book List", "Flashcards"]);
+      .toEqual([PINS_TITLE, NOTES_TITLE, TILES_TITLE]);
   });
 
   test("Tried combination in the mosaic list after a reload", async function listsTriedCombination({
     page,
   }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
+    await openNotesSandbox(page);
     await expect.poll(readStoredCombinationCount.bind(undefined, page)).toBe(1);
-    await page.goto(BOOKS_MOSAIC_LINK);
+    await page.goto(`/${PINNED_MOSAIC_HASH}`);
     await page.reload();
-    await expect(
-      stageBar(page).getByRole("button", {
-        name: "Mosaic: Books by Nobel laureates",
-      }),
-    ).toBeVisible();
+    const mosaicCapsule = stageBar(page).getByRole("button", {
+      name: `Mosaic: ${PINNED_MOSAIC_TITLE}`,
+    });
+    await expect(mosaicCapsule).toBeVisible();
 
-    await stageBar(page)
-      .getByRole("button", { name: "Mosaic: Books by Nobel laureates" })
-      .click();
+    await mosaicCapsule.click();
 
-    const tried = listOption(page, `Flashcards + ${LAUREATES_TITLE}`);
+    const tried = listOption(
+      page,
+      `${NOTES_TITLE} + ${TILES_COLLECTION_TITLE}`,
+    );
     await expect(tried).toContainText("Unsaved combination");
     await expect(
       tried.getByRole("img", { name: "Tried recently, not saved in the app" }),
     ).toBeVisible();
-  });
-
-  test("Hovering the mod capsule requests the tile type files", async function measuresOnHover({
-    page,
-  }): Promise<void> {
-    const requested: string[] = [];
-    page.on("request", recordRequest.bind(undefined, requested));
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
-    await expect(
-      stageBar(page).getByRole("button", { name: /^Mod: Flashcards/ }),
-    ).toBeVisible();
-    expect(hasCountryTypeFile(requested)).toBe(false);
-
-    await stageBar(page)
-      .getByRole("button", { name: /^Mod: / })
-      .hover();
-
-    await expect.poll(hasCountryTypeFile.bind(undefined, requested)).toBe(true);
-    await expect(openList(page)).toHaveCount(0);
   });
 });
 
@@ -1790,23 +1697,6 @@ function readCombinationCount(): number {
 /** How many tried combinations the app stored as recently used. */
 function readStoredCombinationCount(page: Page): Promise<number> {
   return page.evaluate(readCombinationCount);
-}
-
-function recordRequest(requested: string[], request: Request): void {
-  requested.push(request.url());
-}
-
-function isCountryTypeFile(url: string): boolean {
-  return url.endsWith("/samples/mods/country_map/country_tile_type.md");
-}
-
-function hasCountryTypeFile(requested: readonly string[]): boolean {
-  for (const url of requested) {
-    if (isCountryTypeFile(url)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** The messages button of a narrow bar, whose accessible name starts with `Messages: `. */
@@ -1888,8 +1778,8 @@ test.describe("Narrow stage bar", function describeNarrowBar(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await page.goto(NOBEL_MAP_MOSAIC_LINK);
-    const folded = capsule(page, `Combination: ${MAP_MOSAIC_TITLE}`);
+    await openLongMosaic(page);
+    const folded = capsule(page, `Combination: ${LONG_MOSAIC_TITLE}`);
     await expect(folded).toBeVisible();
 
     const box = await folded.evaluate(readElementBox);
@@ -1897,7 +1787,7 @@ test.describe("Narrow stage bar", function describeNarrowBar(): void {
     expect(box.width).toBeGreaterThanOrEqual(80);
     const title = folded.locator("span").first();
     await expect(title).toBeVisible();
-    await expect(title).toHaveText(MAP_MOSAIC_TITLE);
+    await expect(title).toHaveText(LONG_MOSAIC_TITLE);
     // Beside the edit button, the start of the title: about two characters.
     expect((await title.evaluate(readElementBox)).width).toBeGreaterThanOrEqual(
       16,
@@ -2052,12 +1942,12 @@ test.describe("Narrow stage bar", function describeNarrowBar(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize(DESKTOP_VIEWPORT);
-    await page.goto(NOBEL_MAP_MOSAIC_LINK);
-    const mosaicCapsule = capsule(page, `Mosaic: ${MAP_MOSAIC_TITLE}`);
+    await openLongMosaic(page);
+    const mosaicCapsule = capsule(page, `Mosaic: ${LONG_MOSAIC_TITLE}`);
     await expect(mosaicCapsule).toBeVisible();
 
-    // Beside the edit button the capsules have to shrink, and still fit: they fold at about 594px.
-    await setBarContentWidth(page, 630);
+    // Beside the edit button the capsules have to shrink, and still fit.
+    await setBarContentWidth(page, await readNarrowestUnfoldedWidth(page));
 
     await expect(mosaicCapsule).toBeVisible();
     await expect(capsule(page, /^Collection: /)).toBeVisible();
@@ -2068,12 +1958,16 @@ test.describe("Narrow stage bar", function describeNarrowBar(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize(DESKTOP_VIEWPORT);
-    await page.goto(NOBEL_MAP_MOSAIC_LINK);
-    const folded = capsule(page, `Combination: ${MAP_MOSAIC_TITLE}`);
-    const mosaicCapsule = capsule(page, `Mosaic: ${MAP_MOSAIC_TITLE}`);
+    await openLongMosaic(page);
+    const folded = capsule(page, `Combination: ${LONG_MOSAIC_TITLE}`);
+    const mosaicCapsule = capsule(page, `Mosaic: ${LONG_MOSAIC_TITLE}`);
     await expect(mosaicCapsule).toBeVisible();
+    const foldWidth = await readNarrowestUnfoldedWidth(page);
+    const tooNarrow = foldWidth - FOLD_SEARCH_STEP;
+    // The bar folds here because the capsules do not fit, not because it is narrow.
+    expect(tooNarrow).toBeGreaterThanOrEqual(NARROW_BAR_WIDTH);
 
-    await setBarContentWidth(page, 500);
+    await setBarContentWidth(page, tooNarrow);
     await expect(folded).toBeVisible();
     await expect(mosaicCapsule).toBeHidden();
     await expect(messagesButton(page)).toBeVisible();
@@ -2081,7 +1975,7 @@ test.describe("Narrow stage bar", function describeNarrowBar(): void {
     expect(await stageBar(page).evaluate(listBrokenBarItems)).toEqual([]);
 
     // Around where the capsules stop fitting, nothing overlaps, folded or not.
-    for (const width of [540, 560, 580, 600, 620, 640]) {
+    for (let width = foldWidth - 40; width <= foldWidth + 40; width += 20) {
       await setBarContentWidth(page, width);
       // The bar folds on its next frame: the check waits for it.
       await expect.poll(readBrokenBarItems.bind(undefined, page)).toEqual([]);
@@ -2097,6 +1991,57 @@ test.describe("Narrow stage bar", function describeNarrowBar(): void {
     expect(await stageBar(page).evaluate(listBrokenBarItems)).toEqual([]);
   });
 });
+
+/** The bar's width under which it is narrow, whether its capsules fit or not. */
+const NARROW_BAR_WIDTH = 480;
+
+/** The step, in pixels, of the search for the width where the capsules stop fitting. */
+const FOLD_SEARCH_STEP = 4;
+
+/** The widest bar the search for the fold starts from: the capsules always fit there. */
+const FOLD_SEARCH_START = 900;
+
+/** Runs in the page: resolves after two animation frames, once the bar has folded or unfolded. */
+async function waitTwoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) {
+    await new Promise(requestAnimationFrame);
+  }
+}
+
+/** Whether the bar shows its folded capsule once its content is `width` pixels wide. */
+async function foldsAt(page: Page, width: number): Promise<boolean> {
+  await setBarContentWidth(page, width);
+  await page.evaluate(waitTwoFrames);
+  const isFolded = await capsule(page, /^Combination: /).isVisible();
+  return isFolded;
+}
+
+/**
+ * The narrowest content width, in steps of `FOLD_SEARCH_STEP`, at which the
+ * bar still shows its capsules, read from the bar as it narrows, so the
+ * tests need no width that depends on the titles or the bar's items.
+ */
+async function readNarrowestUnfoldedWidth(page: Page): Promise<number> {
+  for (
+    let width = FOLD_SEARCH_START;
+    width >= NARROW_BAR_WIDTH;
+    width -= FOLD_SEARCH_STEP
+  ) {
+    if (await foldsAt(page, width)) {
+      const narrowestWidth = width + FOLD_SEARCH_STEP;
+      await setBarContentWidth(page, narrowestWidth);
+      return narrowestWidth;
+    }
+  }
+  throw new Error(
+    `Expected the stage bar to fold between ${FOLD_SEARCH_START}px and ${NARROW_BAR_WIDTH}px`,
+  );
+}
+
+/** Opens the long-titled mosaic of the test catalog. */
+async function openLongMosaic(page: Page): Promise<void> {
+  await openCatalogSandbox(page, LONG_MOSAIC_HASH, LONG_MOD_TITLE);
+}
 
 function readBrokenBarItems(page: Page): Promise<string[]> {
   return stageBar(page).evaluate(listBrokenBarItems);
@@ -2177,13 +2122,6 @@ function mosaicViewerFrame(page: Page): FrameLocator {
   return page.frameLocator('iframe[title="Mosaic Viewer"]');
 }
 
-async function openMosaicList(page: Page): Promise<void> {
-  await stageBar(page)
-    .getByRole("button", { name: /^Mosaic: / })
-    .click();
-  await expect(page.getByRole("combobox")).toBeFocused();
-}
-
 /** The stage bar's edit button, named after what it does. */
 function editButton(page: Page, name: string): Locator {
   return stageBar(page).getByRole("button", { name, exact: true });
@@ -2193,31 +2131,16 @@ test.describe("Edit button of the stage bar", function describeEditButton(): voi
   test("Edit the combination", async function editsCombination({
     page,
   }): Promise<void> {
-    await openSampleSandbox(page, FLASHCARDS_LAUREATES_LINK);
-    await openMosaicList(page);
-    expect((await readOptionTitles(page))[0]).toBe("Unsaved combination");
-    await page.keyboard.press("Escape");
+    await openNotesSandbox(page);
 
     await editButton(page, "Edit as a new mosaic").click();
 
     await expect(
       mosaicViewerFrame(page).getByRole("heading", { level: 1 }),
     ).toHaveText("New mosaic");
-    const params = readRunParams(page);
-    expect(params.get("mod")).toBe("mosaic_viewer");
-    expect(params.get("mode")).toBe("new");
-    expect(params.get("draft_mod")).toMatch(
-      /\/samples\/mods\/flashcards\/mod_conf\.yaml$/,
-    );
-    expect(params.get("draft_collection")).toMatch(
-      /\/samples\/tiles\/literature_nobel_laureates\/collection\.yaml$/,
-    );
-    await expect(
-      mosaicViewerFrame(page).locator('textarea[name="content"]'),
-    ).toHaveValue(/flashcards/);
     await page.goBack();
     await expect(
-      stageBar(page).getByRole("button", { name: "Mod: Flashcards" }),
+      stageBar(page).getByRole("button", { name: `Mod: ${NOTES_TITLE}` }),
     ).toBeVisible();
   });
 
@@ -2240,7 +2163,7 @@ test.describe("Edit button of the stage bar", function describeEditButton(): voi
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await page.goto(FLASHCARDS_LAUREATES_LINK);
+    await openCatalogSandbox(page, LONG_COLLECTION_RUN_HASH, LONG_MOD_TITLE);
     const button = editButton(page, "Edit as a new mosaic");
     await expect(button).toBeVisible();
 
@@ -2316,7 +2239,10 @@ test.describe("More actions on a phone", function describePhoneMenu(): void {
     page,
   }): Promise<void> {
     await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await page.goto(FLASHCARDS_LAUREATES_LINK);
+    // The probe with a collection, so the menu holds "Reload tiles" too.
+    const files = buildTypedProbeFiles();
+    files["collection.yaml"] = buildNoteCollection([]);
+    await openTypedProbe(page, files);
     const first = await openMoreActions(page);
     await first.getByRole("menuitemcheckbox", { name: "Theater mode" }).click();
     await expect(first).toHaveCount(0);

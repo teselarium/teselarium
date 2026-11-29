@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Locator, Page } from "@playwright/test";
 import {
   currentItem,
@@ -16,7 +16,11 @@ import {
   stageBar,
   waitForProbe,
 } from "./mod_routes.ts";
-import { storeTheaterBeforeLoad } from "./layout_probes.ts";
+import {
+  isFullyShown,
+  SMALL_PHONE_VIEWPORT,
+  storeTheaterBeforeLoad,
+} from "./layout_probes.ts";
 import { collectBrowserErrors } from "./browser_errors.ts";
 import { servePage } from "./page_routes.ts";
 import { PROBE_LINK } from "./test_mods.ts";
@@ -25,6 +29,7 @@ import {
   buildThemeProbeFiles,
   DARK_COLORS,
   LIGHT_COLORS,
+  readTokenAs,
 } from "./theme_probes.ts";
 
 /** The computed look of a heading, as a mod and a page are compared. */
@@ -420,26 +425,132 @@ test.describe("Page load failures", function describeFailures(): void {
   });
 });
 
-test.describe("Vanilla pages", function describeVanillaPages(): void {
-  const SHIPPED_PAGES = [
-    { section: "Home", hash: "" },
-    { section: "Guides", hash: "#/guides" },
-    { section: "About", hash: "#/about" },
-  ];
+// The shipped pages are instance content, so only the `@instance-content`
+// run opens them, on the vanilla build.
+test.describe(
+  "Vanilla pages",
+  { tag: "@instance-content" },
+  function describeVanillaPages(): void {
+    const SHIPPED_PAGES = [
+      { section: "Home", hash: "" },
+      { section: "Guides", hash: "#/guides" },
+      { section: "About", hash: "#/about" },
+    ];
 
-  for (const shipped of SHIPPED_PAGES) {
-    test(`Vanilla ${shipped.section}`, async function showsVanillaPage({
+    for (const shipped of SHIPPED_PAGES) {
+      test(`Vanilla ${shipped.section}`, async function showsVanillaPage({
+        page,
+      }): Promise<void> {
+        const browserErrors = collectBrowserErrors(page);
+
+        await page.goto(`/${shipped.hash}`);
+
+        await expect(
+          pageBody(page).getByRole("heading", { level: 1 }),
+        ).toBeVisible();
+        await expect(currentItem(page)).toHaveText(shipped.section);
+        expect(browserErrors).toEqual([]);
+      });
+    }
+  },
+);
+
+/** A page whose link holds a tinted image, as a page links to a site with its mark. */
+const LINKED_MARK_PAGE = [
+  "# Linked mark",
+  "",
+  'The project is on [Repository <img src="../../icons/github.svg" alt="" data-tes-tint>](https://example.org/repository).',
+].join("\n");
+
+/** Serves `LINKED_MARK_PAGE` as the Home page and opens it. */
+async function openLinkedMarkPage(page: Page): Promise<void> {
+  await servePage(page, "home/index", LINKED_MARK_PAGE);
+  await page.goto("/");
+}
+
+/** The tinted image of `LINKED_MARK_PAGE`, drawn in its link's text color. */
+function linkedMark(page: Page): Locator {
+  return pageBody(page).locator("[data-tes-tint]");
+}
+
+/** Runs on an element: the text color it inherits, from its parent. */
+function readParentTextColor(element: Element): string {
+  const parent = element.parentElement;
+  if (parent === null) {
+    throw new Error("Expected the element to have a parent");
+  }
+  return getComputedStyle(parent).color;
+}
+
+function readMaskImage(element: Element): string {
+  return getComputedStyle(element).maskImage;
+}
+
+function markLink(page: Page): Locator {
+  return pageBody(page).getByRole("link", { name: "Repository" });
+}
+
+test.describe("Tinted images in pages", function describeTintedImages(): void {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`Mark in a link follows the text in the ${scheme} color scheme`, async function showsMark({
       page,
     }): Promise<void> {
-      const browserErrors = collectBrowserErrors(page);
+      await page.emulateMedia({ colorScheme: scheme });
+      await openLinkedMarkPage(page);
 
-      await page.goto(`/${shipped.hash}`);
+      const mark = linkedMark(page);
 
-      await expect(
-        pageBody(page).getByRole("heading", { level: 1 }),
-      ).toBeVisible();
-      await expect(currentItem(page)).toHaveText(shipped.section);
-      expect(browserErrors).toEqual([]);
+      await expect(mark).toBeVisible();
+      expect(await mark.evaluate(readMaskImage)).toContain("icons/github.svg");
+      const textColor = await mark.evaluate(readParentTextColor);
+      expect(await mark.evaluate(readBackgroundColor)).toBe(textColor);
+      // Inside its link, the mark's text is the link's, in this scheme.
+      expect(textColor).toBe(
+        await page.evaluate(readTokenAs, ["--tes-secondary", "color"]),
+      );
     });
   }
+
+  test("Mark in a link on a phone viewport", async function showsMarkOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await openLinkedMarkPage(page);
+
+    await expect(linkedMark(page)).toBeVisible();
+    expect(await markLink(page).evaluate(isFullyShown)).toBe(true);
+    const mark = await linkedMark(page).boundingBox();
+    expect(mark).not.toBeNull();
+    expect(mark!.x).toBeGreaterThanOrEqual(0);
+    expect(mark!.x + mark!.width).toBeLessThanOrEqual(
+      SMALL_PHONE_VIEWPORT.width,
+    );
+  });
+
+  test("Tinted image in a dark section of a light page", async function tintsInDarkSection({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await servePage(
+      page,
+      "home/index",
+      [
+        "# Tinted",
+        "",
+        '<section data-tes-color-scheme="dark">',
+        "",
+        '<img src="../../icons/github.svg" alt="Mark" data-tes-tint>',
+        "",
+        "</section>",
+      ].join("\n"),
+    );
+
+    await page.goto("/");
+
+    const mark = pageBody(page).getByRole("img", { name: "Mark" });
+    await expect(mark).toBeVisible();
+    expect(await mark.evaluate(readBackgroundColor)).toBe(
+      DARK_COLORS.foreground.computed,
+    );
+  });
 });

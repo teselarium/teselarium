@@ -234,7 +234,7 @@ describe("buildModListRows", function describeBuildModListRows(): void {
     expect(findRow(rows.entries, BOOK_LIST).mark).toBeNull();
   });
 
-  it("Open Country Map's page: its mosaic with aliases, then Without a mosaic without them", function buildsPage(): void {
+  it("Open a mod's page: its mosaic with aliases, then Without a mosaic without them", function buildsPage(): void {
     const { inputs, choose } = buildInputs(
       buildFlashcardsSandbox(),
       buildSnapshot({
@@ -345,7 +345,7 @@ describe("buildModListRows", function describeBuildModListRows(): void {
 });
 
 describe("buildCollectionListRows", function describeBuildCollectionListRows(): void {
-  it("Badge in the collection list: a sandbox of Country Map without a collection", function marksMosaics(): void {
+  it("Badge in the collection list: a sandbox of a mod without a collection", function marksMosaics(): void {
     const sandbox = buildSandbox(
       buildLink({ mod: COUNTRY_MAP, collection: null }),
       "Country Map",

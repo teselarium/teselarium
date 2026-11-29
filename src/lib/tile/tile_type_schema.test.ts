@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFixtureText, FIXTURES_BASE_URL } from "../../test/sample_files.ts";
+import { readFixtureText, FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import { parseMarkdown } from "../files/index.ts";
 import type { Metadata, ParsedMarkdown, YamlMapping } from "../files/index.ts";
 import { TileTypeError } from "./tile_errors.ts";
@@ -33,7 +33,7 @@ function buildTypeErrorMessage(reason: string): string {
 }
 
 describe("readTileTypeSchema", function describeReadTileTypeSchema(): void {
-  it("reads the sample book type", function readsBookType(): void {
+  it("reads the book fixture type", function readsBookType(): void {
     const parsedBookType = parseMarkdown({
       source: BOOK_TYPE_URL,
       content: readFixtureText("types/book.md"),

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_RUN_HASH,
-  SAMPLE_VIEWER_RUN_HASH,
-} from "../../../test/sample_mods.ts";
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOK_LIST_RUN_HASH,
+  BOOK_LIST_VIEWER_RUN_HASH,
+} from "../../../test/fixture_mods.ts";
 import type { RunLink } from "../engine/index.ts";
 import {
   buildPageHash,
@@ -45,13 +45,13 @@ const HOME_PAGE_ROUTE = {
 
 describe("readStageRoute", function describeReadStageRoute(): void {
   it("keeps the hash and the link of a run link", function readsRunLink(): void {
-    const hash = `${SAMPLE_RUN_HASH}&extra=1`;
+    const hash = `${BOOK_LIST_RUN_HASH}&extra=1`;
 
     expect(readStageRoute(hash, PAGE_ROUTING)).toEqual({
       kind: "sandbox",
       hash,
       link: {
-        mod: SAMPLE_MOD_REFERENCE,
+        mod: BOOK_LIST_MOD_REFERENCE,
         collection: null,
         tile: null,
         params: { extra: "1" },
@@ -175,7 +175,7 @@ describe("findLinkSection", function describeFindLinkSection(): void {
 
   it("Link to another mod", function findsNone(): void {
     const otherLinks: RunLink[] = [
-      { mod: SAMPLE_MOD_REFERENCE, collection: null, params: {} },
+      { mod: BOOK_LIST_MOD_REFERENCE, collection: null, params: {} },
       { mod: "mod_explorer", collection: "./c.yaml", params: {} },
       { mod: "mod_explorer", collection: null, tile: "./a.md", params: {} },
       { mod: "mod_explorer", collection: null, params: { from: "home" } },
@@ -193,12 +193,12 @@ describe("routeForLink", function describeRouteForLink(): void {
     const link = {
       mod: "mod_viewer",
       collection: null,
-      params: { target: SAMPLE_MOD_SOURCE },
+      params: { target: BOOK_LIST_MOD_SOURCE },
     };
 
     expect(routeForLink(link)).toEqual({
       kind: "sandbox",
-      hash: SAMPLE_VIEWER_RUN_HASH,
+      hash: BOOK_LIST_VIEWER_RUN_HASH,
       link,
       isHomeMod: false,
     });

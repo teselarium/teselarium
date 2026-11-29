@@ -12,7 +12,7 @@ import {
   serveAppOriginMod,
   waitForProbe,
 } from "./mod_routes.ts";
-import type { CheckTestResult, ModFiles } from "./mod_routes.ts";
+import type { CheckTestResult, ModFiles, RouteHost } from "./mod_routes.ts";
 
 /*
  * The mods the e2e tests own, so the tests of the engine, the stage, the
@@ -121,8 +121,8 @@ export async function openTypedProbe(
 /** `tiles`: the tiles mod's folder under `/test-mods/`. */
 const TILES_FOLDER = "tiles";
 
-/** The folder of the tiles mod's files in the repository. */
-const TILES_FILES_URL = new URL("./test_mods/tiles/", import.meta.url);
+/** The folder of the test-owned files in the repository, served at `/test-mods/`. */
+const TEST_MODS_URL = new URL("./test_mods/", import.meta.url);
 
 /** The paths of the files under `folderUrl`, relative to it, subfolders included. */
 function listFilePaths(folderUrl: URL): string[] {
@@ -141,17 +141,27 @@ function listFilePaths(folderUrl: URL): string[] {
 }
 
 /**
+ * The files of `e2e/test_mods/<folder>/`, in the folder `servedFolder/`, for
+ * `serveAppOriginMod`.
+ */
+function readTestModFolder(folder: string, servedFolder: string): ModFiles {
+  const folderUrl = new URL(`${folder}/`, TEST_MODS_URL);
+  const files: ModFiles = {};
+  for (const path of listFilePaths(folderUrl)) {
+    files[`${servedFolder}/${path}`] = readFileSync(
+      new URL(path, folderUrl),
+      "utf8",
+    );
+  }
+  return files;
+}
+
+/**
  * The tiles mod's files in the folder `folder/`, read from
  * `e2e/test_mods/tiles/`, for `serveAppOriginMod`.
  */
 export function buildTilesModFiles(folder: string = TILES_FOLDER): ModFiles {
-  const files: ModFiles = {};
-  for (const path of listFilePaths(TILES_FILES_URL)) {
-    files[`${folder}/${path}`] = readFileSync(
-      new URL(path, TILES_FILES_URL),
-      "utf8",
-    );
-  }
+  const files = readTestModFolder(TILES_FOLDER, folder);
   return files;
 }
 
@@ -268,8 +278,14 @@ export const TILES_RUN_HASH = `#/run?mod=${TILES_MOD_REFERENCE}`;
 /** `#/run?mod=./test-mods/tiles/&collection=./test-mods/tiles/item_collection.yaml`: the tiles mod on its collection of three items. */
 export const TILES_COLLECTION_RUN_HASH = `${TILES_RUN_HASH}&collection=${TILES_COLLECTION_REFERENCE}`;
 
-/** `**\/test-mods/tiles/item_collection.yaml`: the route glob of the tiles mod's collection of three items. */
+/** `**\/test-mods/tiles/item_collection.yaml`: the route glob of the tiles mod's collection of three items, the test catalog's first collection. */
 export const TILES_COLLECTION_GLOB = `**${TILES_COLLECTION_PATH}`;
+
+/** `**\/test-mods/mosaics/labels/collection.yaml`: the route glob of the labels mosaic's collection, the test catalog's second collection. */
+export const LABELS_COLLECTION_GLOB = `**${APP_ORIGIN_MOD_PATH}${LABELS_COLLECTION_FILE}`;
+
+/** `**\/test-mods/mosaics/labels.yaml`: the route glob of the labels mosaic, the test catalog's first mosaic. */
+export const LABELS_MOSAIC_GLOB = `**${LABELS_MOSAIC_PATH}`;
 
 /** The tiles mod's source on the page's origin, e.g. `http://127.0.0.1:4173/test-mods/tiles/mod_conf.yaml`. */
 export function readTilesModSource(page: Page): string {
@@ -302,11 +318,11 @@ export const TILES_TEST_RESULTS: CheckTestResult[] =
  * under `/test-mods/` answers `404 Not Found`. Returns the URLs the route saw.
  */
 export async function serveTilesMod(
-  page: Page,
+  host: RouteHost,
   extraFiles: ModFiles = {},
 ): Promise<string[]> {
-  await routeCovers(page);
-  const seenUrls = await serveAppOriginMod(page, {
+  await routeCovers(host);
+  const seenUrls = await serveAppOriginMod(host, {
     ...buildTilesModFiles(),
     ...extraFiles,
   });
@@ -329,20 +345,111 @@ export async function openTilesMod(
 }
 
 /**
- * Serves the tiles mod, which the catalog of the `e2e-test-catalog` build
- * lists, so its mod explorer at `TEST_CATALOG_PREVIEW_URL` lists `Tiles`.
+ * Serves the tiles mod, which the test catalog of the e2e builds lists, so
+ * the mod explorer lists `Tiles`.
  */
 export async function serveExplorerOfTilesMod(page: Page): Promise<void> {
   await serveTilesMod(page);
 }
 
 /**
- * Serves the tiles mod and the labels mosaic, which the catalog of the
- * `e2e-test-catalog` build lists, so its mosaic explorer at
- * `TEST_CATALOG_PREVIEW_URL` lists the labels mosaic.
+ * Serves the tiles mod and the labels mosaic, which the test catalog of the
+ * e2e builds lists, so the mosaic explorer lists the labels mosaic.
  */
 export async function serveMosaicExplorerOfLabels(page: Page): Promise<void> {
   await serveTilesMod(page, buildLabelsMosaicFiles());
+}
+
+/*
+ * The other entries of the test catalog (src/test/registries/test_instance_catalog.ts),
+ * each with the property a test needs from it, so no test needs a sample:
+ * - Notes: a mod whose tile type needs a `title` and a `text`, which one
+ *   tile of Three items has, so it scores `1/3` on Three items;
+ * - Pins: a mod whose tile type needs a `place`, which no tile of Three
+ *   items has, so it scores `0/3`;
+ * - Pinned items: a mosaic of Pins on Three items, whose alias renames
+ *   `title` to `place`, so it scores `3/3`, with two `show` lines;
+ * - the long-titled mod, collection and mosaic: titles longer than a
+ *   capsule, for the tests of cut titles, folding and phones.
+ */
+
+/** `Notes`: the notes mod's title, which is its frame's title. */
+export const NOTES_TITLE = "Notes";
+
+/** `./test-mods/notes/`: the notes mod as a run link names it. */
+export const NOTES_MOD_REFERENCE = `.${APP_ORIGIN_MOD_PATH}notes/`;
+
+/** `#/run?mod=./test-mods/notes/&collection=./test-mods/tiles/item_collection.yaml`: the notes mod on Three items, a pair no mosaic saves. */
+export const NOTES_COLLECTION_RUN_HASH = `#/run?mod=${NOTES_MOD_REFERENCE}&collection=${TILES_COLLECTION_REFERENCE}`;
+
+/** `Pins`: the pins mod's title, which is its frame's title. */
+export const PINS_TITLE = "Pins";
+
+/** `Three items`: the title of the tiles mod's collection of three items. */
+export const TILES_COLLECTION_TITLE = "Three items";
+
+/** `Pinned items`: the title of the mosaic of Pins on Three items, with an alias. */
+export const PINNED_MOSAIC_TITLE = "Pinned items";
+
+/** `/test-mods/mosaics/pinned.yaml`: the Pinned items mosaic's file. */
+export const PINNED_MOSAIC_PATH = `${APP_ORIGIN_MOD_PATH}mosaics/pinned.yaml`;
+
+/** `#/run?mosaic=./test-mods/mosaics/pinned.yaml`: the run link of Pinned items. */
+export const PINNED_MOSAIC_HASH = `#/run?mosaic=.${PINNED_MOSAIC_PATH}`;
+
+/** `place <- title`: the alias item of Pinned items, as its mosaic entry shows it. */
+export const PINNED_MOSAIC_ALIAS = "place <- title";
+
+/** The long-titled mod's title, longer than a capsule can show. */
+export const LONG_MOD_TITLE =
+  "Tiles of the e2e tests, under a mod title longer than any capsule";
+
+/** The long-titled collection's title, longer than a capsule can show. */
+export const LONG_COLLECTION_TITLE =
+  "Three items, in a collection whose title is longer than any capsule";
+
+/** The long-titled mosaic's title, longer than a capsule can show. */
+export const LONG_MOSAIC_TITLE =
+  "Three items on the tiles mod, in a mosaic whose title is long too";
+
+/** `./test-mods/long_titles/`: the long-titled mod as a run link names it. */
+const LONG_MOD_REFERENCE = `.${APP_ORIGIN_MOD_PATH}long_titles/`;
+
+/** `#/run?mosaic=./test-mods/long_titles/mosaic.yaml`: the run link of the long-titled mosaic. */
+export const LONG_MOSAIC_HASH = `#/run?mosaic=${LONG_MOD_REFERENCE}mosaic.yaml`;
+
+/** The long-titled mod on the long-titled collection, a pair no mosaic saves. */
+export const LONG_COLLECTION_RUN_HASH = `#/run?mod=${LONG_MOD_REFERENCE}&collection=${LONG_MOD_REFERENCE}collection.yaml`;
+
+/**
+ * The files of every entry of the test catalog under `/test-mods/`: the
+ * folders of `e2e/test_mods/` and the labels mosaic.
+ */
+export function buildTestCatalogFiles(): ModFiles {
+  const files: ModFiles = {
+    ...buildTilesModFiles(),
+    ...readTestModFolder("notes", "notes"),
+    ...readTestModFolder("pins", "pins"),
+    ...readTestModFolder("long_titles", "long_titles"),
+    ...readTestModFolder("mosaics", "mosaics"),
+    ...buildLabelsMosaicFiles(),
+  };
+  return files;
+}
+
+/**
+ * Serves every entry of the test catalog, with `extraFiles` under
+ * `/test-mods/`, as `serveTilesMod` does. Returns the URLs the route saw.
+ */
+export async function serveTestCatalog(
+  host: RouteHost,
+  extraFiles: ModFiles = {},
+): Promise<string[]> {
+  const seenUrls = await serveTilesMod(host, {
+    ...buildTestCatalogFiles(),
+    ...extraFiles,
+  });
+  return seenUrls;
 }
 
 /**

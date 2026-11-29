@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FIXTURES_BASE_URL } from "../../test/sample_files.ts";
-import { SAMPLE_COLLECTION_SOURCE } from "../../test/sample_mods.ts";
+import { FIXTURES_BASE_URL } from "../../test/app_files.ts";
+import { BOOKS_COLLECTION_SOURCE } from "../../test/fixture_mods.ts";
 import {
   describeErrorCause,
   FileFetchError,
@@ -100,10 +100,7 @@ describe("MarkdownParseError", function describeMarkdownParseError(): void {
 
 describe("YamlParseError", function describeYamlParseError(): void {
   it("is an Error named after its class", function isNamedError(): void {
-    const error = new YamlParseError(
-      SAMPLE_COLLECTION_SOURCE,
-      "unexpected end",
-    );
+    const error = new YamlParseError(BOOKS_COLLECTION_SOURCE, "unexpected end");
 
     expect(error).toBeInstanceOf(Error);
     expect(error).toBeInstanceOf(YamlParseError);
@@ -111,22 +108,16 @@ describe("YamlParseError", function describeYamlParseError(): void {
   });
 
   it("exposes the source", function exposesSource(): void {
-    const error = new YamlParseError(
-      SAMPLE_COLLECTION_SOURCE,
-      "unexpected end",
-    );
+    const error = new YamlParseError(BOOKS_COLLECTION_SOURCE, "unexpected end");
 
-    expect(error.source).toBe(SAMPLE_COLLECTION_SOURCE);
+    expect(error.source).toBe(BOOKS_COLLECTION_SOURCE);
   });
 
   it("builds the message from the source and the reason", function buildsMessage(): void {
-    const error = new YamlParseError(
-      SAMPLE_COLLECTION_SOURCE,
-      "unexpected end",
-    );
+    const error = new YamlParseError(BOOKS_COLLECTION_SOURCE, "unexpected end");
 
     expect(error.message).toBe(
-      `Cannot parse YAML "${SAMPLE_COLLECTION_SOURCE}": unexpected end`,
+      `Cannot parse YAML "${BOOKS_COLLECTION_SOURCE}": unexpected end`,
     );
   });
 
@@ -134,7 +125,7 @@ describe("YamlParseError", function describeYamlParseError(): void {
     const yamlError = new Error("duplicated mapping key");
 
     const error = new YamlParseError(
-      SAMPLE_COLLECTION_SOURCE,
+      BOOKS_COLLECTION_SOURCE,
       yamlError.message,
       {
         cause: yamlError,

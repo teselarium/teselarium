@@ -9,14 +9,14 @@ import type {
 import {
   PROBE_CONNECT_PERMISSION,
   PROBE_MOD_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-} from "../../test/sample_mods.ts";
+  BOOK_LIST_COVERS_PERMISSION,
+} from "../../test/fixture_mods.ts";
 import { SiteConsentDialog } from "./SiteConsentDialog.tsx";
 
 const COVERS_LINE: SiteConsentLine = {
   key: "show https://upload.wikimedia.org",
   subject: "mod",
-  ...SAMPLE_COVERS_PERMISSION,
+  ...BOOK_LIST_COVERS_PERMISSION,
 };
 const OPEN_LINE: SiteConsentLine = {
   key: "open *",

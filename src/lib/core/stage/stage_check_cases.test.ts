@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   attachCheckingFrame,
   closeCheckPorts,
@@ -11,19 +19,21 @@ import {
   startCheck,
   startCheckStage,
   waitForReceived,
+  readCheckStageFiles,
 } from "../../../test/check_stages.ts";
+import type { MemoryFiles } from "../../../test/test_files.ts";
 import type {
   CheckStage,
   PlayedCheckFrame,
 } from "../../../test/check_stages.ts";
 import {
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
   serveTestedMod,
   TESTED_MOD_SOURCE,
   TESTED_MOD_TEST_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import { testTexts } from "../../../test/test_files.ts";
 import type { ModCheckReport } from "../engine/index.ts";
 import { CHECK_CASE_LIMIT_MS } from "./stage_check_cases.ts";
@@ -31,6 +41,13 @@ import {
   checkFrameLoadedAgain,
   readStageSnapshot,
 } from "./stage_controller.ts";
+
+/** The check stage's files, read before the tests fake the clock. */
+let checkFiles: MemoryFiles;
+
+beforeAll(async function readCheckFiles(): Promise<void> {
+  checkFiles = await readCheckStageFiles();
+});
 
 beforeEach(function useFakeTimers(): void {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -51,7 +68,7 @@ interface CaseCheck {
 /** Checks the tested mod up to the frame of its first case, whose list reported `names`. */
 async function startCaseCheck(names: string[]): Promise<CaseCheck> {
   serveTestedMod();
-  const checkStage = await startCheckStage();
+  const checkStage = await startCheckStage(checkFiles);
   const reporting = startCheck(checkStage, {
     source: TESTED_MOD_SOURCE,
     collection: null,
@@ -267,21 +284,21 @@ describe("Scripted answers", function describeScriptedAnswers(): void {
         result: {
           mods: [
             {
-              source: SAMPLE_MOD_SOURCE,
+              source: BOOK_LIST_MOD_SOURCE,
               listedBy: "instance",
               place: "remote",
             },
           ],
           collections: [
             {
-              source: SAMPLE_COLLECTION_SOURCE,
+              source: BOOKS_COLLECTION_SOURCE,
               listedBy: "instance",
               place: "remote",
             },
           ],
           mosaics: [
             {
-              source: SAMPLE_MOSAIC_SOURCE,
+              source: BOOKS_MOSAIC_SOURCE,
               listedBy: "instance",
               place: "remote",
               defaultOf: null,
@@ -472,7 +489,7 @@ describe("Case limits", function describeCaseLimits(): void {
 
   it("ends the check with a test error when the list frame never reports", async function failsSilentList(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const reporting = startCheck(checkStage, {
       source: TESTED_MOD_SOURCE,
       collection: null,

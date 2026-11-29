@@ -1,6 +1,6 @@
 import type { Metadata } from "../lib/files/index.ts";
 import type { Tile } from "../lib/tile/index.ts";
-import { fetchAppFile } from "./sample_files.ts";
+import { fetchAppFile } from "./app_files.ts";
 
 /** Texts served by `fetchTestFile`, keyed by URL. Each test file clears it after each test. */
 export const testTexts = new Map<string, string>();
@@ -24,6 +24,58 @@ export async function fetchTestFile(
   }
   const testResponse = new Response(testText, { status: 200 });
   return testResponse;
+}
+
+/** A file read before a test fakes its clock: its status and its bytes. Frozen. */
+interface MemoryFile {
+  status: number;
+  body: ArrayBuffer;
+}
+
+/** The files `fetchMemoryFile` serves, by URL. */
+export type MemoryFiles = ReadonlyMap<string, MemoryFile>;
+
+/**
+ * Reads each of `urls` with `fetchTestFile`, so a test can fake its clock
+ * afterward and do no real I/O (docs/code_principles.md, "Tests"): its
+ * `fetch` is then `fetchMemoryFile` on the result.
+ */
+export async function readMemoryFiles(
+  urls: readonly string[],
+): Promise<MemoryFiles> {
+  const files = new Map<string, MemoryFile>();
+  for (const url of urls) {
+    const response = await fetchTestFile(url);
+    files.set(url, {
+      status: response.status,
+      body: await response.arrayBuffer(),
+    });
+  }
+  return files;
+}
+
+/**
+ * Serves the test texts and the files `readMemoryFiles` read, without I/O,
+ * and throws for any other URL.
+ */
+export async function fetchMemoryFile(
+  files: MemoryFiles,
+  input: RequestInfo | URL,
+): Promise<Response> {
+  const requestedUrl = readRequestedUrl(input);
+  const testText = testTexts.get(requestedUrl);
+  if (testText !== undefined) {
+    const testResponse = new Response(testText, { status: 200 });
+    return testResponse;
+  }
+  const file = files.get(requestedUrl);
+  if (file === undefined) {
+    throw new Error(
+      `fetchMemoryFile: ${requestedUrl} was not read before the clock was faked. Add it to the URLs the test gives readMemoryFiles.`,
+    );
+  }
+  const response = new Response(file.body.slice(0), { status: file.status });
+  return response;
 }
 
 /** Builds the text of a tile type file from its frontmatter lines. */
@@ -51,7 +103,7 @@ export function buildTestTile(source: string, metadata: Metadata): Tile {
   return tile;
 }
 
-/** Metadata with every required field of the sample book type, and no optional one. */
+/** Metadata with every required field of the book fixture type, and no optional one. */
 export function buildBookMetadata(): Metadata {
   const bookMetadata: Metadata = {
     title: "Fahrenheit 451",

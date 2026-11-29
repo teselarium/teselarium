@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { strFromU8, unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SAMPLE_MOD_SOURCE } from "../../test/sample_mods.ts";
+import { BOOK_LIST_MOD_SOURCE } from "../../test/fixture_mods.ts";
 import {
   buildDialogFixture,
   renderCatalogDialog,
@@ -16,7 +16,7 @@ const IMPORT_TIME = "2026-11-20T10:00:00.000Z";
 const SAVE_TIME = "2026-11-21T10:00:00.000Z";
 
 function writeDraft(title: string): string {
-  const draft = `mosaic:\n  title: "${title}"\n  mod: "${SAMPLE_MOD_SOURCE}"\n`;
+  const draft = `mosaic:\n  title: "${title}"\n  mod: "${BOOK_LIST_MOD_SOURCE}"\n`;
   return draft;
 }
 

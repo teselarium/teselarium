@@ -21,7 +21,8 @@ const defaultAttributes = defaultSchema.attributes ?? {};
  * stripped, ids prefixed), plus the elements and attributes the base
  * stylesheet gives the mods' look to: the sectioning elements (`<article>` is
  * a card), `role` as `alert` or `status`, badges (`data-tes-variant` on
- * `<span>`) and color scheme sections (`data-tes-color-scheme`).
+ * `<span>`), tinted images (`data-tes-tint` on `<img>`) and color scheme
+ * sections (`data-tes-color-scheme`).
  */
 export const PAGE_SANITIZE_SCHEMA: SanitizeSchema = {
   ...defaultSchema,
@@ -33,6 +34,7 @@ export const PAGE_SANITIZE_SCHEMA: SanitizeSchema = {
       ["role", "alert", "status"],
       ["dataTesColorScheme", "light", "dark"],
     ],
+    img: [...(defaultAttributes.img ?? []), "dataTesTint"],
     span: [
       ...(defaultAttributes.span ?? []),
       ["dataTesVariant", ...BADGE_VARIANTS],

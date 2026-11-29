@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import { FIXTURES_BASE_URL } from "../../test/sample_files.ts";
+import { FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 import type { TileCollectionIndex, TileIssue } from "./index.ts";
 
-const SAMPLE_COLLECTION_URL = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
+const BOOKS_COLLECTION_URL = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
 const BOOKS_URL = `${FIXTURES_BASE_URL}tiles/books/`;
 const KALLOCAIN_URL = `${BOOKS_URL}kallocain.md`;
 const MISSING_TILE_URL = `${BOOKS_URL}missing.md`;
@@ -80,11 +80,11 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
   });
 
   describe("index", function describeIndex(): void {
-    it("Index of the sample collection", async function readsSampleIndex(): Promise<void> {
+    it("Index of the books fixture collection", async function readsSampleIndex(): Promise<void> {
       const testFetch = createTestFetch();
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: testFetch },
       );
 
@@ -95,7 +95,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
         "tiles",
         "title",
       ]);
-      expect(collectionIndex.source).toBe(SAMPLE_COLLECTION_URL);
+      expect(collectionIndex.source).toBe(BOOKS_COLLECTION_URL);
       expect(collectionIndex.title).toBe("Science fiction books");
       expect(collectionIndex.description).toBe(
         "A sample book list for demonstration purposes.",
@@ -106,18 +106,18 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
         `${BOOKS_URL}fictions.md`,
       ]);
       expect(collectionIndex.issues).toEqual([]);
-      expect(readRequestedUrls(testFetch)).toEqual([SAMPLE_COLLECTION_URL]);
+      expect(readRequestedUrls(testFetch)).toEqual([BOOKS_COLLECTION_URL]);
     });
 
     it("Collection without tiles", async function readsEmptyIndex(): Promise<void> {
       const testFetch = createTestFetch();
       serveTestFile(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         'collection:\n  title: "A"\n  tiles: []\n',
       );
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: testFetch },
       );
 
@@ -133,19 +133,18 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
         { baseUrl: FIXTURES_BASE_URL, fetch: testFetch },
       );
 
-      expect(collectionIndex.source).toBe(SAMPLE_COLLECTION_URL);
+      expect(collectionIndex.source).toBe(BOOKS_COLLECTION_URL);
     });
 
     it("Index of a folder", async function readsFolderIndex(): Promise<void> {
       const testFetch = createTestFetch();
-      const folderFileUrl =
-        "https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml";
+      const folderFileUrl = "https://example.org/tiles/notes/collection.yaml";
       serveTestFile(folderFileUrl, EMPTY_COLLECTION_TEXT);
 
-      const collectionIndex = await readTileCollectionIndex(
-        "./samples/tiles/literature_nobel_laureates",
-        { baseUrl: "https://example.org/", fetch: testFetch },
-      );
+      const collectionIndex = await readTileCollectionIndex("./tiles/notes", {
+        baseUrl: "https://example.org/",
+        fetch: testFetch,
+      });
 
       expect(collectionIndex.source).toBe(folderFileUrl);
     });
@@ -155,7 +154,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
     it("Repeated tile is listed once", async function listsRepeatOnce(): Promise<void> {
       const testFetch = createTestFetch();
       serveTestFile(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         buildCollectionText([
           '- path: "./books/kallocain.md"',
           '- path: "./books/fictions.md"',
@@ -164,7 +163,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
       );
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: testFetch },
       );
 
@@ -180,7 +179,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
     it("Malformed entry", async function reportsMalformedEntry(): Promise<void> {
       const testFetch = createTestFetch();
       serveTestFile(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         buildCollectionText([
           '- path: "./books/farenheit_451.md"',
           '- { path: "./a.md", url: "https://example.org/a.md" }',
@@ -189,7 +188,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
       );
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: testFetch },
       );
 
@@ -199,32 +198,32 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
       ]);
       expect(collectionIndex.issues).toHaveLength(1);
       expect(collectionIndex.issues[0].level).toBe("error");
-      expect(collectionIndex.issues[0].source).toBe(SAMPLE_COLLECTION_URL);
+      expect(collectionIndex.issues[0].source).toBe(BOOKS_COLLECTION_URL);
       expect(collectionIndex.issues[0].message).toContain("Tile entry 2");
     });
 
     it("Tile that would fail to load", async function listsMissingTile(): Promise<void> {
       const testFetch = createTestFetch();
       serveTestFile(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         buildCollectionText(['- path: "./books/missing.md"']),
       );
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: testFetch },
       );
 
       expect(collectionIndex.tiles).toEqual([MISSING_TILE_URL]);
       expect(collectionIndex.issues).toEqual([]);
-      expect(readRequestedUrls(testFetch)).toEqual([SAMPLE_COLLECTION_URL]);
+      expect(readRequestedUrls(testFetch)).toEqual([BOOKS_COLLECTION_URL]);
     });
 
     it("Index and loaded collection agree", async function agreesWithLoader(): Promise<void> {
       const indexFetch = createTestFetch();
       const loadFetch = createTestFetch();
       serveTestFile(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         buildCollectionText([
           '- path: "./books/farenheit_451.md"',
           '- { path: "./a.md", url: "https://example.org/a.md" }',
@@ -239,10 +238,10 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
       );
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: indexFetch },
       );
-      const collection = await loadTileCollection(SAMPLE_COLLECTION_URL, {
+      const collection = await loadTileCollection(BOOKS_COLLECTION_URL, {
         fetch: loadFetch,
       });
 
@@ -276,26 +275,26 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
 
     it("Not plain YAML", async function rejectsInvalidYaml(): Promise<void> {
       const testFetch = createTestFetch();
-      serveTestFile(SAMPLE_COLLECTION_URL, "collection: [unclosed");
+      serveTestFile(BOOKS_COLLECTION_URL, "collection: [unclosed");
 
       const error = await catchReadError(
-        readTileCollectionIndex(SAMPLE_COLLECTION_URL, { fetch: testFetch }),
+        readTileCollectionIndex(BOOKS_COLLECTION_URL, { fetch: testFetch }),
       );
 
       expect(error).toBeInstanceOf(YamlParseError);
-      expect(error).toMatchObject({ source: SAMPLE_COLLECTION_URL });
+      expect(error).toMatchObject({ source: BOOKS_COLLECTION_URL });
     });
 
     it("Wrong structure", async function rejectsMissingTiles(): Promise<void> {
       const testFetch = createTestFetch();
-      serveTestFile(SAMPLE_COLLECTION_URL, 'collection:\n  title: "A"\n');
+      serveTestFile(BOOKS_COLLECTION_URL, 'collection:\n  title: "A"\n');
 
       const error = await catchReadError(
-        readTileCollectionIndex(SAMPLE_COLLECTION_URL, { fetch: testFetch }),
+        readTileCollectionIndex(BOOKS_COLLECTION_URL, { fetch: testFetch }),
       );
 
       expect(error).toBeInstanceOf(CollectionFormatError);
-      expect(error).toMatchObject({ source: SAMPLE_COLLECTION_URL });
+      expect(error).toMatchObject({ source: BOOKS_COLLECTION_URL });
       expect(String(error)).toContain('"tiles" must be a list');
     });
   });
@@ -305,7 +304,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
       const testFetch = createTestFetch();
 
       const collectionIndex = await readTileCollectionIndex(
-        SAMPLE_COLLECTION_URL,
+        BOOKS_COLLECTION_URL,
         { fetch: testFetch },
       );
 

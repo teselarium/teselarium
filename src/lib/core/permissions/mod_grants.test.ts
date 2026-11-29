@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_MOD_SOURCE } from "../../../test/sample_mods.ts";
+import { BOOK_LIST_MOD_SOURCE } from "../../../test/fixture_mods.ts";
 import type { ModPermission } from "../../mod/index.ts";
 import * as permissionsModule from "./index.ts";
 import {
@@ -15,8 +15,8 @@ import {
 import type { ConsentLine, ModGrants, SiteDecision } from "./index.ts";
 
 const APP_ORIGIN = "https://example.org";
-const SAMPLE_MOD = {
-  source: SAMPLE_MOD_SOURCE,
+const BOOK_LIST_MOD = {
+  source: BOOK_LIST_MOD_SOURCE,
   permissions: [
     {
       category: "show",
@@ -28,7 +28,7 @@ const SAMPLE_MOD = {
 };
 const FOREIGN_MOD = {
   source: "https://mods.example.net/probe/mod_conf.yaml",
-  permissions: SAMPLE_MOD.permissions,
+  permissions: BOOK_LIST_MOD.permissions,
 };
 const CLOCK_SOURCE = "https://mods.example.net/clock/mod_conf.yaml";
 const COVERS_HOST = "https://upload.wikimedia.org";
@@ -67,9 +67,9 @@ function buildGrants(
 
 describe("grantModPermissions", function describeGrantModPermissions(): void {
   it("grants every declared permission on the app's origin", function grantsSameOrigin(): void {
-    const grants = grantModPermissions(SAMPLE_MOD, APP_ORIGIN, []);
+    const grants = grantModPermissions(BOOK_LIST_MOD, APP_ORIGIN, []);
 
-    expect(grants).toEqual({ granted: SAMPLE_MOD.permissions, denied: [] });
+    expect(grants).toEqual({ granted: BOOK_LIST_MOD.permissions, denied: [] });
   });
 
   it("denies every declared permission on another origin", function deniesOtherOrigin(): void {
@@ -89,10 +89,10 @@ describe("grantModPermissions", function describeGrantModPermissions(): void {
   });
 
   it("gives lists that share no objects with the mod", function copiesPermissions(): void {
-    const grants = grantModPermissions(SAMPLE_MOD, APP_ORIGIN, []);
+    const grants = grantModPermissions(BOOK_LIST_MOD, APP_ORIGIN, []);
 
-    expect(grants.granted).not.toBe(SAMPLE_MOD.permissions);
-    expect(grants.granted[0]).not.toBe(SAMPLE_MOD.permissions[0]);
+    expect(grants.granted).not.toBe(BOOK_LIST_MOD.permissions);
+    expect(grants.granted[0]).not.toBe(BOOK_LIST_MOD.permissions[0]);
   });
 
   it("grants a foreign permission with an allowed decision", function grantsAllowed(): void {
@@ -149,11 +149,15 @@ describe("grantModPermissions", function describeGrantModPermissions(): void {
   });
 
   it("ignores decisions on the app's origin", function ignoresDecisionsOnAppOrigin(): void {
-    const decision = buildCoversDecision(SAMPLE_MOD.source, COVERS_HOST, false);
+    const decision = buildCoversDecision(
+      BOOK_LIST_MOD.source,
+      COVERS_HOST,
+      false,
+    );
 
-    const grants = grantModPermissions(SAMPLE_MOD, APP_ORIGIN, [decision]);
+    const grants = grantModPermissions(BOOK_LIST_MOD, APP_ORIGIN, [decision]);
 
-    expect(grants).toEqual({ granted: SAMPLE_MOD.permissions, denied: [] });
+    expect(grants).toEqual({ granted: BOOK_LIST_MOD.permissions, denied: [] });
   });
 });
 
@@ -209,7 +213,7 @@ describe("listConsentLines", function describeListConsentLines(): void {
   });
 
   it("lists nothing for a mod from the app's origin", function listsNothingOnAppOrigin(): void {
-    const lines = listConsentLines(SAMPLE_MOD, APP_ORIGIN, []);
+    const lines = listConsentLines(BOOK_LIST_MOD, APP_ORIGIN, []);
 
     expect(lines).toEqual([]);
   });
@@ -256,7 +260,7 @@ function buildMosaicDecision(
 }
 
 describe("grantMosaicPermissions", function describeGrantMosaicPermissions(): void {
-  it("Covers declared by a mosaic from the app's origin", function grantsAppOriginMosaic(): void {
+  it("Images declared by a mosaic from the app's origin", function grantsAppOriginMosaic(): void {
     const grants = grantMosaicPermissions(APP_MOSAIC, APP_ORIGIN, []);
 
     expect(grants).toEqual(buildGrants(APP_MOSAIC.permissions, []));
@@ -335,18 +339,23 @@ describe("grantModPermissions with mosaic decisions", function describeModWithMo
 
 describe("joinGrants", function describeJoinGrants(): void {
   it("lists the mod's lines, then the mosaic's", function joinsInOrder(): void {
-    const modGrants = buildGrants([SAMPLE_MOD.permissions[0]], []);
+    const modGrants = buildGrants([BOOK_LIST_MOD.permissions[0]], []);
     const mosaicGrants = buildGrants([], FOREIGN_MOSAIC.permissions);
 
     expect(joinGrants(modGrants, mosaicGrants)).toEqual(
-      buildGrants([SAMPLE_MOD.permissions[0]], FOREIGN_MOSAIC.permissions),
+      buildGrants([BOOK_LIST_MOD.permissions[0]], FOREIGN_MOSAIC.permissions),
     );
   });
 });
 
 describe("listConsentLines with a mosaic", function describeMosaicConsentLines(): void {
   it("Foreign mosaic with a cover host", function listsMosaicLines(): void {
-    const lines = listConsentLines(SAMPLE_MOD, APP_ORIGIN, [], FOREIGN_MOSAIC);
+    const lines = listConsentLines(
+      BOOK_LIST_MOD,
+      APP_ORIGIN,
+      [],
+      FOREIGN_MOSAIC,
+    );
 
     expect(lines).toEqual([
       { ...FOREIGN_MOSAIC.permissions[0], subject: "mosaic" },
@@ -354,7 +363,12 @@ describe("listConsentLines with a mosaic", function describeMosaicConsentLines()
   });
 
   it("Stored mosaic's show lines are asked", function listsStoredMosaicLines(): void {
-    const lines = listConsentLines(SAMPLE_MOD, APP_ORIGIN, [], STORED_MOSAIC);
+    const lines = listConsentLines(
+      BOOK_LIST_MOD,
+      APP_ORIGIN,
+      [],
+      STORED_MOSAIC,
+    );
 
     expect(lines).toEqual([
       { ...STORED_MOSAIC.permissions[0], subject: "mosaic" },
@@ -362,7 +376,7 @@ describe("listConsentLines with a mosaic", function describeMosaicConsentLines()
   });
 
   it("Mosaic from the app's origin", function listsNothingForAppMosaic(): void {
-    const lines = listConsentLines(SAMPLE_MOD, APP_ORIGIN, [], APP_MOSAIC);
+    const lines = listConsentLines(BOOK_LIST_MOD, APP_ORIGIN, [], APP_MOSAIC);
 
     expect(lines).toEqual([]);
   });
@@ -384,7 +398,7 @@ describe("listConsentLines with a mosaic", function describeMosaicConsentLines()
     );
 
     const lines = listConsentLines(
-      SAMPLE_MOD,
+      BOOK_LIST_MOD,
       APP_ORIGIN,
       [decision],
       FOREIGN_MOSAIC,
@@ -412,13 +426,13 @@ describe("describeDeniedMosaicPermission", function describeDescribeDeniedMosaic
 
 describe("describePermissionLine", function describeDescribePermissionLine(): void {
   it("names the category verb and the host", function describesLine(): void {
-    const line = describePermissionLine(SAMPLE_MOD.permissions[0]);
+    const line = describePermissionLine(BOOK_LIST_MOD.permissions[0]);
 
     expect(line).toBe("show content from https://upload.wikimedia.org");
   });
 
   it('reads "*" as any site', function describesAnySiteLine(): void {
-    const line = describePermissionLine(SAMPLE_MOD.permissions[1]);
+    const line = describePermissionLine(BOOK_LIST_MOD.permissions[1]);
 
     expect(line).toBe("open mods from any site");
   });
@@ -426,7 +440,7 @@ describe("describePermissionLine", function describeDescribePermissionLine(): vo
 
 describe("describeDeniedPermission", function describeDescribeDenied(): void {
   it("names the category verb, the host and the reason", function describesShow(): void {
-    const description = describeDeniedPermission(SAMPLE_MOD.permissions[0]);
+    const description = describeDeniedPermission(BOOK_LIST_MOD.permissions[0]);
 
     expect(description).toBe(
       'Permission not granted: show content from https://upload.wikimedia.org ("Shows the book covers"). Mods from other sites get only the permissions you allow.',
@@ -451,7 +465,7 @@ describe("describeDeniedPermission", function describeDescribeDenied(): void {
   });
 
   it('reads "*" as any site', function describesAnySite(): void {
-    const description = describeDeniedPermission(SAMPLE_MOD.permissions[1]);
+    const description = describeDeniedPermission(BOOK_LIST_MOD.permissions[1]);
 
     expect(description).toContain(
       'open mods from any site ("Opens the mods you pick")',

@@ -4,6 +4,8 @@ import { buildStageRouting } from "../main/sections/section_registry.ts";
 import type { SectionDefinition } from "../main/sections/section_registry.ts";
 import { createSectionSwitches } from "../main/sections/section_switches.ts";
 import type { SectionSwitches } from "../main/sections/section_switches.ts";
+import { EXTERNAL_LINKS } from "../main/sections/external_links.ts";
+import type { ExternalLinkDefinition } from "../main/sections/external_links.ts";
 import { VANILLA_SECTIONS } from "../main/sections/vanilla_sections.ts";
 import { createPlayerSites } from "../main/settings/player_sites.ts";
 import {
@@ -55,6 +57,7 @@ export interface AppFixture {
   userCatalog: UserCatalogStore;
   appTheme: AppTheme;
   sections: readonly SectionDefinition[];
+  externalLinks: readonly ExternalLinkDefinition[];
   switches: SectionSwitches;
   tileMedia: TileMediaSetting;
   catalogSetting: CatalogSetting;
@@ -70,6 +73,8 @@ export interface AppFixture {
 
 export interface AppFixtureOptions {
   sections?: readonly SectionDefinition[];
+  /** The vanilla external links by default. */
+  externalLinks?: readonly ExternalLinkDefinition[];
   /** Defaults to the routing of `sections`. */
   routing?: StageRouting;
   storage?: MemoryStorage;
@@ -128,6 +133,7 @@ export async function startTestApp(
       root: document.createElement("div"),
     }),
     sections,
+    externalLinks: options.externalLinks ?? EXTERNAL_LINKS,
     switches: createSectionSwitches({
       storage,
       optionalIds: listOptionalIds(sections),

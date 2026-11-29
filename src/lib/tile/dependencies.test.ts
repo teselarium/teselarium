@@ -2,7 +2,7 @@ import matter from "@11ty/gray-matter";
 import Ajv from "ajv/dist/jtd";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
-import { readFixtureText } from "../../test/sample_files.ts";
+import { readFixtureText } from "../../test/app_files.ts";
 
 interface CollectionFile {
   collection: {

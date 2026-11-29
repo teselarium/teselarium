@@ -2,7 +2,7 @@ import {
   APP_BASE_URL,
   FIXTURES_BASE_URL,
   FIXTURES_REFERENCE,
-} from "./sample_files.ts";
+} from "./app_files.ts";
 import type { ResolvedInstanceCatalog } from "../lib/core/engine/instance_catalog.ts";
 import type {
   ModSiteDecision,
@@ -13,31 +13,31 @@ import { buildTypeText, testTexts } from "./test_files.ts";
 /** The app's origin in tests. Mods under `APP_BASE_URL` are on it and get their permissions. */
 export const APP_ORIGIN = "https://example.org";
 
-/** An origin that is not the app's, so the sample mod counts as a foreign mod. */
+/** An origin that is not the app's, so the book list fixture counts as a foreign mod. */
 export const OTHER_APP_ORIGIN = "https://other.example";
 
-export const SAMPLE_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mod_conf.yaml`;
-export const SAMPLE_ENTRYPOINT = `${FIXTURES_BASE_URL}mods/book_list/main.js`;
-export const SAMPLE_TYPE_SOURCE = `${FIXTURES_BASE_URL}types/book.md`;
-/** The default mosaic of the sample mod, next to its mod file. */
-export const SAMPLE_DEFAULT_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mosaic.yaml`;
-export const SAMPLE_COLLECTION_SOURCE = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
-export const SAMPLE_TILE_SOURCES = [
+export const BOOK_LIST_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mod_conf.yaml`;
+export const BOOK_LIST_ENTRYPOINT = `${FIXTURES_BASE_URL}mods/book_list/main.js`;
+export const BOOK_TYPE_SOURCE = `${FIXTURES_BASE_URL}types/book.md`;
+/** The default mosaic of the book list fixture, next to its mod file. */
+export const BOOK_LIST_DEFAULT_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mods/book_list/mosaic.yaml`;
+export const BOOKS_COLLECTION_SOURCE = `${FIXTURES_BASE_URL}tiles/books_collection.yaml`;
+export const BOOK_TILE_SOURCES = [
   `${FIXTURES_BASE_URL}tiles/books/farenheit_451.md`,
   `${FIXTURES_BASE_URL}tiles/books/kallocain.md`,
   `${FIXTURES_BASE_URL}tiles/books/fictions.md`,
 ];
 
-/** `./fixtures/mods/book_list`: the sample mod as a run link names it. It resolves to `SAMPLE_MOD_SOURCE`. */
-export const SAMPLE_MOD_REFERENCE = `${FIXTURES_REFERENCE}mods/book_list`;
+/** `./fixtures/mods/book_list`: the book list fixture as a run link names it. It resolves to `BOOK_LIST_MOD_SOURCE`. */
+export const BOOK_LIST_MOD_REFERENCE = `${FIXTURES_REFERENCE}mods/book_list`;
 
-/** `./fixtures/tiles/books_collection.yaml`: the sample collection as a run link names it. It resolves to `SAMPLE_COLLECTION_SOURCE`. */
-export const SAMPLE_COLLECTION_REFERENCE = `${FIXTURES_REFERENCE}tiles/books_collection.yaml`;
+/** `./fixtures/tiles/books_collection.yaml`: the books fixture collection as a run link names it. It resolves to `BOOKS_COLLECTION_SOURCE`. */
+export const BOOKS_COLLECTION_REFERENCE = `${FIXTURES_REFERENCE}tiles/books_collection.yaml`;
 
-export const SAMPLE_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mosaics/books/mosaic.yaml`;
+export const BOOKS_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mosaics/books/mosaic.yaml`;
 
-/** `./fixtures/mosaics/books`: the fixture mosaic of the sample mod and collection, as a run link names it. It resolves to `SAMPLE_MOSAIC_SOURCE`. */
-export const SAMPLE_MOSAIC_REFERENCE = `${FIXTURES_REFERENCE}mosaics/books`;
+/** `./fixtures/mosaics/books`: the fixture mosaic of the book list fixture and the books fixture collection, as a run link names it. It resolves to `BOOKS_MOSAIC_SOURCE`. */
+export const BOOKS_MOSAIC_REFERENCE = `${FIXTURES_REFERENCE}mosaics/books`;
 
 export const ALIASED_MOSAIC_SOURCE = `${FIXTURES_BASE_URL}mosaics/test/mosaic.yaml`;
 
@@ -54,44 +54,44 @@ export const MISSING_MOD_REFERENCE = `${FIXTURES_REFERENCE}mods/missing`;
 export const MISSING_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/missing/mod_conf.yaml`;
 
 /**
- * `#/run?mod=.%2Ffixtures%2Fmods%2Fbook_list`: the run link of the sample mod,
+ * `#/run?mod=.%2Ffixtures%2Fmods%2Fbook_list`: the run link of the book list fixture,
  * as the stage writes it. Written by hand, so tests of the encoding compare
  * against an independent value.
  */
-export const SAMPLE_RUN_HASH = "#/run?mod=.%2Ffixtures%2Fmods%2Fbook_list";
+export const BOOK_LIST_RUN_HASH = "#/run?mod=.%2Ffixtures%2Fmods%2Fbook_list";
 
 /**
  * `#/run?mod=.%2Ffixtures%2Fmods%2Fbook_list&collection=.%2Ffixtures%2Ftiles%2Fbooks_collection.yaml`:
- * the run link of the sample mod on the sample collection, as the stage writes it.
- * Written by hand, like `SAMPLE_RUN_HASH`.
+ * the run link of the book list fixture on the books fixture collection, as the stage writes it.
+ * Written by hand, like `BOOK_LIST_RUN_HASH`.
  */
-export const SAMPLE_COLLECTION_RUN_HASH =
+export const BOOK_LIST_COLLECTION_RUN_HASH =
   "#/run?mod=.%2Ffixtures%2Fmods%2Fbook_list&collection=.%2Ffixtures%2Ftiles%2Fbooks_collection.yaml";
 
 /**
  * `#/run?mod=mod_viewer&target=https%3A%2F%2Fexample.org%2Ffixtures%2Fmods%2Fbook_list%2Fmod_conf.yaml`:
- * the run link of the mod viewer on `SAMPLE_MOD_SOURCE`, as the stage writes it.
- * Written by hand, like `SAMPLE_RUN_HASH`.
+ * the run link of the mod viewer on `BOOK_LIST_MOD_SOURCE`, as the stage writes it.
+ * Written by hand, like `BOOK_LIST_RUN_HASH`.
  */
-export const SAMPLE_VIEWER_RUN_HASH =
+export const BOOK_LIST_VIEWER_RUN_HASH =
   "#/run?mod=mod_viewer&target=https%3A%2F%2Fexample.org%2Ffixtures%2Fmods%2Fbook_list%2Fmod_conf.yaml";
 
-export const SAMPLE_COVERS_PERMISSION = {
+export const BOOK_LIST_COVERS_PERMISSION = {
   category: "show",
   host: "https://upload.wikimedia.org",
   reason: "Shows the book covers",
 } as const;
 
 /**
- * The user's answer about the covers of the sample mod, which counts for it
+ * The user's answer about the covers of the book list fixture, which counts for it
  * as a foreign mod on `OTHER_APP_ORIGIN`.
  */
-export function buildSampleCoversDecision(allowed: boolean): ModSiteDecision {
+export function buildBookListCoversDecision(allowed: boolean): ModSiteDecision {
   const decision: ModSiteDecision = {
-    mod: SAMPLE_MOD_SOURCE,
+    mod: BOOK_LIST_MOD_SOURCE,
     title: "Book List",
-    category: SAMPLE_COVERS_PERMISSION.category,
-    host: SAMPLE_COVERS_PERMISSION.host,
+    category: BOOK_LIST_COVERS_PERMISSION.category,
+    host: BOOK_LIST_COVERS_PERMISSION.host,
     allowed,
   };
   return decision;
@@ -107,12 +107,12 @@ export const TEST_NPM_HOST = "https://npm.example.net/npm/";
  * The instance catalog of test stages: the fixture book list mod, its collection and
  * its fixture mosaic, resolved. The mod declares a default mosaic, so with
  * "List the default mosaics of mods" on, the mosaics also hold
- * `SAMPLE_DEFAULT_MOSAIC_SOURCE`.
+ * `BOOK_LIST_DEFAULT_MOSAIC_SOURCE`.
  */
 export const TEST_INSTANCE_CATALOG: ResolvedInstanceCatalog = {
-  mods: [SAMPLE_MOD_SOURCE],
-  collections: [SAMPLE_COLLECTION_SOURCE],
-  mosaics: [SAMPLE_MOSAIC_SOURCE],
+  mods: [BOOK_LIST_MOD_SOURCE],
+  collections: [BOOKS_COLLECTION_SOURCE],
+  mosaics: [BOOKS_MOSAIC_SOURCE],
 };
 
 /** The vanilla default mod settings, resolved for the app at `APP_BASE_URL`. */
@@ -124,11 +124,11 @@ export const TEST_DEFAULTS = {
 /** A mod without `type_path`, served by `fetchTestFile` once `serveUntypedMod` ran. */
 export const UNTYPED_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/untyped/mod_conf.yaml`;
 
-/** A collection with the three sample books and a fourth tile without `country`. */
+/** A collection with the three fixture books and a fourth tile without `country`. */
 export const FOUR_BOOKS_SOURCE = `${FIXTURES_BASE_URL}tiles/four_books.yaml`;
 export const NO_COUNTRY_TILE_SOURCE = `${FIXTURES_BASE_URL}tiles/books/no_country.md`;
 
-/** A collection with two of the sample books. */
+/** A collection with two of the fixture books. */
 export const TWO_BOOKS_SOURCE = `${FIXTURES_BASE_URL}tiles/two_books.yaml`;
 
 /** `./fixtures/tiles/two_books.yaml`: `TWO_BOOKS_SOURCE` as a request names it, relative to the app. */
@@ -205,8 +205,8 @@ export const PROBE_CONNECT_PERMISSION = {
 } as const;
 
 /**
- * Serves the probe mod, titled "Probe": it declares the sample mod's covers
- * permission (`SAMPLE_COVERS_PERMISSION`) and, with `withConnect`,
+ * Serves the probe mod, titled "Probe": it declares the book list fixture's covers
+ * permission (`BOOK_LIST_COVERS_PERMISSION`) and, with `withConnect`,
  * `PROBE_CONNECT_PERMISSION`. It declares `apiRange` as `api`.
  */
 export function serveProbeMod(
@@ -219,8 +219,8 @@ export function serveProbeMod(
     '  entrypoint: "./main.js"',
     "  permissions:",
     "    show:",
-    `      - host: "${SAMPLE_COVERS_PERMISSION.host}"`,
-    `        reason: "${SAMPLE_COVERS_PERMISSION.reason}"`,
+    `      - host: "${BOOK_LIST_COVERS_PERMISSION.host}"`,
+    `        reason: "${BOOK_LIST_COVERS_PERMISSION.reason}"`,
   ];
   if (withConnect) {
     lines.push(
@@ -247,7 +247,7 @@ export function buildProbeDecision(
   return decision;
 }
 
-/** A mod of the sample book type that declares no `api` range, served by `fetchTestFile` once `serveNoApiBookMod` ran. */
+/** A mod of the book fixture type that declares no `api` range, served by `fetchTestFile` once `serveNoApiBookMod` ran. */
 export const NO_API_BOOK_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/no_api_books/mod_conf.yaml`;
 
 export function serveNoApiBookMod(): void {
@@ -367,20 +367,20 @@ export function serveMissingTypeMod(): void {
 }
 
 /**
- * A mod of the sample book type whose default mosaic's collection is `FOUR_BOOKS_SOURCE`,
+ * A mod of the book fixture type whose default mosaic's collection is `FOUR_BOOKS_SOURCE`,
  * where the tile at `NO_COUNTRY_TILE_SOURCE` misses `country`. Served by
- * `fetchTestFile` once `serveMismatchedSampleMod` ran, declaring `apiRange`
+ * `fetchTestFile` once `serveMismatchedDefaultMosaicMod` ran, declaring `apiRange`
  * unless it is `null`.
  */
-export const MISMATCHED_SAMPLE_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/mismatched_sample/mod_conf.yaml`;
+export const MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/mismatched_default_mosaic/mod_conf.yaml`;
 
-export function serveMismatchedSampleMod(
+export function serveMismatchedDefaultMosaicMod(
   apiRange: string | null = TEST_MOD_API_RANGE,
 ): void {
   serveTestMod(
-    MISMATCHED_SAMPLE_MOD_SOURCE,
+    MISMATCHED_DEFAULT_MOSAIC_MOD_SOURCE,
     [
-      '  title: "mismatched_sample"',
+      '  title: "mismatched_default_mosaic"',
       '  version: "0.1.0"',
       '  entrypoint: "./main.js"',
       '  type_path: "../../types/book.md"',
@@ -388,11 +388,14 @@ export function serveMismatchedSampleMod(
     ],
     apiRange,
   );
-  serveTestMosaic(`${FIXTURES_BASE_URL}mods/mismatched_sample/mosaic.yaml`, [
-    'title: "Mismatched sample"',
-    'mod: "./"',
-    'collection: "../../tiles/four_books.yaml"',
-  ]);
+  serveTestMosaic(
+    `${FIXTURES_BASE_URL}mods/mismatched_default_mosaic/mosaic.yaml`,
+    [
+      'title: "Mismatched default mosaic"',
+      'mod: "./"',
+      'collection: "../../tiles/four_books.yaml"',
+    ],
+  );
   serveFourBooks();
 }
 
@@ -458,7 +461,7 @@ export function serveTestMosaic(source: string, mosaicLines: string[]): void {
   testTexts.set(source, `${lines.join("\n")}\n`);
 }
 
-/** Serves a collection of one book whose title is under `name` and whose country is under `origin`. */
+/** Serves a collection of one book whose title is under `name` and whose country is under `birth_country`. */
 export function serveNamedBooks(): void {
   testTexts.set(
     NAMED_BOOKS_SOURCE,
@@ -476,7 +479,7 @@ export function serveNamedBooks(): void {
       'date: "1940-01-01"',
       "authors:",
       '  - "Karin Boye"',
-      'origin: "Sweden"',
+      'birth_country: "Sweden"',
       "genres:",
       '  - "Dystopia"',
     ]),
@@ -484,8 +487,8 @@ export function serveNamedBooks(): void {
 }
 
 /**
- * Serves the mosaic `ALIASED_MOSAIC_SOURCE` of the sample mod with the named
- * books, whose `name` and `origin` its aliases rename to `title` and `country`.
+ * Serves the mosaic `ALIASED_MOSAIC_SOURCE` of the book list fixture with the named
+ * books, whose `name` and `birth_country` its aliases rename to `title` and `country`.
  */
 export function serveAliasedMosaic(): void {
   serveNamedBooks();
@@ -495,6 +498,6 @@ export function serveAliasedMosaic(): void {
     'collection: "../../tiles/named_books"',
     "aliases:",
     '  title: ["name"]',
-    '  country: ["origin"]',
+    '  country: ["birth_country"]',
   ]);
 }

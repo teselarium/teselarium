@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, Locator, Page, Request, Route } from "@playwright/test";
 import {
   pressTheaterMode,
@@ -26,6 +26,8 @@ import {
   COUNTRY_MAP_SITES_FOLDER_PATH,
   NPM_HOST,
   routeNpmFiles,
+  SAMPLE_CHECK_TEST_TIMEOUT,
+  SAMPLE_CHECK_TIMEOUT,
 } from "./sample_mod.ts";
 import type { NpmRequest, NpmRouteOptions } from "./sample_mod.ts";
 import { readTokenAs, waitForFrameColorScheme } from "./theme_probes.ts";
@@ -704,7 +706,7 @@ function readSampleCollectionText(): string {
 
 test.describe(
   "Declared libraries",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeDeclaredLibraries(): void {
     test("Libraries come from the npm host", async function loadsLibraries({
       page,
@@ -737,7 +739,7 @@ test.describe(
 
 test.describe(
   "World map",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeWorldMap(): void {
     test("Map of the sample", async function drawsSampleMap({
       page,
@@ -773,73 +775,80 @@ test.describe(
   },
 );
 
-test.describe("Map look", { tag: "@sample" }, function describeMapLook(): void {
-  test("Dark map", async function followsDarkScheme({ page }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    await markFrame(frame);
-    const lightFill = await frame.evaluate(readCountryFill, "Spain");
+test.describe(
+  "Map look",
+  { tag: "@instance-content" },
+  function describeMapLook(): void {
+    test("Dark map", async function followsDarkScheme({ page }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      await markFrame(frame);
+      const lightFill = await frame.evaluate(readCountryFill, "Spain");
 
-    await page.emulateMedia({ colorScheme: "dark" });
-    await waitForFrameColorScheme(frame, "dark");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await waitForFrameColorScheme(frame, "dark");
 
-    const darkMuted = await frame.evaluate(readTokenAs, [
-      "--tes-muted",
-      "fill",
-    ]);
-    expect(await frame.evaluate(readCountryFill, "Spain")).toBe(darkMuted);
-    expect(darkMuted).not.toBe(lightFill);
-    expect(await isFrameMarked(frame)).toBe(true);
-  });
+      const darkMuted = await frame.evaluate(readTokenAs, [
+        "--tes-muted",
+        "fill",
+      ]);
+      expect(await frame.evaluate(readCountryFill, "Spain")).toBe(darkMuted);
+      expect(darkMuted).not.toBe(lightFill);
+      expect(await isFrameMarked(frame)).toBe(true);
+    });
 
-  test("Countries with tiles stand out", async function highlightsCountries({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
+    test("Countries with tiles stand out", async function highlightsCountries({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
 
-    const colors = await frame.evaluate(readMapColors);
+      const colors = await frame.evaluate(readMapColors);
 
-    expect(colors.france).not.toBe(colors.spain);
-    expect(colors.france).not.toBe(colors.sea);
-    expect(colors.spain).not.toBe(colors.sea);
-  });
+      expect(colors.france).not.toBe(colors.spain);
+      expect(colors.france).not.toBe(colors.sea);
+      expect(colors.spain).not.toBe(colors.sea);
+    });
 
-  test("No map tiles", async function requestsNoMapImages({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    const imageUrls: string[] = [];
-    page.on("request", recordImageRequest.bind(undefined, imageUrls));
-    const map = frame.locator(".leaflet-container");
-    const box = await map.boundingBox();
-    if (box === null) {
-      throw new Error("Expected the map to have a box");
-    }
+    test("No map tiles", async function requestsNoMapImages({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      const imageUrls: string[] = [];
+      page.on("request", recordImageRequest.bind(undefined, imageUrls));
+      const map = frame.locator(".leaflet-container");
+      const box = await map.boundingBox();
+      if (box === null) {
+        throw new Error("Expected the map to have a box");
+      }
 
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2);
-    await page.mouse.up();
-    await frame.getByRole("button", { name: "Zoom in" }).click();
-    await frame.getByRole("button", { name: "Zoom in" }).click();
-    await expect
-      .poll(readLargestTipOffset.bind(undefined, frame))
-      .toBeLessThan(2);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(
+        box.x + box.width / 2 - 200,
+        box.y + box.height / 2,
+      );
+      await page.mouse.up();
+      await frame.getByRole("button", { name: "Zoom in" }).click();
+      await frame.getByRole("button", { name: "Zoom in" }).click();
+      await expect
+        .poll(readLargestTipOffset.bind(undefined, frame))
+        .toBeLessThan(2);
 
-    expect(imageUrls).toEqual([]);
-  });
+      expect(imageUrls).toEqual([]);
+    });
 
-  test("Mod's own styles", async function setsColorsFromTokens({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
+    test("Mod's own styles", async function setsColorsFromTokens({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
 
-    expect(await frame.evaluate(listOwnColorsWithoutTokens)).toEqual([]);
-  });
-});
+      expect(await frame.evaluate(listOwnColorsWithoutTokens)).toEqual([]);
+    });
+  },
+);
 
 test.describe(
   "Attribution",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeAttribution(): void {
     test("Leaflet link", async function opensLeafletLink({
       page,
@@ -857,118 +866,122 @@ test.describe(
   },
 );
 
-test.describe("Markers", { tag: "@sample" }, function describeMarkers(): void {
-  test("Tip on the country's land", async function placesTipsOnLand({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSampleWith(page, [MADE_UP_NORWAY]);
-    await expect(markerButton(frame, "Norway")).toBeVisible();
+test.describe(
+  "Markers",
+  { tag: "@instance-content" },
+  function describeMarkers(): void {
+    test("Tip on the country's land", async function placesTipsOnLand({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSampleWith(page, [MADE_UP_NORWAY]);
+      await expect(markerButton(frame, "Norway")).toBeVisible();
 
-    const tips = await frame.evaluate(readMarkerTips, PROJECTION_SETTINGS);
+      const tips = await frame.evaluate(readMarkerTips, PROJECTION_SETTINGS);
 
-    expect(tips).toHaveLength(SAMPLE_MARKER_NAMES.length + 1);
-    for (const tip of tips) {
-      expect(tip.isOnOwnLand, tip.name).toBe(true);
-    }
-    const norway = await readTip(frame, "Norway");
-    expect(norway.isOnOwnLand).toBe(true);
-  });
+      expect(tips).toHaveLength(SAMPLE_MARKER_NAMES.length + 1);
+      for (const tip of tips) {
+        expect(tip.isOnOwnLand, tip.name).toBe(true);
+      }
+      const norway = await readTip(frame, "Norway");
+      expect(norway.isOnOwnLand).toBe(true);
+    });
 
-  test("Country with overseas land", async function placesFranceTip({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
+    test("Country with overseas land", async function placesFranceTip({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
 
-    const france = await readTip(frame, "France");
+      const france = await readTip(frame, "France");
 
-    expect(france.lat).toBeGreaterThan(42);
-    expect(france.lat).toBeLessThan(51.5);
-    expect(france.lng).toBeGreaterThan(-5);
-    expect(france.lng).toBeLessThan(8);
-  });
+      expect(france.lat).toBeGreaterThan(42);
+      expect(france.lat).toBeLessThan(51.5);
+      expect(france.lng).toBeGreaterThan(-5);
+      expect(france.lng).toBeLessThan(8);
+    });
 
-  test("Tip on the country", async function keepsTipsOnZoom({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    expect(await readLargestTipOffset(frame)).toBeLessThan(2);
+    test("Tip on the country", async function keepsTipsOnZoom({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      expect(await readLargestTipOffset(frame)).toBeLessThan(2);
 
-    await frame.getByRole("button", { name: "Zoom in" }).click();
-    await frame.getByRole("button", { name: "Zoom in" }).click();
+      await frame.getByRole("button", { name: "Zoom in" }).click();
+      await frame.getByRole("button", { name: "Zoom in" }).click();
 
-    await expect
-      .poll(readLargestTipOffset.bind(undefined, frame))
-      .toBeLessThan(2);
-  });
+      await expect
+        .poll(readLargestTipOffset.bind(undefined, frame))
+        .toBeLessThan(2);
+    });
 
-  test("Select with the keyboard", async function selectsWithKeyboard({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    const china = markerButton(frame, "China");
-    await expect(china).toHaveAccessibleName("China, 2 tiles");
+    test("Select with the keyboard", async function selectsWithKeyboard({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      const china = markerButton(frame, "China");
+      await expect(china).toHaveAccessibleName("China, 2 tiles");
 
-    await china.focus();
-    await china.press("Enter");
+      await china.focus();
+      await china.press("Enter");
 
-    await expect(sidebar(frame).getByRole("heading")).toHaveText("China");
-    await expect(china).toHaveAttribute("aria-expanded", "true");
-    await expect(sidebar(frame).getByRole("heading")).toBeFocused();
-  });
+      await expect(sidebar(frame).getByRole("heading")).toHaveText("China");
+      await expect(china).toHaveAttribute("aria-expanded", "true");
+      await expect(sidebar(frame).getByRole("heading")).toBeFocused();
+    });
 
-  test("Select with Space", async function selectsWithSpace({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    const peru = markerButton(frame, "Peru");
+    test("Select with Space", async function selectsWithSpace({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      const peru = markerButton(frame, "Peru");
 
-    await peru.focus();
-    await peru.press(" ");
+      await peru.focus();
+      await peru.press(" ");
 
-    await expect(sidebar(frame).getByRole("heading")).toHaveText("Peru");
-    await expect(peru).toHaveAttribute("aria-expanded", "true");
-  });
+      await expect(sidebar(frame).getByRole("heading")).toHaveText("Peru");
+      await expect(peru).toHaveAttribute("aria-expanded", "true");
+    });
 
-  test("Tab order", async function tabsByName({ page }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    await frame.locator(".leaflet-container").focus();
+    test("Tab order", async function tabsByName({ page }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      await frame.locator(".leaflet-container").focus();
 
-    const names: string[] = [];
-    for (let index = 0; index < SAMPLE_MARKER_NAMES.length; index += 1) {
-      await page.keyboard.press("Tab");
-      names.push(await frame.evaluate(readFocusedName));
-    }
+      const names: string[] = [];
+      for (let index = 0; index < SAMPLE_MARKER_NAMES.length; index += 1) {
+        await page.keyboard.press("Tab");
+        names.push(await frame.evaluate(readFocusedName));
+      }
 
-    expect(names).toEqual(SAMPLE_MARKER_NAMES);
-  });
+      expect(names).toEqual(SAMPLE_MARKER_NAMES);
+    });
 
-  test("Overlapping markers", async function raisesFocusedMarker({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSampleWith(page, [
-      MADE_UP_AUSTRIA,
-      MADE_UP_HUNGARY,
-    ]);
-    const austria = markerButton(frame, "Austria");
-    const hungary = markerButton(frame, "Hungary");
-    const austriaTip = await readTip(frame, "Austria");
-    const hungaryTip = await readTip(frame, "Hungary");
-    expect(austriaTip.right).toBeGreaterThan(hungaryTip.left);
-    expect(Math.abs(austriaTip.top - hungaryTip.top)).toBeLessThan(
-      austriaTip.bottom - austriaTip.top,
-    );
+    test("Overlapping markers", async function raisesFocusedMarker({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSampleWith(page, [
+        MADE_UP_AUSTRIA,
+        MADE_UP_HUNGARY,
+      ]);
+      const austria = markerButton(frame, "Austria");
+      const hungary = markerButton(frame, "Hungary");
+      const austriaTip = await readTip(frame, "Austria");
+      const hungaryTip = await readTip(frame, "Hungary");
+      expect(austriaTip.right).toBeGreaterThan(hungaryTip.left);
+      expect(Math.abs(austriaTip.top - hungaryTip.top)).toBeLessThan(
+        austriaTip.bottom - austriaTip.top,
+      );
 
-    await austria.focus();
+      await austria.focus();
 
-    expect(await austria.evaluate(readZIndex)).toBeGreaterThan(
-      await hungary.evaluate(readZIndex),
-    );
-  });
-});
+      expect(await austria.evaluate(readZIndex)).toBeGreaterThan(
+        await hungary.evaluate(readZIndex),
+      );
+    });
+  },
+);
 
 test.describe(
   "Country shapes",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeCountryShapes(): void {
     test("Click a country", async function selectsClickedCountry({
       page,
@@ -996,93 +1009,99 @@ test.describe(
   },
 );
 
-test.describe("Sidebar", { tag: "@sample" }, function describeSidebar(): void {
-  test("France's tiles", async function listsFranceTiles({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
+test.describe(
+  "Sidebar",
+  { tag: "@instance-content" },
+  function describeSidebar(): void {
+    test("France's tiles", async function listsFranceTiles({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
 
-    await markerButton(frame, "France").click();
+      await markerButton(frame, "France").click();
 
-    await expect(sidebar(frame).getByRole("heading")).toHaveText("France");
-    await expect(sidebar(frame)).toContainText("1 tile");
-    await expect(sidebar(frame).getByRole("listitem")).toHaveText([
-      "Mont-Saint-Michel",
-    ]);
-  });
+      await expect(sidebar(frame).getByRole("heading")).toHaveText("France");
+      await expect(sidebar(frame)).toContainText("1 tile");
+      await expect(sidebar(frame).getByRole("listitem")).toHaveText([
+        "Mont-Saint-Michel",
+      ]);
+    });
 
-  test("China's tiles", async function listsChinaTiles({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
+    test("China's tiles", async function listsChinaTiles({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
 
-    await markerButton(frame, "China").click();
+      await markerButton(frame, "China").click();
 
-    await expect(sidebar(frame).getByRole("heading")).toHaveText("China");
-    await expect(sidebar(frame)).toContainText("2 tiles");
-    await expect(sidebar(frame).getByRole("listitem")).toHaveText(
-      CHINESE_TITLES,
-    );
-  });
+      await expect(sidebar(frame).getByRole("heading")).toHaveText("China");
+      await expect(sidebar(frame)).toContainText("2 tiles");
+      await expect(sidebar(frame).getByRole("listitem")).toHaveText(
+        CHINESE_TITLES,
+      );
+    });
 
-  test("Sidebar colors", async function colorsSidebar({ page }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    await selectWithKeyboard(frame, "China");
-    await expect(sidebar(frame).getByRole("listitem").first()).toHaveText(
-      CHINESE_TITLES[0],
-    );
+    test("Sidebar colors", async function colorsSidebar({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      await selectWithKeyboard(frame, "China");
+      await expect(sidebar(frame).getByRole("listitem").first()).toHaveText(
+        CHINESE_TITLES[0],
+      );
 
-    const card = await frame.evaluate(readTokenAs, [
-      "--tes-card",
-      "background-color",
-    ]);
-    const background = await frame.evaluate(readTokenAs, [
-      "--tes-background",
-      "background-color",
-    ]);
-    const colors = await frame.evaluate(readMapColors);
+      const card = await frame.evaluate(readTokenAs, [
+        "--tes-card",
+        "background-color",
+      ]);
+      const background = await frame.evaluate(readTokenAs, [
+        "--tes-background",
+        "background-color",
+      ]);
+      const colors = await frame.evaluate(readMapColors);
 
-    expect(await sidebar(frame).evaluate(readBackgroundColor)).toBe(card);
-    expect(card).not.toBe(background);
-    expect(colors.tileButton).not.toBe(colors.sidebar);
-  });
+      expect(await sidebar(frame).evaluate(readBackgroundColor)).toBe(card);
+      expect(card).not.toBe(background);
+      expect(colors.tileButton).not.toBe(colors.sidebar);
+    });
 
-  test("Close the sidebar", async function closesSidebar({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    const china = markerButton(frame, "China");
-    await china.click();
+    test("Close the sidebar", async function closesSidebar({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      const china = markerButton(frame, "China");
+      await china.click();
 
-    await sidebar(frame).getByRole("button", { name: "Close" }).click();
+      await sidebar(frame).getByRole("button", { name: "Close" }).click();
 
-    await expect(sidebar(frame)).toBeHidden();
-    await expect(china).toHaveAttribute("aria-expanded", "false");
-    await expect(china).toBeFocused();
-  });
+      await expect(sidebar(frame)).toBeHidden();
+      await expect(china).toHaveAttribute("aria-expanded", "false");
+      await expect(china).toBeFocused();
+    });
 
-  test("Phone width", async function stacksSidebarBelowMap({
-    page,
-  }): Promise<void> {
-    const frame = await routeAndOpenSample(page);
-    await sizeModFrame(page, MOD_TITLE, PHONE_FRAME_WIDTH);
+    test("Phone width", async function stacksSidebarBelowMap({
+      page,
+    }): Promise<void> {
+      const frame = await routeAndOpenSample(page);
+      await sizeModFrame(page, MOD_TITLE, PHONE_FRAME_WIDTH);
 
-    await selectWithKeyboard(frame, "France");
+      await selectWithKeyboard(frame, "France");
 
-    const map = await frame.locator(".leaflet-container").evaluate(readBox);
-    const aside = await sidebar(frame).evaluate(readBox);
-    const widths = await frame.evaluate(readMapWidth);
-    expect(aside.top).toBeGreaterThanOrEqual(map.bottom - 1);
-    expect(aside.width).toBe(widths.frame);
-    expect(map.width).toBe(widths.frame);
-    expect(map.height).toBeGreaterThan(0);
-    expect(map.top).toBeGreaterThanOrEqual(0);
-  });
-});
+      const map = await frame.locator(".leaflet-container").evaluate(readBox);
+      const aside = await sidebar(frame).evaluate(readBox);
+      const widths = await frame.evaluate(readMapWidth);
+      expect(aside.top).toBeGreaterThanOrEqual(map.bottom - 1);
+      expect(aside.width).toBe(widths.frame);
+      expect(map.width).toBe(widths.frame);
+      expect(map.height).toBeGreaterThan(0);
+      expect(map.top).toBeGreaterThanOrEqual(0);
+    });
+  },
+);
 
 test.describe(
   "Tile card",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeTileCard(): void {
     // "Load media linked by tiles" is off, so only the default mosaic's
     // permission allows the image.
@@ -1187,7 +1206,7 @@ test.describe(
 
 test.describe(
   "Map follows tile changes",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeFollowsTiles(): void {
     test("Tile added", async function showsAddedTile({ page }): Promise<void> {
       await routeSampleHosts(page);
@@ -1276,7 +1295,7 @@ test.describe(
 
 test.describe(
   "The sample in the app",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeSampleInApp(): void {
     test("Sample matches the app's API", async function startsWithoutAsking({
       page,
@@ -1291,8 +1310,7 @@ test.describe(
     test("Check mod passes", async function checksSample({
       page,
     }): Promise<void> {
-      // The check runs every case of test.js, each in a fresh frame.
-      test.setTimeout(180000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       await routeSampleHosts(page);
       await page.goto(
         `/#/run?mod=mod_viewer&target=${COUNTRY_MAP_MOD_REFERENCE}`,
@@ -1306,7 +1324,7 @@ test.describe(
 
       const report = viewer.getByRole("region", { name: "Check report" });
       await expect(report.getByRole("heading")).toContainText("Check passed", {
-        timeout: 170000,
+        timeout: SAMPLE_CHECK_TIMEOUT,
       });
       await expect(report.getByText("No findings.")).toBeVisible();
     });

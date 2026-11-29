@@ -1,6 +1,6 @@
 import { YAMLException } from "js-yaml";
 import { afterEach, describe, expect, it } from "vitest";
-import { FIXTURES_BASE_URL, readFixtureText } from "../../test/sample_files.ts";
+import { FIXTURES_BASE_URL, readFixtureText } from "../../test/app_files.ts";
 import { YamlParseError } from "./file_errors.ts";
 import type { FetchedFile } from "./file_fetcher.ts";
 import { parseYaml } from "./yaml_parser.ts";
@@ -36,7 +36,7 @@ describe("parseYaml", function describeParseYaml(): void {
   });
 
   describe("valid YAML", function describeValidYaml(): void {
-    it("parses the sample collection", function parsesSampleCollection(): void {
+    it("parses the books fixture collection", function parsesFixtureCollection(): void {
       const parsed = parseYaml(
         buildFetchedFile(readFixtureText(COLLECTION_PATH)),
       );

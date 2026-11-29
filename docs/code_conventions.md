@@ -52,6 +52,28 @@ The app's interface and the layout of the default and sample mods work on a phon
 - Behavior that depends on touch or on a pointer that cannot hover gets e2e tests tagged `@mobile`, which run in the mobile project.
 - New or changed colors get a check in the light and the dark color scheme.
 
+## Tests
+
+- Instance content is what an instance owner may replace: the pages, the samples and the catalog's entries. The default mods, the theme and the icons are parts of the app.
+- The default test runs never read instance content. Their tests serve their own files. Guards fail a test that requests instance content, and a check fails a test file that reads it from disk.
+- A test of the app that uses instance content checks its structure, not its wording. Only the content's own tests, such as a sample's, check what it says. Both are tagged `@instance-content` in e2e, or named `*.instance_content.test.ts` in unit tests, and run only when that content changes, and before a release.
+- Unit tests wait with `vi.waitFor`, `findBy*` or `expect.poll`, never with `setTimeout` or a loop of turns. Code that uses timers is tested with `vi.useFakeTimers()` and files served from memory.
+- E2E tests wait with Playwright's auto-retrying assertions, never with `page.waitForTimeout`. `toPass` retries checks, not actions.
+- Timeouts are set in `playwright.config.ts` and `vite.config.ts`. A test that needs a longer one says why in a comment.
+- A flaky test is skipped until it is fixed: with `test.fixme` in e2e and `it.skip` in unit tests, and `// Flaky: <cause>` on the line before, which says what races and what was seen. A skip that gives its reason in the call, such as `test.skip(browserName === "webkit", "<reason>")`, is a platform limit, not a flake. `src/test/flaky_marks.test.ts` fails a skip that has neither.
+
+## Docs
+
+- Each kind of doc has one job. Requirements say what the system does.
+  Design docs say how its parts fit together and why. A glossary defines
+  the domain's words. Guides show how to use it. Reference says what the
+  code exposes. A doc points to another kind instead of repeating it.
+- A doc changes with the code it describes, in the same change. A doc that
+  no longer matches the code is a bug.
+- A comment says why, or what the code cannot say for itself. It does not
+  repeat the code, or a rule that a doc already states: it points to it.
+- A comment that is no longer true is a bug, like a wrong doc.
+
 ## OpenSpec changes
 
 What each artifact of a change must contain, on top of what the OpenSpec schema asks.
@@ -69,4 +91,4 @@ What each artifact of a change must contain, on top of what the OpenSpec schema 
 
 - When the change adds or changes the app's interface, or the layout of a default or sample mod, cover a phone viewport and both color schemes in its tests, as "Phones and color schemes" says.
 - Before the final verification task, add a task that adds `.changeset/<change-name>.md` with the bump that fits the change (patch, minor or major), following the "Bump rule" section of [releasing.md](releasing.md), and a one-line summary for the people who use or instantiate the app. A change that bumps the mod API bumps the app at least as much.
-- End tasks.md with a verification task: on a clean install (`npm ci`), run `npm run build`, `npm run test`, `npm run lint`, `npm run format:check` and `npm run test:e2e`. When the change touches `public/samples/` or the specs of the mod API (mod-engine-api, mod-loading's mod file format, mod-api-version, mod-theme's mount context and events, mod-app-actions), it also runs `npm run test:e2e:samples`.
+- End tasks.md with a verification task: on a clean install (`npm ci`), run `npm run build`, `npm run test`, `npm run lint`, `npm run format:check` and `npm run test:e2e`. When the change touches instance content (see "Tests") or the specs of the mod API (mod-engine-api, mod-loading's mod file format, mod-api-version, mod-theme's mount context and events, mod-app-actions), it also runs `npm run test:instance-content` and `npm run test:e2e:instance-content`.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Page } from "@playwright/test";
 import {
   ANSWER_TEST_CODE,
@@ -33,6 +33,7 @@ import {
   readTilesModSource,
   readTilesMosaicSource,
   TILES_CONTEXT_TEST_CODE,
+  TILES_MOD_FILE_PATH,
   TILES_MOD_REFERENCE,
   TILES_TEST_RESULTS,
   buildTilesModFiles,
@@ -204,7 +205,7 @@ const CATALOG_ANSWER_TEST_CODE = buildTestCode(
     "async function listsLiveCatalog(context) {",
     "  await context.mount();",
     '  const catalog = await globalThis.probe.engine.request("catalog.list", {});',
-    '  context.expect(catalog.mods[0].source.endsWith("/samples/mods/book_list/mod_conf.yaml")).toBe(true);',
+    `  context.expect(catalog.mods[0].source.endsWith("${TILES_MOD_FILE_PATH}")).toBe(true);`,
     "  context.expect(catalog.mosaics[0].defaultOf).toBe(null);",
     "}",
   ],
@@ -241,9 +242,7 @@ test.describe(
   "Tests run in the check",
   { tag: "@frames" },
   function describeTestsInCheck(): void {
-    test("Sample mod tests pass", async function passesTests({
-      page,
-    }): Promise<void> {
+    test("Mod tests pass", async function passesTests({ page }): Promise<void> {
       await openChecker(page, buildTilesModFiles());
 
       const report = await checkFromChecker(page, TILES_MOD_REFERENCE);

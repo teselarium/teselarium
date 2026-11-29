@@ -1,0 +1,13 @@
+mosaic:
+  title: "Pinned items"
+  description: "The pins mod on Three items, whose titles are its places."
+  mod: "../pins/"
+  collection: "../tiles/item_collection.yaml"
+  aliases:
+    place: ["title"]
+  permissions:
+    show:
+      - host: "https://upload.wikimedia.org"
+        reason: "Shows the items' images"
+      - host: "https://maps.example.net"
+        reason: "Shows the map under the pins"

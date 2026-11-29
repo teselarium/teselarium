@@ -43,7 +43,7 @@ describe("mosaic edit action of the stage bar", function describeEditAction(): v
     );
   });
 
-  it("Sample mosaic: Edit a copy, in copy mode", function editsCopy(): void {
+  it("Catalog mosaic offers a copy: Edit a copy, in copy mode", function editsCopy(): void {
     const action = readMosaicEditAction(buildLink({ mosaic: MAP_MOSAIC }));
 
     expect(action).toEqual(

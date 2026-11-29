@@ -1,16 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   collectMessages,
   createFakeFrame,
+  listenForClose,
   readModPort,
-  waitForMessages,
+  readReceivedBefore,
+  waitForClose,
 } from "../../../test/fake_frames.ts";
+import type { MemoryFiles } from "../../../test/test_files.ts";
+import type { PortClosing } from "../../../test/fake_frames.ts";
 import { FakeHistory } from "../../../test/fake_history.ts";
 import type { FakeNavigation } from "../../../test/fake_history.ts";
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/sample_files.ts";
+import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
   ALIASED_MOSAIC_REFERENCE,
   ALIASED_MOSAIC_SOURCE,
@@ -24,15 +28,15 @@ import {
   OTHER_API_RANGE,
   PROBE_CONNECT_PERMISSION,
   PROBE_MOD_SOURCE,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_COLLECTION_RUN_HASH,
-  SAMPLE_COLLECTION_SOURCE,
-  SAMPLE_COVERS_PERMISSION,
-  SAMPLE_DEFAULT_MOSAIC_SOURCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_SOURCE,
-  SAMPLE_RUN_HASH,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_COLLECTION_RUN_HASH,
+  BOOKS_COLLECTION_SOURCE,
+  BOOK_LIST_COVERS_PERMISSION,
+  BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
+  BOOK_LIST_RUN_HASH,
   serveAliasedMosaic,
   serveLibraryMod,
   serveOtherApiMod,
@@ -43,7 +47,7 @@ import {
   TEST_INSTANCE_CATALOG,
   TEST_NPM_HOST,
   UNTYPED_MOD_SOURCE,
-} from "../../../test/sample_mods.ts";
+} from "../../../test/fixture_mods.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
@@ -58,6 +62,7 @@ import {
   startCheck,
   startCheckStage,
   waitForReceived,
+  readCheckStageFiles,
 } from "../../../test/check_stages.ts";
 import {
   MOD_HOME_ROUTING,
@@ -122,11 +127,11 @@ function readIssues(
   return issues;
 }
 
-/** The sample mod with its collection: no section has this link. */
-const COLLECTION_HASH = SAMPLE_COLLECTION_RUN_HASH;
+/** The book list fixture with its collection: no section has this link. */
+const COLLECTION_HASH = BOOK_LIST_COLLECTION_RUN_HASH;
 const VIEWER_LINK = {
-  mod: SAMPLE_MOD_REFERENCE,
-  collection: SAMPLE_COLLECTION_REFERENCE,
+  mod: BOOK_LIST_MOD_REFERENCE,
+  collection: BOOKS_COLLECTION_REFERENCE,
   params: { from: "explorer" },
 };
 
@@ -140,6 +145,13 @@ const OTHER_API_HASH = `#/run?mod=${encodeURIComponent(OTHER_API_MOD_SOURCE)}`;
 
 const openPorts: MessagePort[] = [];
 
+/** The check stage's files, read before the tests fake the clock. */
+let checkFiles: MemoryFiles;
+
+beforeAll(async function readCheckFiles(): Promise<void> {
+  checkFiles = await readCheckStageFiles();
+});
+
 afterEach(function cleanUp(): void {
   testTexts.clear();
   for (const port of openPorts) {
@@ -148,7 +160,7 @@ afterEach(function cleanUp(): void {
   openPorts.length = 0;
 });
 
-/** A stage whose Home is the sample mod, unless `routing` says otherwise. */
+/** A stage whose Home is the book list fixture, unless `routing` says otherwise. */
 function buildStage(
   history: FakeHistory,
   colorScheme: ColorScheme = "light",
@@ -179,10 +191,15 @@ function buildStage(
 }
 
 /** Attaches a fake frame to a sandbox, and keeps what its mod receives. */
-function attachCollectingFrame(
-  stage: Stage,
-  id: string,
-): { posted: unknown[]; received: unknown[]; modPort: MessagePort } {
+/** A frame attached to a sandbox: what was posted to it, what its mod side received, and whether its channel closed. */
+interface AttachedFrame {
+  posted: unknown[];
+  received: unknown[];
+  modPort: MessagePort;
+  closing: PortClosing;
+}
+
+function attachCollectingFrame(stage: Stage, id: string): AttachedFrame {
   const fakeFrame = createFakeFrame();
   attachFrame(stage, id, fakeFrame.target);
   const modPort = readModPort(fakeFrame);
@@ -191,8 +208,18 @@ function attachCollectingFrame(
   for (const post of fakeFrame.posted) {
     posted.push(post.message);
   }
-  const attached = { posted, received: collectMessages(modPort), modPort };
+  const attached: AttachedFrame = {
+    posted,
+    received: collectMessages(modPort),
+    modPort,
+    closing: listenForClose(modPort),
+  };
   return attached;
+}
+
+/** What the mod side of an attached frame received before the answer to a later request (see `readReceivedBefore`). */
+function readReceivedSoFar(attached: AttachedFrame): Promise<unknown[]> {
+  return readReceivedBefore(attached.modPort, attached.received);
 }
 
 /** The `colorScheme` of the mount context in a posted `sandbox.connect`. */
@@ -351,7 +378,11 @@ describe("followHistory", function describeFollowHistory(): void {
       hash: "#/",
       status: "running",
       canClose: false,
-      mod: { title: "Book List", version: "1.0.0", source: SAMPLE_MOD_SOURCE },
+      mod: {
+        title: "Book List",
+        version: "1.0.0",
+        source: BOOK_LIST_MOD_SOURCE,
+      },
     });
     expect(visible.sandboxDocument).toContain("Content-Security-Policy");
     expect(readStageSnapshot(stage).visible).toEqual({
@@ -394,7 +425,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("A page hides the mods", async function hidesModsForPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     const runtime = stage.runtimes.get("sandbox-1");
 
@@ -432,7 +463,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("Back from a page to a mod", async function goesBackFromPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     const runtime = stage.runtimes.get("sandbox-1");
     await openSection(stage, "settings");
@@ -444,7 +475,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("Forward to a page", async function goesForwardToPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     await openSection(stage, "settings");
     await follow(stage, history.goBack());
@@ -459,7 +490,7 @@ describe("followHistory", function describeFollowHistory(): void {
   });
 
   it("Reload on a page", async function reloadsOnPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     await openSection(stage, "about");
     const reloadedStage = buildStage(history, "light", PAGE_HOME_ROUTING);
@@ -471,7 +502,7 @@ describe("followHistory", function describeFollowHistory(): void {
     });
     await follow(reloadedStage, history.goBack());
 
-    expect(readVisible(reloadedStage).hash).toBe(SAMPLE_RUN_HASH);
+    expect(readVisible(reloadedStage).hash).toBe(BOOK_LIST_RUN_HASH);
     expect(readStageSnapshot(reloadedStage).sandboxes).toHaveLength(1);
   });
 
@@ -522,7 +553,7 @@ describe("followHistory", function describeFollowHistory(): void {
     const viewerRuntime = stage.runtimes.get("sandbox-2");
     await follow(stage, history.goBack());
 
-    await follow(stage, history.followLink(SAMPLE_RUN_HASH));
+    await follow(stage, history.followLink(BOOK_LIST_RUN_HASH));
 
     expect(viewerRuntime?.status).toBe("stopped");
     expect(stage.runtimes.has("sandbox-2")).toBe(false);
@@ -532,7 +563,7 @@ describe("followHistory", function describeFollowHistory(): void {
   it("New section after going back", async function dropsForwardPages(): Promise<void> {
     const history = new FakeHistory("");
     const stage = await startPageStage(history);
-    await follow(stage, history.followLink(SAMPLE_RUN_HASH));
+    await follow(stage, history.followLink(BOOK_LIST_RUN_HASH));
     const bookList = stage.runtimes.get("sandbox-1");
     await openSection(stage, "settings");
     await follow(stage, history.goBack());
@@ -715,7 +746,7 @@ describe("active section", function describeActiveSection(): void {
   });
 
   it("Link to another mod", async function belongsToNoSection(): Promise<void> {
-    const history = new FakeHistory(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const history = new FakeHistory(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
 
     const stage = await startPageStage(history);
 
@@ -760,7 +791,7 @@ describe("openStageLink", function describeOpenStageLink(): void {
       { state: stageState(0, "home"), hash: "#/" },
       {
         state: stageState(1, "home"),
-        hash: `${SAMPLE_COLLECTION_RUN_HASH}&from=explorer`,
+        hash: `${BOOK_LIST_COLLECTION_RUN_HASH}&from=explorer`,
       },
     ]);
     expect(stage.state.sandboxes[1].openerId).toBe("sandbox-1");
@@ -778,7 +809,7 @@ describe("openStageLink", function describeOpenStageLink(): void {
     openStageLink(
       stage,
       {
-        mod: SAMPLE_MOD_REFERENCE,
+        mod: BOOK_LIST_MOD_REFERENCE,
         collection: null,
         tile: "./fixtures/tiles/books/kallocain.md",
         params: {},
@@ -807,7 +838,7 @@ describe("openStageLink", function describeOpenStageLink(): void {
   });
 
   it("refuses a mod hidden behind a page", async function refusesBehindPage(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
     await openSection(stage, "settings");
 
@@ -816,14 +847,14 @@ describe("openStageLink", function describeOpenStageLink(): void {
   });
 });
 
-/** The sample mod without a collection, which a replace opens in place of the viewer. */
+/** The book list fixture without a collection, which a replace opens in place of the viewer. */
 const REPLACING_LINK = {
-  mod: SAMPLE_MOD_REFERENCE,
+  mod: BOOK_LIST_MOD_REFERENCE,
   collection: null,
   params: { step: "next" },
 };
 
-const REPLACING_HASH = `${SAMPLE_RUN_HASH}&step=next`;
+const REPLACING_HASH = `${BOOK_LIST_RUN_HASH}&step=next`;
 
 /** On the page stage: opens Mods, the viewer from the explorer, then replaces the viewer. */
 async function replaceViewerFromMods(history: FakeHistory): Promise<Stage> {
@@ -848,6 +879,13 @@ function serveOpenerMod(): void {
   ]);
 }
 
+function expectAnsweredOrClosed(attached: AttachedFrame): void {
+  expect(
+    attached.received.length > 0 || attached.closing.closed,
+    "an answer, or the channel closed",
+  ).toBe(true);
+}
+
 /** On the page stage: runs the opener from a typed link, attaches its frame and sends `mods.open` with `params`. */
 async function sendOpenFromOpener(
   params: object,
@@ -857,10 +895,12 @@ async function sendOpenFromOpener(
     `#/run?mod=${encodeURIComponent(OPENER_MOD_SOURCE)}`,
   );
   const stage = await startPageStage(history);
-  const { modPort, received } = attachCollectingFrame(stage, "sandbox-1");
-  postRequest(modPort, 1, "mods.open", params);
-  await waitForMessages();
+  const attached = attachCollectingFrame(stage, "sandbox-1");
+  postRequest(attached.modPort, 1, "mods.open", params);
+  // The opener gets its answer, or its channel closes when it is replaced.
+  await vi.waitFor(expectAnsweredOrClosed.bind(undefined, attached));
   await settleStage(stage);
+  const received = attached.received;
   const sent = { stage, history, received };
   return sent;
 }
@@ -972,19 +1012,19 @@ describe("Replace the visible sandbox", function describeReplace(): void {
 
   it("stops the requester before the handler answers, so no response reaches it", async function answersNothing(): Promise<void> {
     const { stage, history, received } = await sendOpenFromOpener({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
       replace: true,
     });
 
     expect(received).toEqual([]);
     expect(listIds(stage)).toEqual(["sandbox-2"]);
-    expect(readVisible(stage).hash).toBe(SAMPLE_RUN_HASH);
+    expect(readVisible(stage).hash).toBe(BOOK_LIST_RUN_HASH);
     expect(history.entries).toHaveLength(1);
   });
 
   it("answers null to a request without replace", async function answersPush(): Promise<void> {
     const { stage, history, received } = await sendOpenFromOpener({
-      mod: SAMPLE_MOD_REFERENCE,
+      mod: BOOK_LIST_MOD_REFERENCE,
     });
 
     expect(received).toEqual([{ jsonrpc: "2.0", id: 1, result: null }]);
@@ -1011,7 +1051,7 @@ describe("closeSandbox", function describeCloseSandbox(): void {
   });
 
   it("Close a mod opened from a link", async function closesLinkedMod(): Promise<void> {
-    const history = new FakeHistory(SAMPLE_RUN_HASH);
+    const history = new FakeHistory(BOOK_LIST_RUN_HASH);
     const stage = await startPageStage(history);
 
     closeSandbox(stage, "sandbox-1");
@@ -1085,7 +1125,7 @@ describe("frameLoadedAgain", function describeFrameLoadedAgain(): void {
     expect(readIssues(visible)).toEqual([
       {
         level: "error",
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         message: "The mod left its page and was stopped.",
       },
     ]);
@@ -1127,7 +1167,7 @@ describe("requestStageAction", function describeRequestStageAction(): void {
 
     expect(firstShown).toMatchObject({
       action: { kind: "confirm", message: "First" },
-      mod: { title: "Book List", source: SAMPLE_MOD_SOURCE },
+      mod: { title: "Book List", source: BOOK_LIST_MOD_SOURCE },
     });
     expect(Object.isFrozen(firstShown)).toBe(true);
     answerStageAction(stage, firstShown?.id ?? -1, true);
@@ -1185,17 +1225,24 @@ describe("requestStageAction", function describeRequestStageAction(): void {
     const attached = attachCollectingFrame(stage, "sandbox-1");
 
     postRequest(attached.modPort, 1, "ui.confirm", { message: "Delete?" });
-    await waitForMessages();
-    expect(readShownMessage(stage)).toBe("Delete?");
-    expect(attached.received).toEqual([]);
+    await vi.waitFor(expectShownMessage.bind(undefined, stage, "Delete?"));
+    expect(await readReceivedSoFar(attached)).toEqual([]);
     answerStageAction(stage, readStageSnapshot(stage).action?.id ?? -1, true);
-    await waitForMessages();
+    await waitForCount(attached.received, 1);
 
     expect(attached.received).toEqual([
       { jsonrpc: "2.0", id: 1, result: true },
     ]);
   });
 });
+
+function expectShownMessage(stage: Stage, message: string): void {
+  expect(readShownMessage(stage)).toBe(message);
+}
+
+function expectActionKind(stage: Stage, kind: string): void {
+  expect(readStageSnapshot(stage).action?.action.kind).toBe(kind);
+}
 
 describe("a mod that leaves gets no", function describeLeftActions(): void {
   it("Back while a dialog is open", async function dropsOnBack(): Promise<void> {
@@ -1250,7 +1297,7 @@ describe("a mod that leaves gets no", function describeLeftActions(): void {
       buildConfirm("Home asks"),
     );
 
-    await follow(stage, history.followLink(SAMPLE_RUN_HASH));
+    await follow(stage, history.followLink(BOOK_LIST_RUN_HASH));
 
     await expect(answer).resolves.toBe(false);
     expect(readStageSnapshot(stage).action).toBeNull();
@@ -1265,11 +1312,11 @@ describe("a mod that leaves gets no", function describeLeftActions(): void {
       name: "books.csv",
       content: "title\n",
     });
-    await waitForMessages();
-    expect(readStageSnapshot(stage).action?.action.kind).toBe("save");
+    await vi.waitFor(expectActionKind.bind(undefined, stage, "save"));
 
     frameLoadedAgain(stage, "sandbox-1");
-    await waitForMessages();
+    // Nothing reaches the mod side once the channel is closed.
+    await waitForClose(attached.closing);
 
     expect(readStageSnapshot(stage).action).toBeNull();
     expect(attached.received).toEqual([]);
@@ -1448,7 +1495,7 @@ async function openProbeFromHome(
 }
 
 describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
-  it("asks nothing for the sample mod, from the app's origin", async function startsSampleMod(): Promise<void> {
+  it("asks nothing for the book list fixture mod, from the app's origin", async function startsFixtureMod(): Promise<void> {
     const history = new FakeHistory("");
     const stage = buildStage(history);
 
@@ -1474,7 +1521,7 @@ describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
       apiMismatch: null,
       siteConsent: {
         lines: [
-          { key: COVERS_KEY, ...SAMPLE_COVERS_PERMISSION },
+          { key: COVERS_KEY, ...BOOK_LIST_COVERS_PERMISSION },
           { key: CONNECT_KEY, ...PROBE_CONNECT_PERMISSION },
         ],
       },
@@ -1501,7 +1548,7 @@ describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
     await follow(
       stage,
       history.followLink(
-        `${SAMPLE_RUN_HASH}&sites=${encodeURIComponent(sitesSource)}`,
+        `${BOOK_LIST_RUN_HASH}&sites=${encodeURIComponent(sitesSource)}`,
       ),
     );
 
@@ -1588,7 +1635,7 @@ describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
     await follow(reloadedStage, history.readNavigation());
 
     expect(siteDecisions.decisions).toEqual([
-      buildProbeDecision(SAMPLE_COVERS_PERMISSION, true),
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
     ]);
     expect(readVisible(reloadedStage)).toMatchObject({
       status: "running",
@@ -1708,6 +1755,7 @@ describe("subscribeStage", function describeSubscribeStage(): void {
     attachFrame(stage, "sandbox-1", fakeFrame.target);
     const modPort = readModPort(fakeFrame);
     openPorts.push(modPort);
+    const received = collectMessages(modPort);
 
     modPort.postMessage({
       jsonrpc: "2.0",
@@ -1717,7 +1765,7 @@ describe("subscribeStage", function describeSubscribeStage(): void {
         directive: "img-src",
       },
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, received);
 
     expect(readIssues(readVisible(stage))).toHaveLength(1);
     expect(readIssues(readVisible(stage))[0].message).toContain(
@@ -1729,16 +1777,16 @@ describe("subscribeStage", function describeSubscribeStage(): void {
     const history = new FakeHistory("");
     const stage = buildStage(history);
     await follow(stage, history.readNavigation());
-    const { modPort } = attachCollectingFrame(stage, "sandbox-1");
-    await waitForMessages();
+    const attached = attachCollectingFrame(stage, "sandbox-1");
+    await readReceivedSoFar(attached);
     expect(readVisible(stage).isFrameConnected).toBe(false);
 
-    modPort.postMessage({
+    attached.modPort.postMessage({
       jsonrpc: "2.0",
       method: "sandbox.connected",
       params: {},
     });
-    await waitForMessages();
+    await readReceivedSoFar(attached);
 
     expect(readVisible(stage).isFrameConnected).toBe(true);
   });
@@ -1796,8 +1844,8 @@ describe("changeStageTileLinkedMedia", function describeChangeTileLinkedMedia():
 
 const INSTANCE_MARKS = { listedBy: "instance", place: "remote" } as const;
 
-const SAMPLE_MOSAIC_LISTING = {
-  source: SAMPLE_MOSAIC_SOURCE,
+const BOOKS_MOSAIC_LISTING = {
+  source: BOOKS_MOSAIC_SOURCE,
   ...INSTANCE_MARKS,
   defaultOf: null,
   provenance: null,
@@ -1805,21 +1853,21 @@ const SAMPLE_MOSAIC_LISTING = {
 
 /** The catalog of `TEST_INSTANCE_CATALOG` with "List the default mosaics of mods" off. */
 const CATALOG_OFF_LISTING = {
-  mods: [{ source: SAMPLE_MOD_SOURCE, ...INSTANCE_MARKS }],
-  collections: [{ source: SAMPLE_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
-  mosaics: [SAMPLE_MOSAIC_LISTING],
+  mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
+  collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+  mosaics: [BOOKS_MOSAIC_LISTING],
 };
 
 /** The catalog of `TEST_INSTANCE_CATALOG` with the switch on: the fixture mod's default mosaic follows. */
 const CATALOG_ON_LISTING = {
   ...CATALOG_OFF_LISTING,
   mosaics: [
-    SAMPLE_MOSAIC_LISTING,
+    BOOKS_MOSAIC_LISTING,
     {
-      source: SAMPLE_DEFAULT_MOSAIC_SOURCE,
+      source: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
       listedBy: "default",
       place: "remote",
-      defaultOf: { source: SAMPLE_MOD_SOURCE, title: "Book List" },
+      defaultOf: { source: BOOK_LIST_MOD_SOURCE, title: "Book List" },
       provenance: null,
     },
   ],
@@ -1845,7 +1893,7 @@ const REMOTE_USER_ENTRY: UserCatalogEntry = {
 const CATALOG_USER_LISTING = {
   ...CATALOG_OFF_LISTING,
   mosaics: [
-    SAMPLE_MOSAIC_LISTING,
+    BOOKS_MOSAIC_LISTING,
     {
       source: REMOTE_USER_ENTRY.address,
       listedBy: "user",
@@ -1866,11 +1914,15 @@ function buildCatalogChanged(listing: object): object {
   return notification;
 }
 
+function expectCount(received: readonly unknown[], count: number): void {
+  expect(received.length, "the messages received").toBeGreaterThanOrEqual(
+    count,
+  );
+}
+
 /** Waits until `received` holds `count` messages. */
 async function waitForCount(received: unknown[], count: number): Promise<void> {
-  for (let attempt = 0; attempt < 50 && received.length < count; attempt += 1) {
-    await waitForMessages();
-  }
+  await vi.waitFor(expectCount.bind(undefined, received, count));
 }
 
 describe("catalog", function describeCatalog(): void {
@@ -1901,9 +1953,9 @@ describe("catalog", function describeCatalog(): void {
   it("answers a check's catalog.list with the stage's catalog", async function answersCheck(): Promise<void> {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const checkStage = await startCheckStage();
+      const checkStage = await startCheckStage(checkFiles);
       const reporting = startCheck(checkStage, {
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         collection: null,
       });
       const checkFrame = await attachCheckingFrame(checkStage);
@@ -2002,14 +2054,10 @@ describe("catalog", function describeCatalog(): void {
     const switchingOn = changeStageCatalogDefaultMosaics(stage, true);
     const switchingOff = changeStageCatalogDefaultMosaics(stage, false);
     await Promise.all([switchingOn, switchingOff]);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await waitForMessages();
-    }
+    const received = await readReceivedSoFar(attached);
 
     expect(stage.catalogDefaultMosaics).toBe(false);
-    expect(attached.received).toEqual([
-      buildCatalogChanged(CATALOG_OFF_LISTING),
-    ]);
+    expect(received).toEqual([buildCatalogChanged(CATALOG_OFF_LISTING)]);
   });
 });
 
@@ -2042,9 +2090,9 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     expect(runtime?.status).toBe("loading");
     await settleStage(stage);
     const attached = attachCollectingFrame(stage, "sandbox-1");
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
     expect(readConnectColorScheme(attached.posted[0])).toBe("dark");
   });
 
@@ -2055,7 +2103,8 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     const visible = attachCollectingFrame(stage, "sandbox-2");
 
     changeStageColorScheme(stage, "dark");
-    await waitForMessages();
+    const hiddenReceived = await readReceivedSoFar(hidden);
+    const visibleReceived = await readReceivedSoFar(visible);
 
     const pushed = {
       jsonrpc: "2.0",
@@ -2063,8 +2112,8 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
       params: buildTheme("dark"),
     };
     expect(readVisible(stage).id).toBe("sandbox-2");
-    expect(hidden.received).toEqual([pushed]);
-    expect(visible.received).toEqual([pushed]);
+    expect(hiddenReceived).toEqual([pushed]);
+    expect(visibleReceived).toEqual([pushed]);
     expect(stage.theme).toEqual(buildTheme("dark"));
   });
 
@@ -2075,9 +2124,9 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     const attached = attachCollectingFrame(stage, "sandbox-1");
 
     changeStageColorScheme(stage, "dark");
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
   });
 
   it("pushes nothing to a stopped mod", async function skipsStopped(): Promise<void> {
@@ -2088,7 +2137,8 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     frameLoadedAgain(stage, "sandbox-1");
 
     changeStageColorScheme(stage, "dark");
-    await waitForMessages();
+    // Nothing reaches the mod side once the channel is closed.
+    await waitForClose(attached.closing);
 
     expect(attached.received).toEqual([]);
   });
@@ -2102,11 +2152,12 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     const visible = attachCollectingFrame(stage, "sandbox-2");
 
     changeStageTheaterMode(stage, true);
-    await waitForMessages();
+    const hiddenReceived = await readReceivedSoFar(hidden);
+    const visibleReceived = await readReceivedSoFar(visible);
 
     expect(readVisible(stage).id).toBe("sandbox-2");
-    expect(hidden.received).toEqual([buildLayoutChanged("theater")]);
-    expect(visible.received).toEqual([buildLayoutChanged("theater")]);
+    expect(hiddenReceived).toEqual([buildLayoutChanged("theater")]);
+    expect(visibleReceived).toEqual([buildLayoutChanged("theater")]);
     expect(stage.runtimes.get("sandbox-1")?.status).toBe("running");
     expect(stage.runtimes.get("sandbox-2")?.status).toBe("running");
     expect(readStageSnapshot(stage).isTheaterMode).toBe(true);
@@ -2161,9 +2212,9 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     expect(runtime?.status).toBe("loading");
     await settleStage(stage);
     const attached = attachCollectingFrame(stage, "sandbox-1");
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
     expect(readConnectLayout(attached.posted[0])).toBe("theater");
   });
 
@@ -2175,9 +2226,9 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     const attached = attachCollectingFrame(stage, "sandbox-1");
 
     changeStageTheaterMode(stage, false);
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([buildLayoutChanged("contained")]);
+    expect(attachedReceived).toEqual([buildLayoutChanged("contained")]);
     expect(readStageSnapshot(stage).isTheaterMode).toBe(false);
   });
 
@@ -2189,9 +2240,9 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     const snapshot = readStageSnapshot(stage);
 
     changeStageTheaterMode(stage, false);
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
     expect(readStageSnapshot(stage)).toBe(snapshot);
   });
 
@@ -2201,23 +2252,23 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     await follow(stage, history.readNavigation());
     const attached = attachCollectingFrame(stage, "sandbox-1");
     changeStageFullscreen(stage, "sandbox-1");
-    await waitForMessages();
-    expect(attached.received).toEqual([buildLayoutChanged("fullscreen")]);
+    const attachedReceived = await readReceivedSoFar(attached);
+    expect(attachedReceived).toEqual([buildLayoutChanged("fullscreen")]);
 
     changeStageTheaterMode(stage, true);
-    await waitForMessages();
+    const laterReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([buildLayoutChanged("fullscreen")]);
+    expect(laterReceived).toEqual([buildLayoutChanged("fullscreen")]);
   });
 
   it("Check frames are contained", async function checksContained(): Promise<void> {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const checkStage = await startCheckStage();
+      const checkStage = await startCheckStage(checkFiles);
       changeStageTheaterMode(checkStage.stage, true);
 
       const reporting = startCheck(checkStage, {
-        source: SAMPLE_MOD_SOURCE,
+        source: BOOK_LIST_MOD_SOURCE,
         collection: null,
       });
       const checkFrame = await attachCheckingFrame(checkStage);
@@ -2242,9 +2293,9 @@ describe("changeStageFullscreen", function describeChangeFullscreen(): void {
     changeStageFullscreen(stage, "sandbox-1");
 
     changeStageFullscreen(stage, null);
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([
+    expect(attachedReceived).toEqual([
       buildLayoutChanged("fullscreen"),
       buildLayoutChanged("theater"),
     ]);
@@ -2257,10 +2308,11 @@ describe("changeStageFullscreen", function describeChangeFullscreen(): void {
     const visible = attachCollectingFrame(stage, "sandbox-2");
 
     changeStageFullscreen(stage, "sandbox-2");
-    await waitForMessages();
+    const hiddenReceived = await readReceivedSoFar(hidden);
+    const visibleReceived = await readReceivedSoFar(visible);
 
-    expect(hidden.received).toEqual([]);
-    expect(visible.received).toEqual([buildLayoutChanged("fullscreen")]);
+    expect(hiddenReceived).toEqual([]);
+    expect(visibleReceived).toEqual([buildLayoutChanged("fullscreen")]);
   });
 
   it("Fullscreen refused", async function warnsRefused(): Promise<void> {
@@ -2272,7 +2324,7 @@ describe("changeStageFullscreen", function describeChangeFullscreen(): void {
 
     expect(readIssues(readVisible(stage))).toContainEqual({
       level: "warning",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       message: "Fullscreen is not available: Permissions check failed",
     });
   });
@@ -2303,8 +2355,8 @@ function isInfo(message: { level: MessageLevel }): boolean {
 
 /** Attaches a frame to the sandbox and has it report a blocked image, which adds a warning. */
 async function reportBlockedImage(stage: Stage, id: string): Promise<void> {
-  const { modPort } = attachCollectingFrame(stage, id);
-  modPort.postMessage({
+  const attached = attachCollectingFrame(stage, id);
+  attached.modPort.postMessage({
     jsonrpc: "2.0",
     method: "sandbox.blocked",
     params: {
@@ -2312,11 +2364,11 @@ async function reportBlockedImage(stage: Stage, id: string): Promise<void> {
       directive: "img-src",
     },
   });
-  await waitForMessages();
+  await readReceivedSoFar(attached);
 }
 
 /**
- * Opens the sample mod with its collection as `sandbox-2`, which notifies
+ * Opens the book list fixture with its collection as `sandbox-2`, which notifies
  * the loaded collection, and reloads its tiles until it has `count`
  * notifications.
  */
@@ -2450,16 +2502,16 @@ describe("Messages from the mod", function describeModMessages(): void {
     const history = new FakeHistory("");
     const stage = buildStage(history);
     await follow(stage, history.readNavigation());
-    const { modPort, received } = attachCollectingFrame(stage, "sandbox-1");
+    const attached = attachCollectingFrame(stage, "sandbox-1");
     await follow(stage, history.followLink(COLLECTION_HASH));
 
-    modPort.postMessage({
+    attached.modPort.postMessage({
       jsonrpc: "2.0",
       id: 1,
       method: "ui.notify",
       params: { message: "Done" },
     });
-    await waitForMessages();
+    const received = await readReceivedSoFar(attached);
 
     expect(received.at(-1)).toEqual({ jsonrpc: "2.0", id: 1, result: null });
     expect(readVisible(stage).id).toBe("sandbox-2");
@@ -2470,7 +2522,7 @@ describe("Messages from the mod", function describeModMessages(): void {
     expect(visible.messages.at(-1)).toMatchObject({
       level: "info",
       producer: "mod",
-      source: SAMPLE_MOD_SOURCE,
+      source: BOOK_LIST_MOD_SOURCE,
       text: "Done",
       isRead: false,
     });
@@ -2534,7 +2586,7 @@ function recordTestFetch(
   return fetchTestFile(input);
 }
 
-/** A stage whose browser database stores a mosaic of the sample mod and collection. */
+/** A stage whose browser database stores a mosaic of the book list fixture and the books fixture collection. */
 async function buildStoredMosaicStage(
   history: FakeHistory,
   requested: string[],
@@ -2547,8 +2599,8 @@ async function buildStoredMosaicStage(
         text: [
           "mosaic:",
           '  title: "Stored books"',
-          `  mod: "${SAMPLE_MOD_SOURCE}"`,
-          `  collection: "${SAMPLE_COLLECTION_SOURCE}"`,
+          `  mod: "${BOOK_LIST_MOD_SOURCE}"`,
+          `  collection: "${BOOKS_COLLECTION_SOURCE}"`,
           "",
         ].join("\n"),
       },
@@ -2596,12 +2648,12 @@ describe("stored mosaics", function describeStoredMosaics(): void {
     expect(readVisible(stage)).toMatchObject({
       status: "running",
       link: {
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
         mosaic: STORED_MOSAIC_ADDRESS,
       },
     });
-    expect(requested).toContain(SAMPLE_MOD_SOURCE);
+    expect(requested).toContain(BOOK_LIST_MOD_SOURCE);
     for (const url of requested) {
       expect(url.startsWith("teselarium-browser:")).toBe(false);
     }
@@ -2630,7 +2682,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
 
     expect(readVisible(stage)).toMatchObject({
       link: {
-        mod: SAMPLE_MOD_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
         collection: NAMED_BOOKS_SOURCE,
         tile: null,
         mosaic: ALIASED_MOSAIC_SOURCE,
@@ -2641,7 +2693,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
       tile: null,
       mosaic: {
         title: "Named books on the shelf",
-        aliases: { title: ["name"], country: ["origin"] },
+        aliases: { title: ["name"], country: ["birth_country"] },
         show: [],
       },
       sites: null,
@@ -2650,13 +2702,13 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
 
   it("gives a collection link's resolved sources, title and params", async function readsCollection(): Promise<void> {
     const stage = await followFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&from=explorer`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&from=explorer`,
     );
 
     expect(readVisible(stage)).toMatchObject({
       link: {
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
         tile: null,
         mosaic: null,
         sites: null,
@@ -2672,7 +2724,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
     const tileSource = `${FIXTURES_BASE_URL}tiles/books/kallocain.md`;
 
     const stage = await followFromHome(
-      `${SAMPLE_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
+      `${BOOK_LIST_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
     );
 
     expect(readVisible(stage)).toMatchObject({
@@ -2686,7 +2738,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
   it("gives the sites mosaic's lines, granted once the mod starts", async function readsSites(): Promise<void> {
     serveCoversSites();
     const stage = await followFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
     );
     const asking = readVisible(stage);
 
@@ -2718,7 +2770,7 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
     const missingSource = `${FIXTURES_BASE_URL}mosaics/missing/mosaic.yaml`;
 
     const stage = await followFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&sites=${encodeURIComponent("./fixtures/mosaics/missing")}`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&sites=${encodeURIComponent("./fixtures/mosaics/missing")}`,
     );
 
     expect(readVisible(stage)).toMatchObject({
@@ -2729,12 +2781,12 @@ describe("sandbox snapshot", function describeSandboxSnapshot(): void {
   });
 });
 
-/** Book List on the sample collection, from the swapped sandbox's list: a link with no section. */
+/** Book List on the books fixture collection, from the swapped sandbox's list: a link with no section. */
 const SWAP_LINK = {
-  mod: SAMPLE_MOD_SOURCE,
-  collection: SAMPLE_COLLECTION_SOURCE,
+  mod: BOOK_LIST_MOD_SOURCE,
+  collection: BOOKS_COLLECTION_SOURCE,
   tile: null,
-  sites: SAMPLE_MOSAIC_SOURCE,
+  sites: BOOKS_MOSAIC_SOURCE,
   params: {},
 };
 
@@ -2767,7 +2819,7 @@ describe("openStageCombination", function describeOpenStageCombination(): void {
     expect(readVisible(stage)).toMatchObject({
       id: "sandbox-3",
       status: "running",
-      link: { sites: SAMPLE_MOSAIC_SOURCE },
+      link: { sites: BOOKS_MOSAIC_SOURCE },
     });
   });
 
@@ -2779,7 +2831,7 @@ describe("openStageCombination", function describeOpenStageCombination(): void {
 
     expect(readVisible(stage)).toMatchObject({
       id: "sandbox-4",
-      hash: `${SAMPLE_COLLECTION_RUN_HASH}&from=explorer`,
+      hash: `${BOOK_LIST_COLLECTION_RUN_HASH}&from=explorer`,
     });
     expect(listIds(stage)).toEqual(["sandbox-1", "sandbox-3", "sandbox-4"]);
   });
@@ -2868,7 +2920,7 @@ describe("onFilesLoaded", function describeOnFilesLoaded(): void {
 
     expect(recorded).toEqual([
       { kind: "mosaic", source: ALIASED_MOSAIC_SOURCE },
-      { kind: "mod", source: SAMPLE_MOD_SOURCE },
+      { kind: "mod", source: BOOK_LIST_MOD_SOURCE },
       { kind: "collection", source: NAMED_BOOKS_SOURCE },
     ]);
   });
@@ -2877,59 +2929,59 @@ describe("onFilesLoaded", function describeOnFilesLoaded(): void {
     serveCoversSites();
 
     const recorded = await recordFromHome(
-      `${SAMPLE_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
+      `${BOOK_LIST_COLLECTION_RUN_HASH}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}`,
     );
 
     expect(recorded).toEqual([
-      { kind: "mod", source: SAMPLE_MOD_SOURCE },
-      { kind: "collection", source: SAMPLE_COLLECTION_SOURCE },
+      { kind: "mod", source: BOOK_LIST_MOD_SOURCE },
+      { kind: "collection", source: BOOKS_COLLECTION_SOURCE },
       {
         kind: "combination",
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
       },
     ]);
   });
 
   it("Tried pair: a collection link reports one combination, after its mod and collection", async function recordsCombination(): Promise<void> {
-    const recorded = await recordFromHome(SAMPLE_COLLECTION_RUN_HASH);
+    const recorded = await recordFromHome(BOOK_LIST_COLLECTION_RUN_HASH);
 
     expect(recorded).toEqual([
-      { kind: "mod", source: SAMPLE_MOD_SOURCE },
-      { kind: "collection", source: SAMPLE_COLLECTION_SOURCE },
+      { kind: "mod", source: BOOK_LIST_MOD_SOURCE },
+      { kind: "collection", source: BOOKS_COLLECTION_SOURCE },
       {
         kind: "combination",
-        mod: SAMPLE_MOD_SOURCE,
-        collection: SAMPLE_COLLECTION_SOURCE,
+        mod: BOOK_LIST_MOD_SOURCE,
+        collection: BOOKS_COLLECTION_SOURCE,
       },
     ]);
   });
 
   it("Collection that fails to load: no combination is reported", async function skipsFailedCollection(): Promise<void> {
     const recorded = await recordFromHome(
-      `${SAMPLE_RUN_HASH}&collection=${encodeURIComponent(MISSING_COLLECTION_REFERENCE)}`,
+      `${BOOK_LIST_RUN_HASH}&collection=${encodeURIComponent(MISSING_COLLECTION_REFERENCE)}`,
     );
 
-    expect(recorded).toEqual([{ kind: "mod", source: SAMPLE_MOD_SOURCE }]);
+    expect(recorded).toEqual([{ kind: "mod", source: BOOK_LIST_MOD_SOURCE }]);
   });
 
   it("Explorer not recorded: a mod link without a collection or a tile", async function skipsModLink(): Promise<void> {
-    const recorded = await recordFromHome(SAMPLE_RUN_HASH);
+    const recorded = await recordFromHome(BOOK_LIST_RUN_HASH);
 
     expect(recorded).toEqual([]);
   });
 
   it("reports the mod of a tile link, and not the tile", async function skipsTile(): Promise<void> {
     const recorded = await recordFromHome(
-      `${SAMPLE_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
+      `${BOOK_LIST_RUN_HASH}&tile=${encodeURIComponent("./fixtures/tiles/books/kallocain.md")}`,
     );
 
-    expect(recorded).toEqual([{ kind: "mod", source: SAMPLE_MOD_SOURCE }]);
+    expect(recorded).toEqual([{ kind: "mod", source: BOOK_LIST_MOD_SOURCE }]);
   });
 
   it("Mod that fails to load", async function skipsFailedMod(): Promise<void> {
     const recorded = await recordFromHome(
-      `#/run?mod=${encodeURIComponent(MISSING_MOD_REFERENCE)}&collection=${encodeURIComponent(SAMPLE_COLLECTION_REFERENCE)}`,
+      `#/run?mod=${encodeURIComponent(MISSING_MOD_REFERENCE)}&collection=${encodeURIComponent(BOOKS_COLLECTION_REFERENCE)}`,
     );
 
     expect(recorded).toEqual([]);

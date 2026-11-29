@@ -9,7 +9,7 @@ Reads mosaic files: the bundles that pair a mod with a tile collection, override
 ### Requirement: Load a mosaic file from a reference
 The system SHALL load a mosaic file from a mosaic reference and return a loaded mosaic with `source`, `title`, `description`, `mod`, `collection`, `config`, `aliases` and `permissions`. Loading SHALL request the mosaic file only: neither its mod nor its collection.
 
-#### Scenario: Sample mosaic
+#### Scenario: Load a mosaic file
 - **WHEN** `./mosaics/nobel_map.yaml` is loaded with base URL `https://example.org/`, and the file has `title`, `mod` and `collection`
 - **THEN** the loaded mosaic's `source` is `https://example.org/mosaics/nobel_map.yaml`
 - **AND** only that file is requested
@@ -66,9 +66,9 @@ The system SHALL fail with a mosaic format error when the mosaic file does not f
 The system SHALL resolve the mosaic's `mod` and `collection` against the mosaic file's location, not against the base URL. `mod` SHALL follow the mod reference rules, so a default mod name stays a default mod name. `collection` SHALL follow the collection reference rules. The loaded mosaic SHALL carry `mod` as the resolved address of the mod file and `collection` as the resolved address of the collection file, or `null`.
 
 #### Scenario: Paths next to the mosaic
-- **WHEN** the mosaic `https://example.org/samples/mosaics/nobel_map.yaml` has `mod: "../mods/country_map"` and `collection: "../tiles/literature_nobel_laureates"`
-- **THEN** its `mod` is `https://example.org/samples/mods/country_map/mod_conf.yaml`
-- **AND** its `collection` is `https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml`
+- **WHEN** the mosaic `https://example.org/library/mosaics/notes.yaml` has `mod: "../mods/notes"` and `collection: "../tiles/notes"`
+- **THEN** its `mod` is `https://example.org/library/mods/notes/mod_conf.yaml`
+- **AND** its `collection` is `https://example.org/library/tiles/notes/collection.yaml`
 
 #### Scenario: Default mod name
 - **WHEN** a mosaic has `mod: "collection_viewer"` and the default mods folder is `https://example.org/default_mods/`
@@ -77,7 +77,7 @@ The system SHALL resolve the mosaic's `mod` and `collection` against the mosaic 
 ### Requirement: Alias format
 `aliases` SHALL be an optional mapping from a field name of the tile type to a non-empty list of non-empty strings, the names a collection may use for that field, in order of preference. Its keys SHALL be non-empty strings. A name listed under two fields, or a name that is also a key of `aliases`, SHALL fail with a mosaic format error that names it.
 
-#### Scenario: Aliases of the laureates
+#### Scenario: Aliases as written
 - **WHEN** a mosaic has `aliases: { title: ["name"], country: ["birth_country"] }`
 - **THEN** the loaded mosaic's `aliases` is `{ "title": ["name"], "country": ["birth_country"] }`
 

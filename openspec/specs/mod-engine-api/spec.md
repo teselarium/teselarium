@@ -46,7 +46,7 @@ The engine API object given to `mount` SHALL have `request(method, params)` and 
 ### Requirement: Mount context
 The mount context SHALL have `mod` (`source`, `title`, `version`, `description`), `mosaic` (`source`, `title`, `description` of the mosaic the mod was opened from, or `null`), `collection` (`source`, `title`, `description` of the collection the mod's tiles were loaded from, or `null` when the mod was opened with a tile or without a collection), `config` (the mod's config, merged with the mosaic's config when the mod was opened from a mosaic), `params` (the parameters of the link that opened the mod, other than `mod`, `collection`, `tile` and `mosaic`, as a mapping of strings), `tiles`, `issues` (the issues from loading and validating the collection or the tile) and `permissions` with `granted` and `denied` lists of `{ category, host, reason }`.
 
-#### Scenario: Sample mount context
+#### Scenario: Mount context of the book list fixture
 - **WHEN** the fixture book list mod, which declares `show` for `https://upload.wikimedia.org`, is opened with its collection from the app's origin
 - **THEN** the context's `mod` is `{ source, title: "Book List", version, description }` with no `name`, its `config` is the mod's config and it has three tiles
 - **AND** `permissions.granted` holds the `show` permission for `https://upload.wikimedia.org` and `permissions.denied` is empty
@@ -92,14 +92,14 @@ The mount context SHALL have `mod` (`source`, `title`, `version`, `description`)
 When a mod is opened without a collection or a tile, the context's `tiles` and `issues` SHALL be empty lists and no collection or tile file SHALL be requested.
 
 #### Scenario: Mod opened without a collection
-- **WHEN** the sample book list mod is opened without a `collection`
+- **WHEN** a mod with a tile type is opened without a `collection`
 - **THEN** the context's `tiles` and `issues` are empty and no collection file is requested
 
 ### Requirement: Mods receive only tiles of their type
 When the mod has a tile type, the engine SHALL validate the collection or the tile with it and give the mod only the tiles that match, with the type name in their `types`. Tiles that do not match SHALL be left out of `tiles` and appear as warnings in `issues`. Without a tile type, the mod SHALL receive every tile.
 
-#### Scenario: Sample tiles are books
-- **WHEN** the sample book list mod is opened with the sample collection
+#### Scenario: Tiles of the mod's type
+- **WHEN** a mod whose tile type is `book` is opened with a collection of three tiles of that type
 - **THEN** each of the three tiles has `types` `["book"]` and `issues` is empty
 
 #### Scenario: Tile of another type is left out
@@ -107,11 +107,11 @@ When the mod has a tile type, the engine SHALL validate the collection or the ti
 - **THEN** the context has three tiles, and `issues` has one warning whose source is the fourth tile's source
 
 #### Scenario: Mod without a tile type
-- **WHEN** a mod without `type_path` is opened with the sample collection
+- **WHEN** a mod without `type_path` is opened with that collection
 - **THEN** the context has the three tiles, each with `types` `[]`
 
 #### Scenario: Single tile of another type
-- **WHEN** the sample book list mod is opened with a `tile` that does not match the book tile type
+- **WHEN** the mod whose tile type is `book` is opened with a `tile` that does not match it
 - **THEN** the context's `tiles` is empty, and `issues` has one warning whose source is that tile's source
 
 ### Requirement: Request errors
@@ -167,7 +167,7 @@ Each mod SHALL have one storage slot per context, identified by the mod's source
 - **THEN** getting key `selected` returns the stored value
 
 #### Scenario: Two collections
-- **WHEN** `flashcards` stores key `study_fields` while opened with one collection, and is then opened with another collection
+- **WHEN** a mod stores key `study_fields` while opened with one collection, and is then opened with another collection
 - **THEN** getting key `study_fields` returns `null`
 
 #### Scenario: Two mosaics with the same mod and collection
@@ -189,7 +189,7 @@ Each mod SHALL have one storage slot per context, identified by the mod's source
 ### Requirement: Inspect a mod
 `mods.inspect` with `{ mod }`, where `mod` is a mod reference, SHALL load the mod file without fetching its entrypoint and return `source`, `title`, `version`, `description`, `typeSource`, `defaultMosaic`, `config`, `libraries`, the mod's declared libraries as the loaded mod carries them, and `permissions`, with the `granted` and `denied` lists that mod would get if it were opened. Inspecting SHALL NOT fetch any library file or the default mosaic. When the mod file cannot be loaded, the engine SHALL answer with error code `-32001` and the load error's message.
 
-#### Scenario: Inspect the sample mod
+#### Scenario: Inspect the book list fixture
 - **WHEN** a mod with `open` granted for the app's origin sends `mods.inspect` with `{ "mod": "./fixtures/mods/book_list" }`
 - **THEN** the result has source `https://example.org/fixtures/mods/book_list/mod_conf.yaml`, title `"Book List"`, `defaultMosaic` `https://example.org/fixtures/mods/book_list/mosaic.yaml`, no `name`, and the `show` permission in `permissions.granted`
 - **AND** neither `main.js` nor `mosaic.yaml` is requested
@@ -309,7 +309,7 @@ The engine SHALL refuse a default mod that is switched off, whatever reference n
 When the tiles of a running mod that was opened with a collection or a tile are reloaded, the engine SHALL push `tiles.changed` with `{ tiles, issues }`, following the same rules as the mount context.
 
 #### Scenario: Reloaded tiles are pushed
-- **WHEN** the sample collection is reloaded for a running sample book list mod and now lists two books
+- **WHEN** the collection of a running mod with a tile type is reloaded and now lists two tiles of that type
 - **THEN** the mod's `tiles.changed` handlers receive two tiles
 
 #### Scenario: Reloaded tiles have their relative paths resolved
@@ -324,11 +324,11 @@ When the tiles of a running mod that was opened with a collection or a tile are 
 Everything the engine sends to a mod SHALL be plain data, so it crosses the channel without conversion and the mod never shares objects with the engine.
 
 #### Scenario: Structured clone of the mount context
-- **WHEN** the mount context of the sample book list mod is built and a structured clone of it is made
+- **WHEN** the mount context of a mod opened with a collection is built and a structured clone of it is made
 - **THEN** the clone deep-equals the context
 
 #### Scenario: Structured clone of an inspection
-- **WHEN** the sample book list mod is inspected and a structured clone of the result is made
+- **WHEN** a mod is inspected and a structured clone of the result is made
 - **THEN** the clone deep-equals the result
 
 ### Requirement: Relative paths in tiles are resolved
@@ -383,7 +383,7 @@ Resolving relative paths SHALL change only the tiles the engine gives a mod. A l
 `ui.notify` with `{ message, level, source }` SHALL add a message from the mod to the stage bar of the mod's sandbox and resolve with `null`, without a dialog and without any permission. `level` SHALL be `"info"` (the default), `"warning"` or `"error"`. `source`, when given, SHALL name what the message is about, and SHALL default to the mod's source. The engine SHALL accept it from hidden mods too.
 
 #### Scenario: Notification with the defaults
-- **WHEN** the visible sample book list mod sends `ui.notify` with `{ "message": "Saved" }`
+- **WHEN** the visible mod sends `ui.notify` with `{ "message": "Saved" }`
 - **THEN** the request resolves with `null`, no dialog is shown, and the sandbox has an `info` message from the mod whose source is the mod's source and whose text is `Saved`
 
 #### Scenario: Error about a tile
@@ -417,17 +417,17 @@ The engine SHALL answer `ui.notify` with error code `-32602`, and add no message
 The `issues` of the mount context and of `tiles.changed` SHALL hold only the issues of loading and validating the collection, each with level `"warning"` or `"error"`. Notifications, from the app or from mods, and the other messages of the stage bar SHALL NOT be sent to mods.
 
 #### Scenario: Loaded collection notification stays in the app
-- **WHEN** the sample book list mod starts with the sample collection
+- **WHEN** a mod starts with a collection whose tiles all match its tile type
 - **THEN** its mount context's `issues` is empty, while the stage bar has the notification that the collection was loaded
 
 #### Scenario: Reload sends no notification
-- **WHEN** the user presses "Reload tiles" for the sample mod
+- **WHEN** the user presses "Reload tiles" for that mod
 - **THEN** the `tiles.changed` event's `issues` has no item with level `"info"`
 
 ### Requirement: Inspect a collection
 `collections.inspect` with `{ collection }`, where `collection` is a collection reference, SHALL read the collection file without requesting any tile and return its index: `source`, `title`, `description`, `tiles` (the resolved address of each tile entry, in entry order, a repeated tile once) and `issues` (the entry issues, each with level `"warning"` or `"error"`). The result SHALL be plain data.
 
-#### Scenario: Inspect the sample collection
+#### Scenario: Inspect the books fixture collection
 - **WHEN** a mod with `open` granted for the app's origin sends `collections.inspect` with `{ "collection": "./fixtures/tiles/books_collection.yaml" }`
 - **THEN** the result has source `https://example.org/fixtures/tiles/books_collection.yaml`, title `"Science fiction books"`, three tile addresses and no issues
 - **AND** no tile file is requested
@@ -437,7 +437,7 @@ The `issues` of the mount context and of `tiles.changed` SHALL hold only the iss
 - **THEN** the result's `issues` has one error that mentions entry 2, and `tiles` leaves that entry out
 
 #### Scenario: Structured clone of a collection inspection
-- **WHEN** the sample collection is inspected and a structured clone of the result is made
+- **WHEN** a collection is inspected and a structured clone of the result is made
 - **THEN** the clone deep-equals the result
 
 ### Requirement: Collection inspection failures
@@ -514,8 +514,8 @@ For a mod opened from a mosaic, `context.config` SHALL be the mod's config merge
 ### Requirement: A mosaic's aliases rename tile fields
 For a mod opened from a mosaic with `aliases`, the engine SHALL rename each tile's top-level metadata keys before validating the tiles against the mod's tile type. For each field of `aliases` that the metadata lacks, the first listed name the metadata has SHALL be renamed to the field, keeping its value and its place in the key order. A field the metadata already has SHALL be kept, and its listed names SHALL be left as written. The mod SHALL receive the renamed metadata, also in `tiles.changed`.
 
-#### Scenario: Laureates become country tiles
-- **WHEN** the country map is opened from a mosaic with `aliases: { title: ["name"], country: ["birth_country"] }` and a laureate tile has `name: "Bob Dylan"` and `birth_country: "United States"`
+#### Scenario: Aliases rename tile fields
+- **WHEN** a mod whose tile type needs `title` and `country` is opened from a mosaic with `aliases: { title: ["name"], country: ["birth_country"] }` and a tile has `name: "Bob Dylan"` and `birth_country: "United States"`
 - **THEN** the mod receives that tile with `title: "Bob Dylan"` and `country: "United States"`, and without `name` or `birth_country`
 - **AND** the tile is not left out as a tile of another type
 
@@ -534,7 +534,7 @@ For a mod opened from a mosaic with `aliases`, the engine SHALL rename each tile
 ### Requirement: Inspect a mosaic
 `mosaics.inspect` with `{ mosaic }`, where `mosaic` is a mosaic reference, SHALL read the mosaic file without requesting its mod, its collection or any tile, and return `source`, `title`, `description`, `mod` (the resolved address of the mod file), `collection` (the resolved address of the collection file, or `null`), `config` (the mosaic's own config), `aliases`, `permissions`, with the `granted` and `denied` lists the mosaic's `show` lines would get if it were opened without asking, and `content`, the mosaic file's text as read.
 
-#### Scenario: Inspect the laureates' map
+#### Scenario: Inspect a fixture mosaic
 - **WHEN** a mod with `open` granted for `"*"` sends `mosaics.inspect` with `{ "mosaic": "./fixtures/mosaics/nobel_map" }`
 - **THEN** the result's `source` is `https://example.org/fixtures/mosaics/nobel_map/mosaic.yaml`, and its `mod` and `collection` are resolved addresses
 - **AND** only the mosaic file is requested
@@ -573,7 +573,7 @@ The engine SHALL answer `mosaics.inspect` and `mosaics.open` with error code `-3
 ### Requirement: Open a mosaic in a new sandbox
 `mosaics.open` with `{ mosaic, params, replace }`, where `mosaic` is a mosaic reference, `params` an optional mapping of strings and `replace` an optional boolean, SHALL open the mosaic as if the user had followed its run link, with the requesting sandbox as its opener, and return `null` once the new sandbox is created. Its load failures SHALL belong to the new sandbox. Only the visible mod SHALL open mosaics.
 
-#### Scenario: Open the laureates' map
+#### Scenario: Open a fixture mosaic
 - **WHEN** the visible mod sends `mosaics.open` with `{ "mosaic": "./fixtures/mosaics/nobel_map.yaml" }`
 - **THEN** the response's result is `null`, the mosaic's mod is the visible mod, and the requester is hidden
 - **AND** the app's address is a run link whose `mosaic` is `https://example.org/fixtures/mosaics/nobel_map.yaml`
@@ -616,12 +616,12 @@ A `mosaics.open` request whose `mosaic` is not a non-empty string, whose `params
 `catalog.list` SHALL answer the catalog (see `catalog`) as `{ mods, collections, mosaics }`, each a list in catalog order. Each mod and collection entry SHALL be `{ source, listedBy, place }`, where `source` is the resolved address of its file. Each mosaic entry SHALL be `{ source, listedBy, place, defaultOf, provenance }`, where `defaultOf` is `{ source, title }` of the mod whose default mosaic it is, or `null`. `listedBy` and `place` are as "Who listed an entry and where it lives" in `catalog` says. `provenance` is `null` unless `listedBy` is `"user"` (see "Provenance in the catalog"). Params SHALL be ignored.
 
 #### Scenario: Vanilla catalog
-- **WHEN** a mod of the vanilla app at `https://example.org/` sends `catalog.list`, with an empty user catalog
-- **THEN** the result's `mods` starts with `{ "source": "https://example.org/samples/mods/book_list/mod_conf.yaml", "listedBy": "instance", "place": "remote" }`, and its `mosaics` are the two sample mosaics, each with `listedBy` `"instance"`, `place` `"remote"`, `defaultOf` `null` and `provenance` `null`
+- **WHEN** a mod of the app at `https://example.org/` sends `catalog.list` while the instance catalog lists a mod, a collection and a mosaic, with an empty user catalog
+- **THEN** the result's `mods`, `collections` and `mosaics` hold those entries, each with the resolved address of its file as `source`, `listedBy` `"instance"` and `place` `"remote"`, and the mosaic also has `defaultOf` `null` and `provenance` `null`
 
 #### Scenario: Default mosaic entry
 - **WHEN** "List the default mosaics of mods" is on and a mod sends `catalog.list`
-- **THEN** the result's `mosaics` holds `{ "source": "https://example.org/samples/mods/book_list/mosaic.yaml", "listedBy": "default", "place": "remote", "defaultOf": { "source": "https://example.org/samples/mods/book_list/mod_conf.yaml", "title": "Book List" }, "provenance": null }`
+- **THEN** the result's `mosaics` holds, for each listed mod with a default mosaic, an entry with the default mosaic's address as `source`, `listedBy` `"default"`, `place` `"remote"`, `defaultOf` `{ source, title }` with that mod file's address and the mod's title, and `provenance` `null`
 
 #### Scenario: Stored user mosaic entry
 - **WHEN** the user imported `maps/nobel_map.yaml` from the folder `my-mosaics` and a mod sends `catalog.list`
@@ -662,8 +662,8 @@ A user mosaic entry's `provenance` SHALL be `{ folder, path, addedAt, updatedAt,
 - **THEN** that entry's `provenance` has `folder` `null`, `path` `null`, an `addedAt` time, `updatedAt` `null`, `changedSinceExport` `false` and `copiedFrom` `null`
 
 #### Scenario: Saved copy
-- **WHEN** the user saved a copy of a sample mosaic and a mod sends `catalog.list`
-- **THEN** the copy's `provenance` has `changedSinceExport` `true` and `copiedFrom` the sample mosaic's address
+- **WHEN** the user saved a copy of a mosaic the instance catalog lists and a mod sends `catalog.list`
+- **THEN** the copy's `provenance` has `changedSinceExport` `true` and `copiedFrom` that mosaic's address
 
 ### Requirement: User catalog requests
 The engine SHALL answer `userCatalog.import`, `userCatalog.update`, `userCatalog.add`, `userCatalog.export` and `userCatalog.remove` as `user-catalog` says, with `true` or `false`, and without any permission.
@@ -694,9 +694,9 @@ The engine SHALL answer `userCatalog.import`, `userCatalog.update`, `userCatalog
 `mosaics.validate` SHALL answer `{ errors, warnings, typeFields, collectionFields, tiles, draft }`: `errors` and `warnings` lists of `{ message, line }`, with `line` a 1-based number or `null`; `typeFields` a list of `{ name, required }`; `collectionFields` a sorted list of names; `tiles` `{ matching, total }`, or `null` without a collection or with errors; and `draft` (see "Draft fields in the validation").
 
 #### Scenario: Valid draft
-- **WHEN** the mosaic viewer sends `mosaics.validate` with the text of `nobel_laureates_map.yaml` and its address
+- **WHEN** the mosaic viewer sends `mosaics.validate` with the text and address of a valid mosaic file whose `mod` is written as a relative address, whose mod's tile type requires `title`, and whose aliases make every tile of its collection match
 - **THEN** the result has no errors, `typeFields` holding `{ "name": "title", "required": true }`, and `tiles` with `matching` equal to `total`
-- **AND** its `draft` has the file's `title`, and its `mod` as written, `"../mods/country_map"`
+- **AND** its `draft` has the file's `title`, and its `mod` as written in the file
 
 ### Requirement: Draft fields in the validation
 The `draft` of `mosaics.validate`'s answer SHALL be the fields the draft holds as written, `{ title, description, mod, collection, config, aliases, show }`, each text `null` when it is missing or not a string, `config` the draft's own config or `{}`, `aliases` the fields that have a list of names, and `show` the lines with a string `host` and `reason`. It SHALL be `null` when the text cannot be read: a YAML error, or no `mosaic` mapping.

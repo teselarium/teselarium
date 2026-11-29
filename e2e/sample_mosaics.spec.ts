@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 import {
   expectNoIssues,
@@ -6,7 +6,11 @@ import {
   routeCovers,
   routeImages,
 } from "./mod_routes.ts";
-import { routeNpmFiles } from "./sample_mod.ts";
+import {
+  routeNpmFiles,
+  SAMPLE_CHECK_TEST_TIMEOUT,
+  SAMPLE_CHECK_TIMEOUT,
+} from "./sample_mod.ts";
 
 // The shipped sample mosaics (public/samples/mosaics/): what each one opens,
 // and that each passes its check. The covers and portraits are answered
@@ -44,9 +48,6 @@ const LAUREATE_MARKER_NAMES = [
   "Ukraine, 1 tile",
   "United States, 2 tiles",
 ];
-
-/** How long a sample mosaic's check may take: it runs every case of its mod's test file, each in a fresh frame. */
-const SAMPLE_CHECK_TIMEOUT = 170000;
 
 function buildMosaicRunLink(mosaic: string): string {
   const link = `/#/run?mosaic=${mosaic}`;
@@ -163,7 +164,7 @@ async function expectPassingReport(report: Locator): Promise<void> {
 
 test.describe(
   "Books by Nobel laureates",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeBooksMosaic(): void {
     test("Open the books", async function opensBooks({ page }): Promise<void> {
       await page.setViewportSize({ width: 1600, height: 900 });
@@ -213,9 +214,9 @@ const OPEN_LIBRARY_COVER_URL =
 
 test.describe(
   "The books' sites for another mod",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeBooksSites(): void {
-    test("Covers kept for another mod", async function keepsCovers({
+    test("Sites kept for another mod", async function keepsCovers({
       page,
     }): Promise<void> {
       await page.addInitScript(turnOffTileLinkedMedia);
@@ -236,7 +237,7 @@ test.describe(
 
 test.describe(
   "Nobel laureates on the map",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeMapMosaic(): void {
     test("Every laureate reaches the map", async function placesLaureates({
       page,
@@ -285,7 +286,7 @@ test.describe(
 
 test.describe(
   "The mosaic viewer opens the laureates' map",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeViewerOpensMap(): void {
     test("Open the mosaic", async function opensMapFromViewer({
       page,
@@ -314,12 +315,12 @@ test.describe(
 
 test.describe(
   "The sample mosaics pass their checks",
-  { tag: "@sample" },
+  { tag: "@instance-content" },
   function describeSampleChecks(): void {
     test("Check the laureates' map", async function checksMapMosaic({
       page,
     }): Promise<void> {
-      test.setTimeout(SAMPLE_CHECK_TIMEOUT + 10000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       await routeNpmFiles(page);
       await routeSampleImages(page);
 
@@ -331,7 +332,7 @@ test.describe(
     test("Check the books", async function checksBooksMosaic({
       page,
     }): Promise<void> {
-      test.setTimeout(SAMPLE_CHECK_TIMEOUT + 10000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       await routeSampleImages(page);
 
       const report = await checkSampleMosaic(page, BOOKS_MOSAIC_REFERENCE);

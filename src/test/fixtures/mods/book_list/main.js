@@ -1,5 +1,5 @@
 /**
- * Sample mod: shows the books it receives as a grid of covers, with a
+ * Book list fixture mod: shows the books it receives as a grid of covers, with a
  * "Books per row" choice, and opens a card with each book's details and
  * body. It remembers the books per row.
  *

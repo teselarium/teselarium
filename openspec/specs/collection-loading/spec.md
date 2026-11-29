@@ -9,7 +9,7 @@ Loads a tile collection file (a YAML list of tile paths and URLs) from a relativ
 ### Requirement: Load a tile collection from a location
 The system SHALL load a tile collection file from a relative path, an absolute URL or a picked local file. It SHALL return a tile collection with exactly five properties: `source` (string), `title` (string), `description` (string), `tiles` (list of loaded tiles) and `issues` (list of issues). Each tile SHALL be the same tile the tile loader returns for that location.
 
-#### Scenario: Load the sample collection
+#### Scenario: Load the books fixture collection
 - **WHEN** the collection at `https://example.org/fixtures/tiles/books_collection.yaml` is loaded and the server returns the files under `fixtures/`
 - **THEN** the result has source `https://example.org/fixtures/tiles/books_collection.yaml`, title `"Science fiction books"` and description `"A sample book list for demonstration purposes."`
 - **AND** tiles has three tiles whose metadata.title values are, in order, `"Fahrenheit 451"`, `"Kallocain"` and `"The Library of Babel"`
@@ -34,16 +34,16 @@ The system SHALL resolve the collection location in the same way as a tile locat
 - **AND** no request is made
 
 #### Scenario: Collection folder
-- **WHEN** `./samples/tiles/literature_nobel_laureates` is loaded with base URL `https://example.org/`
-- **THEN** the file `https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml` is requested and is the collection's source
+- **WHEN** `./tiles/notes` is loaded with base URL `https://example.org/`
+- **THEN** the file `https://example.org/tiles/notes/collection.yaml` is requested and is the collection's source
 
 #### Scenario: Folder with a trailing slash and a query
 - **WHEN** `https://tiles.example.net/books/?v=2` is loaded
 - **THEN** the file `https://tiles.example.net/books/collection.yaml` is requested
 
 #### Scenario: Index of a folder
-- **WHEN** the index of `./samples/tiles/literature_nobel_laureates` is read with base URL `https://example.org/`
-- **THEN** the index's source is `https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml`
+- **WHEN** the index of `./tiles/notes` is read with base URL `https://example.org/`
+- **THEN** the index's source is `https://example.org/tiles/notes/collection.yaml`
 
 ### Requirement: Collection file format
 The system SHALL read a collection file whose top level is a mapping with a `collection` mapping. That mapping SHALL have a non-empty string `title`, an optional string `description` and a `tiles` list. A missing `description` SHALL give an empty string. Other keys SHALL be ignored, `name` included.
@@ -241,17 +241,17 @@ The system SHALL represent each issue as an object with exactly three properties
 The system SHALL return a tile collection that contains no class instances or functions and does not share objects with any other loaded collection.
 
 #### Scenario: Structured clone of a collection
-- **WHEN** the sample collection is loaded and a structured clone of it is made
+- **WHEN** the books fixture collection is loaded and a structured clone of it is made
 - **THEN** the clone deep-equals the collection
 
 #### Scenario: Same collection loaded twice
-- **WHEN** the sample collection is loaded twice and the first collection's first tile's metadata.title is changed
+- **WHEN** the books fixture collection is loaded twice and the first collection's first tile's metadata.title is changed
 - **THEN** the second collection's first tile's metadata.title still has the value from the file
 
 ### Requirement: Read a collection's index without loading tiles
 The system SHALL read a collection's index from a location: the collection file alone, with no tile requested. The index SHALL have exactly five properties: `source`, `title` and `description` as for a loaded collection, `tiles` (the resolved address of each tile entry that would be loaded, in entry order) and `issues` (the issues of the entries, found before any tile request).
 
-#### Scenario: Index of the sample collection
+#### Scenario: Index of the books fixture collection
 - **WHEN** the index of `https://example.org/fixtures/tiles/books_collection.yaml` is read
 - **THEN** it has source `https://example.org/fixtures/tiles/books_collection.yaml`, title `"Science fiction books"` and description `"A sample book list for demonstration purposes."`
 - **AND** its tiles are the three addresses the collection's entries resolve to, in entry order

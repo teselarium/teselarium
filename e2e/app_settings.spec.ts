@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, Locator, Page } from "@playwright/test";
 import {
   currentItem,
@@ -34,7 +34,7 @@ import {
   visibleSandbox,
   waitForProbe,
 } from "./mod_routes.ts";
-import { openProbe } from "./test_mods.ts";
+import { openProbe, TILES_MOD_REFERENCE } from "./test_mods.ts";
 import { SMALL_PHONE_VIEWPORT } from "./layout_probes.ts";
 import {
   buildRemoteSeedEntry,
@@ -548,7 +548,7 @@ test.describe("Catalog group", function describeCatalogGroup(): void {
 /** A stored mosaic of the sample book list, and a remote one the catalog cannot load. */
 function buildSettingsSeed(page: Page): UserCatalogSeed {
   const stored = buildStoredSeedEntry("maps/stored_books.yaml");
-  const modAddress = new URL("/samples/mods/book_list/", page.url()).href;
+  const modAddress = new URL(TILES_MOD_REFERENCE, page.url()).href;
   const seed: UserCatalogSeed = {
     entries: [
       stored,

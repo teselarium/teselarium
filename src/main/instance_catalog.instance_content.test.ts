@@ -4,12 +4,21 @@ import {
   resolveInstanceCatalog,
 } from "../lib/core/engine/index.ts";
 import { loadModFile } from "../lib/mod/index.ts";
-import { APP_BASE_URL, fetchAppFile } from "../test/sample_files.ts";
+import { APP_BASE_URL, fetchAppFile } from "../test/app_files.ts";
 import { DEFAULT_MODS } from "./default_mods.ts";
 import { INSTANCE_CATALOG } from "./instance_catalog.ts";
 import { NPM_HOST } from "./library_host.ts";
 
 const DEFAULTS = resolveDefaultModSettings(DEFAULT_MODS, APP_BASE_URL);
+
+/** The folder of the shipped samples, as the catalog resolves it. */
+const SAMPLES_FOLDER = `${APP_BASE_URL}samples/`;
+
+const RESOLUTION = resolveInstanceCatalog(
+  INSTANCE_CATALOG,
+  APP_BASE_URL,
+  DEFAULTS,
+);
 
 function listAllSources(lists: Record<string, string[]>): string[] {
   const sources: string[] = [];
@@ -17,6 +26,16 @@ function listAllSources(lists: Record<string, string[]>): string[] {
     sources.push(...list);
   }
   return sources;
+}
+
+/** The folder of each mod file: what a mod's own collections live under. */
+function listModFolders(modSources: string[]): string[] {
+  const folders: string[] = [];
+  for (const source of modSources) {
+    const folder = new URL("./", source).href;
+    folders.push(folder);
+  }
+  return folders;
 }
 
 /** The default mosaic of each catalog mod that declares one. */
@@ -36,18 +55,39 @@ async function listDefaultMosaics(modSources: string[]): Promise<string[]> {
 }
 
 describe("INSTANCE_CATALOG", function describeInstanceCatalog(): void {
-  const resolution = resolveInstanceCatalog(
-    INSTANCE_CATALOG,
-    APP_BASE_URL,
-    DEFAULTS,
-  );
-
   it("resolves with no errors", function resolvesCleanly(): void {
-    expect(resolution.errors).toEqual([]);
+    expect(RESOLUTION.errors).toEqual([]);
+  });
+});
+
+describe("Vanilla instance catalog", function describeVanillaCatalog(): void {
+  it("Vanilla lists", function listsOnlySamples(): void {
+    const modFolders = listModFolders(RESOLUTION.catalog.mods);
+
+    for (const source of listAllSources({ ...RESOLUTION.catalog })) {
+      expect(source.startsWith(SAMPLES_FOLDER)).toBe(true);
+      expect(source).not.toContain("/fixtures/");
+      expect(source.startsWith(DEFAULTS.folder)).toBe(false);
+    }
+    for (const collection of RESOLUTION.catalog.collections) {
+      for (const modFolder of modFolders) {
+        expect(collection.startsWith(modFolder)).toBe(false);
+      }
+    }
   });
 
-  it("Vanilla lists", function listsSamples(): void {
-    expect(resolution.catalog).toEqual({
+  it("No default mosaic listed", async function holdsNoDefaultMosaic(): Promise<void> {
+    const defaultMosaics = await listDefaultMosaics(RESOLUTION.catalog.mods);
+
+    for (const defaultMosaic of defaultMosaics) {
+      expect(RESOLUTION.catalog.mosaics).not.toContain(defaultMosaic);
+    }
+  });
+});
+
+describe("Samples in the vanilla catalog", function describeSamplesInCatalog(): void {
+  it("Vanilla lists the samples", function listsSamples(): void {
+    expect(RESOLUTION.catalog).toEqual({
       mods: [
         "https://example.org/samples/mods/book_list/mod_conf.yaml",
         "https://example.org/samples/mods/flashcards/mod_conf.yaml",
@@ -63,21 +103,5 @@ describe("INSTANCE_CATALOG", function describeInstanceCatalog(): void {
         "https://example.org/samples/mosaics/flashcards_literature_laureates.yaml",
       ],
     });
-  });
-
-  it("holds no fixture and no default mod", function holdsNoFixture(): void {
-    for (const source of listAllSources({ ...resolution.catalog })) {
-      expect(source).not.toContain("/fixtures/");
-      expect(source.startsWith(DEFAULTS.folder)).toBe(false);
-    }
-  });
-
-  it("No default mosaic listed", async function holdsNoDefaultMosaic(): Promise<void> {
-    const defaultMosaics = await listDefaultMosaics(resolution.catalog.mods);
-
-    expect(defaultMosaics).toHaveLength(3);
-    for (const defaultMosaic of defaultMosaics) {
-      expect(resolution.catalog.mosaics).not.toContain(defaultMosaic);
-    }
   });
 });

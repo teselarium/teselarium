@@ -30,7 +30,7 @@ describe("readModPermissions", function describeReadModPermissions(): void {
     expect(permissions).toEqual([]);
   });
 
-  it("Sample show permission", function readsSamplePermission(): void {
+  it("Show permission of the book list fixture", function readsSamplePermission(): void {
     const permissions = readModPermissions(
       {
         show: [

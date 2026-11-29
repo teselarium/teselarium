@@ -4,7 +4,7 @@ import {
   fetchFixture,
   readFixtureText,
   FIXTURES_BASE_URL,
-} from "../../test/sample_files.ts";
+} from "../../test/app_files.ts";
 import { FileFetchError } from "./file_errors.ts";
 import { fetchFile, resolveLocation } from "./file_fetcher.ts";
 import type { BrowserFileReader } from "./browser_files.ts";
@@ -120,7 +120,7 @@ describe("fetchFile", function describeFetchFile(): void {
     vi.unstubAllGlobals();
   });
 
-  it("Load a sample tile", async function fetchesSample(): Promise<void> {
+  it("Load a fixture tile", async function fetchesSample(): Promise<void> {
     const sampleFetch = createSampleFetch();
 
     const fetchedFile = await fetchFile(KALLOCAIN_URL, { fetch: sampleFetch });

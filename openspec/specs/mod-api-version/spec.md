@@ -20,8 +20,8 @@ The app SHALL have one mod API version, a semver version that covers the engine 
 ### Requirement: API version in the mount context
 The mount context SHALL have `api` with `version`, the app's mod API version as a string.
 
-#### Scenario: Sample mod reads the version
-- **WHEN** the sample book list mod is mounted
+#### Scenario: Matching mod reads the version
+- **WHEN** a mod whose `api` range matches the app's mod API version is mounted
 - **THEN** its mount context's `api` has exactly one property, `version`, which is the app's mod API version
 
 #### Scenario: Mod without a range reads the version
@@ -29,7 +29,7 @@ The mount context SHALL have `api` with `version`, the app's mod API version as 
 - **THEN** the mod's mount context's `api.version` is the app's mod API version
 
 #### Scenario: Plain data
-- **WHEN** the mount context of the sample book list mod is built and a structured clone of its `api` is made
+- **WHEN** the mount context of a mod is built and a structured clone of its `api` is made
 - **THEN** the clone deep-equals the context's `api`
 
 ### Requirement: Ranges follow npm's semver rules
@@ -50,7 +50,7 @@ A mod's `api` range SHALL match the app's mod API version by npm's semver range 
 ### Requirement: Matching mods start without asking
 A mod whose `api` range matches the app's mod API version SHALL start with no dialog and no issue about its API.
 
-#### Scenario: Sample mod
+#### Scenario: Matching mod starts
 - **WHEN** the app is opened at the run link of a mod whose `api` range matches the app's mod API version
 - **THEN** no dialog is shown, the mod runs, and the stage bar shows no errors and no warnings
 
@@ -101,9 +101,9 @@ When the user presses "Cancel" or closes the dialog with Escape, the sandbox SHA
 ### Requirement: Inspect reports the API range
 The result of `mods.inspect` SHALL also have `api`, the mod's range or `null` when it declares none, and `apiCompatible`: `true` when the range matches the app's mod API version, `false` when it does not, and `null` when there is no range. Inspecting SHALL NOT show the dialog.
 
-#### Scenario: Inspect the sample mod
-- **WHEN** a mod with `open` granted for the app's origin inspects the sample book list mod
-- **THEN** the result has `api` `"^0.2.0"` and `apiCompatible` `true`
+#### Scenario: Inspect a matching mod
+- **WHEN** a mod with `open` granted for the app's origin inspects a mod whose `api` range matches the app's mod API version
+- **THEN** the result has that range as `api` and `apiCompatible` `true`
 
 #### Scenario: Inspect a mod for another API
 - **WHEN** a mod with `open` granted for the app's origin inspects a mod with `api: "^0.3.0"`

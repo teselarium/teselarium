@@ -748,7 +748,7 @@ A change that bumps the mod API also bumps the app's version, at least as much (
 Each bump also updates:
 
 - the surface guard, `mod_api_surface.test.ts`: it records, for each version, the API's surface by name (the method names, the event names, the mount context's keys and the keys of its `mod`, `mosaic` (from `0.1.13`, read from a mod opened from a mosaic, since it is `null` otherwise), `collection` (from `0.1.17`, read from a mod opened with a collection, since it is `null` otherwise), `api`, `permissions` and `theme` mappings, the mod file keys and the permission categories). It fails when the surface built from the code differs from the entry of `MOD_API_VERSION`, or when a recorded version is above it. A bump adds an entry for the new version; older entries are never edited, so the record shows how the API grew. The guard sees names, not params or results, so a change to those needs the bump without the guard's help. The test API is part of the mod API, but the guard does not record it: the guard builds its surface from the engine's code and never runs the frame loader, so the e2e tests of `e2e/mod_tests.spec.ts` pin the test API's names instead;
-- the shipped mods' `api` ranges, and `TEST_MOD_API_RANGE` in `src/test/sample_mods.ts` and `e2e/mod_routes.ts`, on a breaking bump.
+- the shipped mods' `api` ranges, and `TEST_MOD_API_RANGE` in `src/test/fixture_mods.ts` and `e2e/mod_routes.ts`, on a breaking bump.
 
 Version notes:
 

@@ -50,10 +50,9 @@ function renderDetails(details: readonly ListDetail[]): void {
 }
 
 async function pressCopy(name: string): Promise<void> {
+  // The async act returns once React's work and the clipboard's answer are done.
   await act(async function clickCopy(): Promise<void> {
     fireEvent.click(screen.getByRole("button", { name }));
-    await Promise.resolve();
-    await Promise.resolve();
   });
 }
 

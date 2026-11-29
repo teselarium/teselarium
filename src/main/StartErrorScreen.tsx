@@ -8,6 +8,8 @@ import {
 interface StartErrorScreenProps {
   /** The section registry's rule errors (`validateRegistry`). */
   registryErrors: readonly string[];
+  /** The external links' rule errors (`validateExternalLinks`). */
+  externalLinkErrors: readonly string[];
   /** The instance catalog's errors (`resolveInstanceCatalog`). */
   catalogErrors: readonly string[];
 }
@@ -44,12 +46,13 @@ function StartErrorGroup({
 }
 
 /**
- * Shown instead of the app when the section registry or the instance catalog
- * breaks a rule: a mistake of whoever set them, so it fails loudly, with the
- * errors of each under its own title, each naming its section or entry.
+ * Shown instead of the app when the section registry, the external links or
+ * the instance catalog break a rule: a mistake of whoever set them, so it fails loudly, with the
+ * errors of each under its own title, each naming its section, link or entry.
  */
 export function StartErrorScreen({
   registryErrors,
+  externalLinkErrors,
   catalogErrors,
 }: StartErrorScreenProps): ReactElement {
   return (
@@ -57,6 +60,10 @@ export function StartErrorScreen({
       <StartErrorGroup
         title="The app cannot start: the section registry is invalid"
         errors={registryErrors}
+      />
+      <StartErrorGroup
+        title="The app cannot start: the external links are invalid"
+        errors={externalLinkErrors}
       />
       <StartErrorGroup
         title="The app cannot start: the instance catalog is invalid"

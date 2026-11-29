@@ -1,7 +1,5 @@
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "./instance_content_guard.ts";
 import { strFromU8, unzipSync } from "fflate";
 import type { Frame, Locator, Page } from "@playwright/test";
 import { SMALL_PHONE_VIEWPORT } from "./layout_probes.ts";
@@ -18,6 +16,12 @@ import {
 } from "./mod_routes.ts";
 import type { ProbeAnswer } from "./mod_routes.ts";
 import { MINIMUM_TEXT_CONTRAST, readContrastRatio } from "./theme_probes.ts";
+import {
+  serveTestCatalog,
+  TILES_COLLECTION_REFERENCE,
+  TILES_COLLECTION_RUN_HASH,
+  TILES_MOD_REFERENCE,
+} from "./test_mods.ts";
 
 const PROBE_LINK = "/#/run?mod=./test-mods/probe/";
 
@@ -49,19 +53,15 @@ function writeProbeMosaic(page: Page, title: string): string {
   return text;
 }
 
-const FLASHCARDS_LAUREATES_LINK =
-  "/#/run?mod=./samples/mods/flashcards&collection=./samples/tiles/literature_nobel_laureates/collection.yaml";
+const STORED_ITEMS_TITLE = "Three items, my copy";
 
-const DECK_TITLE = "Laureates, my deck";
-
-/** A mosaic file of the Flashcards sample with the laureates, on the app's origin. */
-function writeFlashcardsMosaic(page: Page, title: string): string {
-  const samples = new URL("/samples/", page.url());
+/** A mosaic file of the tiles mod with Three items, both on the app's origin. */
+function writeTilesItemsMosaic(page: Page, title: string): string {
   const text = [
     "mosaic:",
     `  title: "${title}"`,
-    `  mod: "${new URL("mods/flashcards", samples).href}"`,
-    `  collection: "${new URL("tiles/literature_nobel_laureates/collection.yaml", samples).href}"`,
+    `  mod: "${new URL(TILES_MOD_REFERENCE, page.url()).href}"`,
+    `  collection: "${new URL(TILES_COLLECTION_REFERENCE, page.url()).href}"`,
     "",
   ].join("\n");
   return text;
@@ -105,27 +105,49 @@ async function listUserMosaics(frame: Frame): Promise<CatalogMosaic[]> {
   return userMosaics;
 }
 
-/** Writes `files`, by path, into a new folder named `FOLDER_NAME`, and returns its path. */
-async function writeFolder(files: Record<string, string>): Promise<string> {
-  const parent = await mkdtemp(join(tmpdir(), "teselarium-import-"));
-  const folder = join(parent, FOLDER_NAME);
-  for (const [path, text] of Object.entries(files)) {
-    const filePath = join(folder, path);
-    await mkdir(dirname(filePath), { recursive: true });
-    await writeFile(filePath, text);
+/** A folder's files, by their path in it, as text. */
+type FolderFiles = Record<string, string>;
+
+/**
+ * Runs on the folder input: gives it the files of a folder named
+ * `folderName`, as the browser does after a folder pick, each with its path
+ * from the folder in `webkitRelativePath`, and fires `change`.
+ */
+function fillFolderInput(
+  input: HTMLInputElement,
+  folder: { folderName: string; files: FolderFiles },
+): void {
+  const files: File[] = [];
+  for (const [path, text] of Object.entries(folder.files)) {
+    const file = new File([text], path.split("/").at(-1) ?? path);
+    Object.defineProperty(file, "webkitRelativePath", {
+      value: `${folder.folderName}/${path}`,
+    });
+    files.push(file);
   }
-  return folder;
+  Object.defineProperty(input, "files", { value: files, configurable: true });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+/**
+ * Picks a folder named `FOLDER_NAME` holding `files` in the folder input.
+ * The page builds the files itself: in WebKit, Playwright's `setInputFiles`
+ * with a folder sometimes never returns when several tests run at once,
+ * though the page got the files (Playwright 1.64).
+ */
+async function pickFolder(input: Locator, files: FolderFiles): Promise<void> {
+  await input.evaluate(fillFolderInput, { folderName: FOLDER_NAME, files });
 }
 
 /** Imports `folder` through the visible probe's `userCatalog.import`, checking every new and changed file. */
 async function importFolder(
   page: Page,
   frame: Frame,
-  folder: string,
+  folder: FolderFiles,
 ): Promise<void> {
   await ask(frame, "userCatalog.import");
   const dialog = catalogDialog(page);
-  await dialog.getByLabel("Mosaic folder").setInputFiles(folder);
+  await pickFolder(dialog.getByLabel("Mosaic folder"), folder);
   await expect(
     dialog.getByRole("list", { name: "Picked files" }),
   ).toBeVisible();
@@ -558,26 +580,20 @@ test.describe("User catalog dialog colors", function describeColors(): void {
   }): Promise<void> {
     await page.emulateMedia({ colorScheme: "light" });
     const frame = await openProbe(page);
-    await importFolder(
-      page,
-      frame,
-      await writeFolder({
-        "nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
-        "same.yaml": writeProbeMosaic(page, "Same"),
-        "old.yaml": writeProbeMosaic(page, "Old"),
-      }),
-    );
+    await importFolder(page, frame, {
+      "nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
+      "same.yaml": writeProbeMosaic(page, "Same"),
+      "old.yaml": writeProbeMosaic(page, "Old"),
+    });
     await ask(frame, "userCatalog.import");
     const dialog = catalogDialog(page);
 
-    await dialog.getByLabel("Mosaic folder").setInputFiles(
-      await writeFolder({
-        "nobel_map.yaml": writeProbeMosaic(page, "Nobel map 2"),
-        "same.yaml": writeProbeMosaic(page, "Same"),
-        "poets.yaml": writeProbeMosaic(page, "Poets"),
-        "broken.yaml": "mosaic: {}\n",
-      }),
-    );
+    await pickFolder(dialog.getByLabel("Mosaic folder"), {
+      "nobel_map.yaml": writeProbeMosaic(page, "Nobel map 2"),
+      "same.yaml": writeProbeMosaic(page, "Same"),
+      "poets.yaml": writeProbeMosaic(page, "Poets"),
+      "broken.yaml": "mosaic: {}\n",
+    });
     await expect(
       dialog.getByRole("list", { name: "Picked files" }),
     ).toBeVisible();
@@ -621,10 +637,10 @@ test.describe("Editing dialog colors", function describeEditingColors(): void {
   }): Promise<void> {
     await page.emulateMedia({ colorScheme: "light" });
     const frame = await openProbe(page);
-    const folder = await writeFolder({
+    const folder = {
       "mine.yaml": writeProbeMosaic(page, "Mine"),
       "both.yaml": writeProbeMosaic(page, "Both"),
-    });
+    };
     await importFolder(page, frame, folder);
     for (const stored of await listUserMosaics(frame)) {
       const title = stored.source.endsWith("mine.yaml")
@@ -636,14 +652,10 @@ test.describe("Editing dialog colors", function describeEditingColors(): void {
     }
 
     await ask(frame, "userCatalog.import");
-    await catalogDialog(page)
-      .getByLabel("Mosaic folder")
-      .setInputFiles(
-        await writeFolder({
-          "mine.yaml": writeProbeMosaic(page, "Mine"),
-          "both.yaml": writeProbeMosaic(page, "Both, in the file"),
-        }),
-      );
+    await pickFolder(catalogDialog(page).getByLabel("Mosaic folder"), {
+      "mine.yaml": writeProbeMosaic(page, "Mine"),
+      "both.yaml": writeProbeMosaic(page, "Both, in the file"),
+    });
     await expect(
       catalogDialog(page).getByRole("list", { name: "Picked files" }),
     ).toBeVisible();
@@ -728,13 +740,9 @@ test.describe(
     }): Promise<void> {
       const frame = await openProbe(page);
 
-      await importFolder(
-        page,
-        frame,
-        await writeFolder({
-          "maps/nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
-        }),
-      );
+      await importFolder(page, frame, {
+        "maps/nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
+      });
 
       const [stored] = await listUserMosaics(frame);
       expect(stored).toMatchObject({ listedBy: "user", place: "browser" });
@@ -781,13 +789,9 @@ test.describe(
       page,
     }): Promise<void> {
       const frame = await openProbe(page);
-      await importFolder(
-        page,
-        frame,
-        await writeFolder({
-          "maps/nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
-        }),
-      );
+      await importFolder(page, frame, {
+        "maps/nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
+      });
       const [stored] = await listUserMosaics(frame);
       const dialog = catalogDialog(page);
       const changedText = writeProbeMosaic(page, "Nobel map 2");
@@ -860,8 +864,7 @@ test.describe(
         frame,
         writeProbeDraft(page, "Portraits", buildShowLines([PORTRAITS_HOST])),
         {
-          copiedFrom:
-            "https://example.org/samples/mosaics/nobel_laureates_map.yaml",
+          copiedFrom: "https://mosaics.example.net/maps/portraits.yaml",
         },
       );
 
@@ -884,28 +887,36 @@ test.describe(
       page,
     }): Promise<void> {
       const frame = await openProbe(page);
-      await saveDraft(page, frame, writeFlashcardsMosaic(page, DECK_TITLE));
+      // With the probe, so the mosaic's mod and collection can be read when saved.
+      await serveTestCatalog(page, buildProbeFiles("probe"));
+      await saveDraft(
+        page,
+        frame,
+        writeTilesItemsMosaic(page, STORED_ITEMS_TITLE),
+      );
 
-      await page.goto(FLASHCARDS_LAUREATES_LINK);
+      await page.goto(`/${TILES_COLLECTION_RUN_HASH}`);
+      // The stage bar's lists open once the tiles mod runs with its three items.
+      await expect(
+        page.frameLocator('iframe[title="Tiles"]').getByRole("listitem"),
+      ).toHaveCount(3);
       await stageBar(page)
         .getByRole("button", { name: /^Mosaic: / })
         .click();
       const list = page.locator("[data-slot=popover-content]");
-      const row = list.getByRole("option").filter({ hasText: DECK_TITLE });
+      const row = list
+        .getByRole("option")
+        .filter({ hasText: STORED_ITEMS_TITLE });
       // The row counts the matching tiles once the stored file is read.
-      await expect(row).toContainText("17/17");
+      await expect(row).toContainText("3/3");
       await expect(list).not.toContainText("Cannot load file");
     });
 
     test("Keep both", async function keepsBoth({ page }): Promise<void> {
       const frame = await openProbe(page);
-      await importFolder(
-        page,
-        frame,
-        await writeFolder({
-          "nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
-        }),
-      );
+      await importFolder(page, frame, {
+        "nobel_map.yaml": writeProbeMosaic(page, "Nobel map"),
+      });
       const [stored] = await listUserMosaics(frame);
       await saveDraft(page, frame, writeProbeMosaic(page, "Nobel map, mine"), {
         mosaic: stored.source,
@@ -913,11 +924,9 @@ test.describe(
 
       await ask(frame, "userCatalog.import");
       const dialog = catalogDialog(page);
-      await dialog.getByLabel("Mosaic folder").setInputFiles(
-        await writeFolder({
-          "nobel_map.yaml": writeProbeMosaic(page, "Nobel map, theirs"),
-        }),
-      );
+      await pickFolder(dialog.getByLabel("Mosaic folder"), {
+        "nobel_map.yaml": writeProbeMosaic(page, "Nobel map, theirs"),
+      });
       const row = dialog.locator("[data-review-row=conflict]");
       await expect(row).toContainText("Changed here and in the file");
       await expect(
@@ -939,14 +948,10 @@ test.describe(
     }): Promise<void> {
       const frame = await openProbe(page);
       const nobelText = writeProbeMosaic(page, "Nobel map");
-      await importFolder(
-        page,
-        frame,
-        await writeFolder({
-          "maps/nobel_map.yaml": nobelText,
-          "poets.yaml": writeProbeMosaic(page, "Poets"),
-        }),
-      );
+      await importFolder(page, frame, {
+        "maps/nobel_map.yaml": nobelText,
+        "poets.yaml": writeProbeMosaic(page, "Poets"),
+      });
       const poets = (await listUserMosaics(frame)).find(isPoets);
       if (poets === undefined) {
         throw new Error("Expected the imported poets.yaml");

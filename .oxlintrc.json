@@ -6,7 +6,7 @@
   },
   "ignorePatterns": [
     "dist/**",
-    "dist-e2e-*/**",
+    "dist-e2e*/**",
     "src/test/fixtures/default_mods/**",
     "e2e/npm_files/**"
   ],
@@ -60,6 +60,11 @@
               {
                 "name": "./sample_mod.ts",
                 "message": "Only the shipped samples' own tests use e2e/sample_mod.ts (docs/code_principles.md, Tests)."
+              },
+              {
+                "name": "@playwright/test",
+                "importNames": ["test"],
+                "message": "Spec files import `test` from ./instance_content_guard.ts, which keeps the default runs from reading instance content (docs/code_conventions.md, Tests)."
               }
             ]
           }
@@ -69,7 +74,34 @@
     {
       "files": ["e2e/sample_*.spec.ts"],
       "rules": {
-        "no-restricted-imports": "off"
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "importNames": ["test"],
+                "message": "Spec files import `test` from ./instance_content_guard.ts, which keeps the default runs from reading instance content (docs/code_conventions.md, Tests)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["e2e/instance_content_guard.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "./sample_mod.ts",
+                "message": "Only the shipped samples' own tests use e2e/sample_mod.ts (docs/code_principles.md, Tests)."
+              }
+            ]
+          }
+        ]
       }
     },
     {

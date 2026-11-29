@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import type { PlayerAction } from "../../lib/core/stage/index.ts";
 import { createMemoryStorage } from "../../test/memory_storage.ts";
-import { SAMPLE_MOD_SOURCE } from "../../test/sample_mods.ts";
+import { BOOK_LIST_MOD_SOURCE } from "../../test/fixture_mods.ts";
 import {
   createPlayerSites,
   readPlayerSitesSnapshot,
@@ -13,7 +13,7 @@ import type { PlayerSites } from "../settings/player_sites.ts";
 import { PlayerDialog } from "./PlayerDialog.tsx";
 import type { PlayerSnapshot } from "./PlayerDialog.tsx";
 
-const MOD = { title: "Book List", source: SAMPLE_MOD_SOURCE };
+const MOD = { title: "Book List", source: BOOK_LIST_MOD_SOURCE };
 
 const YOUTUBE_PLAYER: PlayerAction = {
   kind: "player",

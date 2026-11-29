@@ -9,7 +9,7 @@ Builds a tile validator from a tile type file (markdown whose frontmatter holds 
 ### Requirement: Build a tile validator from a tile type file
 The system SHALL build a tile validator from a tile type file given as a relative path, an absolute URL or a picked local file. The file is markdown whose frontmatter has a `schema` mapping. The location SHALL be resolved and read with the same rules as a tile. The validator SHALL expose the tile type name and the type file's resolved source.
 
-#### Scenario: Build from the sample book type
+#### Scenario: Build from the book fixture type
 - **WHEN** a validator is built from `https://example.org/fixtures/types/book.md` and the server returns the contents of `fixtures/types/book.md`
 - **THEN** the validator's type name is `"book"` and its source is `https://example.org/fixtures/types/book.md`
 
@@ -112,7 +112,7 @@ The system SHALL treat every object description in the schema (a schema with `pr
 ### Requirement: Validate a tile against a tile type
 The system SHALL check a tile's metadata against the validator's schema with JSON Type Definition semantics, except for the default above, and SHALL return the tile type name when the metadata matches. Only the metadata SHALL be checked.
 
-#### Scenario: Matching sample tile
+#### Scenario: Matching fixture tile
 - **WHEN** the tile loaded from `fixtures/tiles/books/kallocain.md` is validated with the validator built from `fixtures/types/book.md`
 - **THEN** the result is `"book"`
 
@@ -163,7 +163,7 @@ The system SHALL NOT change the tile it validates, whatever the outcome. It SHAL
 The system SHALL let one tile validator check any number of tiles, in any order, and the result for a tile SHALL NOT depend on the tiles checked before it.
 
 #### Scenario: Matching tile after a tile that does not match
-- **WHEN** a tile without `country` is validated with the book validator, and then the Kallocain sample tile is validated with the same validator
+- **WHEN** a tile without `country` is validated with the book validator, and then the Kallocain fixture tile is validated with the same validator
 - **THEN** the first validation fails and the second returns `"book"`
 
 #### Scenario: Two errors from one validator

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { limitFetch } from "./fetch_limit.ts";
 
 /** A request held until the test settles it. */
@@ -53,11 +53,17 @@ function readMessage(error: Error): string {
   return error.message;
 }
 
-/** Lets the queue start what the settled requests freed. */
-async function flushPromises(): Promise<void> {
-  for (let turn = 0; turn < 5; turn += 1) {
-    await Promise.resolve();
-  }
+function expectHeldCount(state: HeldFetch, count: number): void {
+  expect(state.held).toHaveLength(count);
+}
+
+/**
+ * Waits until `count` requests reached the fake `fetch`. The queue starts a
+ * request as soon as a slot frees, so a request past the limit would have
+ * reached it by then.
+ */
+async function waitForHeld(state: HeldFetch, count: number): Promise<void> {
+  await vi.waitFor(expectHeldCount.bind(undefined, state, count));
 }
 
 describe("limitFetch", function describeLimitFetch(): void {
@@ -69,8 +75,7 @@ describe("limitFetch", function describeLimitFetch(): void {
       const response = limitedFetch(`https://example.org/${index}`);
       results.push(response.then(readText, readMessage));
     }
-    await flushPromises();
-    expect(state.held).toHaveLength(6);
+    await waitForHeld(state, 6);
 
     let settled = 0;
     while (settled < state.held.length) {
@@ -81,7 +86,7 @@ describe("limitFetch", function describeLimitFetch(): void {
         request.reject(new Error(`failed ${request.url}`));
       }
       settled += 1;
-      await flushPromises();
+      await waitForHeld(state, Math.min(20, 6 + settled));
       expect(state.pending).toBeLessThanOrEqual(6);
     }
 

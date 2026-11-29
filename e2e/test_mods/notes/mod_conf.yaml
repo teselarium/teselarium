@@ -1,0 +1,7 @@
+mod:
+  api: "^0.2.0"
+  title: "Notes"
+  version: "1.0.0"
+  description: "The e2e tests' own mod for tiles with a title and a text."
+  entrypoint: "./main.js"
+  type_path: "./note_type.md"

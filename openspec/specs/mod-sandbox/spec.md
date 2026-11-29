@@ -47,7 +47,7 @@ The app SHALL fetch the mod's entrypoint and hand its code to the frame. The fra
 ### Requirement: The mod entrypoint is mounted
 The entrypoint SHALL run as an ES module inside the frame. When its default export is a function, the system SHALL call it once with the engine API object and the mount context. Otherwise, or when the call throws or returns a rejected promise, the system SHALL report an error issue whose source is the mod's source.
 
-#### Scenario: Sample mod mounts
+#### Scenario: Mod mounts with its tiles
 - **WHEN** a mod is opened with a collection of three tiles of its type
 - **THEN** its default export is called once in the frame, with the engine API object and a mount context that holds the three tiles
 
@@ -81,7 +81,7 @@ Without granted permissions, a mod SHALL be able to run its own code and inline 
 ### Requirement: Content hosts
 The content hosts SHALL be the `http:` and `https:` origins of the files the engine read to start the mod: the mosaic file when the mod was opened from a mosaic, the mod file, its entrypoint, its tile type file, the collection file and each tile. A mod's content hosts SHALL be fixed when its frame starts.
 
-#### Scenario: Sample content hosts
+#### Scenario: Content hosts of the app's origin
 - **WHEN** a mod is opened with a collection, with every file it reads from the app's own origin
 - **THEN** the only content host is the app's origin
 
@@ -96,7 +96,7 @@ The content hosts SHALL be the `http:` and `https:` origins of the files the eng
 ### Requirement: Grant declared permissions to mods from the app's origin
 When the mod file is served from the same origin as the app, the system SHALL grant every permission the mod declares: each host SHALL be allowed for the requests of its category. `show` covers images, video, audio, fonts and stylesheets. `connect` covers fetch, XMLHttpRequest, WebSocket and EventSource. `embed` covers frames. `code` covers scripts. `open` covers the mods the mod may inspect and open, and the collections it may inspect, through the engine.
 
-#### Scenario: Sample covers are shown
+#### Scenario: Declared images are shown
 - **WHEN** a mod served from the app's origin declares `show` for `https://upload.wikimedia.org` and shows images from it
 - **THEN** the images load
 
@@ -399,7 +399,7 @@ When "Load media linked by tiles" was on as the mod started, the report of a blo
 ### Requirement: Grant a mosaic's show permissions
 For a mod opened from a mosaic, the system SHALL grant the mosaic's `show` lines as it grants a mod's `show` permissions: every line when the mosaic file is served from the app's origin, and the lines the user allowed (see `site-consent`) when it is served from another origin. Granted lines SHALL be listed in the mount context's `permissions.granted`, and the others in `permissions.denied`, after the mod's own.
 
-#### Scenario: Covers declared by a mosaic from the app's origin
+#### Scenario: Images declared by a mosaic from the app's origin
 - **WHEN** a mod without permissions is opened from a mosaic of the app's origin that declares `show` for `https://*.archive.org`, and shows an image from `https://ia800100.us.archive.org`
 - **THEN** the image loads and `context.permissions.granted` holds the mosaic's line
 
@@ -443,9 +443,9 @@ For a sandbox opened from a mosaic, the report of a blocked image, media, font o
 ### Requirement: Sites from a mosaic
 For a sandbox opened with `sites`, the system SHALL grant the named mosaic's `show` lines as for a mod opened from that mosaic (see "Grant a mosaic's show permissions"), list them in the mount context's permissions after the mod's own, and report each refused line as "Report a mosaic's refused lines" says. Blocked requests SHALL name the mosaic file as they do for a mosaic.
 
-#### Scenario: Covers of the books' mosaic for Flashcards
-- **WHEN** Flashcards, which declares no permission, is opened with `sites` naming `nobel_books_list.yaml` from the app's origin
-- **THEN** `context.permissions.granted` holds the mosaic's four `show` lines, `https://covers.openlibrary.org` among them
+#### Scenario: Sites lines for a mod without permissions
+- **WHEN** a mod that declares no permission is opened with `sites` naming a mosaic from the app's origin that has four `show` lines
+- **THEN** `context.permissions.granted` holds the mosaic's four `show` lines
 
 #### Scenario: Refused line of a foreign sites mosaic
 - **WHEN** a sandbox is opened with `sites` naming a mosaic from another origin, and the user chooses Show without them

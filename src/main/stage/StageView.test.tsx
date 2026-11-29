@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/vendor/shadcn/ui/tooltip.tsx";
@@ -15,6 +22,7 @@ import {
   collectMessages,
   createFakeFrame,
   readModPort,
+  readReceivedBefore,
   waitForMessages,
 } from "../../test/fake_frames.ts";
 import {
@@ -22,16 +30,16 @@ import {
   MISSING_MOD_SOURCE,
   OTHER_API_MOD_SOURCE,
   OTHER_API_RANGE,
-  SAMPLE_COLLECTION_REFERENCE,
-  SAMPLE_MOD_REFERENCE,
-  SAMPLE_MOD_SOURCE,
-  SAMPLE_MOSAIC_REFERENCE,
+  BOOKS_COLLECTION_REFERENCE,
+  BOOK_LIST_MOD_REFERENCE,
+  BOOK_LIST_MOD_SOURCE,
+  BOOKS_MOSAIC_REFERENCE,
   serveOtherApiMod,
   serveTestMosaic,
   serveUntypedMod,
   UNTYPED_MOD_SOURCE,
-} from "../../test/sample_mods.ts";
-import { FIXTURES_BASE_URL } from "../../test/sample_files.ts";
+} from "../../test/fixture_mods.ts";
+import { FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import { testTexts } from "../../test/test_files.ts";
 import { FakeHistory } from "../../test/fake_history.ts";
 import {
@@ -104,9 +112,9 @@ afterEach(function cleanUp(): void {
   appendedFrames.length = 0;
 });
 
-const SAMPLE_LINK = {
-  mod: SAMPLE_MOD_REFERENCE,
-  collection: SAMPLE_COLLECTION_REFERENCE,
+const BOOK_LIST_LINK = {
+  mod: BOOK_LIST_MOD_REFERENCE,
+  collection: BOOKS_COLLECTION_REFERENCE,
   params: {},
 };
 
@@ -132,27 +140,28 @@ async function answerQuestion(buttonName: string): Promise<void> {
   const dialog = screen.getByRole("dialog", { name: "Other API" });
   await act(async function answer(): Promise<void> {
     fireEvent.click(within(dialog).getByRole("button", { name: buttonName }));
-    await Promise.resolve();
   });
 }
 
 async function openFromVisible(stage: Stage, openerId: string): Promise<void> {
   await act(async function openLink(): Promise<void> {
-    openStageLink(stage, SAMPLE_LINK, openerId);
+    openStageLink(stage, BOOK_LIST_LINK, openerId);
     await settleStage(stage);
   });
 }
 
+function readFirstCheck(stage: Stage): CheckSnapshot {
+  const entry = readStageSnapshot(stage).checks[0];
+  if (entry === undefined) {
+    throw new Error("Expected the stage to list a check");
+  }
+  return entry;
+}
+
 /** Waits until the stage lists a check, after its bundle check. */
 async function waitForCheck(stage: Stage): Promise<CheckSnapshot> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const entry = readStageSnapshot(stage).checks[0];
-    if (entry !== undefined) {
-      return entry;
-    }
-    await act(waitForMessages);
-  }
-  throw new Error("Expected the stage to list a check");
+  const entry = await waitFor(readFirstCheck.bind(undefined, stage));
+  return entry;
 }
 
 /** Opens the "More actions" menu with the keyboard. */
@@ -208,7 +217,7 @@ describe("theater mode button", function describeTheaterButton(): void {
   });
 
   it("is shown while the mod loads", function showsWhileLoading(): void {
-    const history = new FakeHistory(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const history = new FakeHistory(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
     const stage = buildTestStage(history, MOD_HOME_ROUTING);
     followHistory(stage, history.hash, history.state);
 
@@ -320,7 +329,7 @@ describe("fullscreen", function describeFullscreen(): void {
   });
 
   it("is not shown while the mod loads", function hidesWhileLoading(): void {
-    const history = new FakeHistory(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const history = new FakeHistory(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
     const stage = buildTestStage(history, MOD_HOME_ROUTING);
     followHistory(stage, history.hash, history.state);
 
@@ -352,7 +361,6 @@ describe("fullscreen", function describeFullscreen(): void {
 
       await act(async function pressFullscreen(): Promise<void> {
         fireEvent.click(fullscreenButton());
-        await Promise.resolve();
       });
 
       const frame = screen.getByTitle("Book List");
@@ -373,8 +381,6 @@ describe("fullscreen", function describeFullscreen(): void {
 
       await act(async function pressFullscreen(): Promise<void> {
         fireEvent.click(fullscreenButton());
-        await Promise.resolve();
-        await Promise.resolve();
       });
 
       expect(findLevelButton("Warnings")).toHaveAccessibleName(
@@ -383,7 +389,7 @@ describe("fullscreen", function describeFullscreen(): void {
       await openLevel("Warnings");
       const item = screen.getByRole("listitem");
       expect(item).toHaveTextContent("App");
-      expect(item).toHaveTextContent(SAMPLE_MOD_SOURCE);
+      expect(item).toHaveTextContent(BOOK_LIST_MOD_SOURCE);
       expect(item).toHaveTextContent(
         "Fullscreen is not available: Permissions check failed",
       );
@@ -435,14 +441,14 @@ describe("StageView", function describeStageView(): void {
   });
 
   it("shows the close button for a mod opened from a link", async function showsClose(): Promise<void> {
-    const stage = await startTestStage(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const stage = await startTestStage(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
     renderStageView(stage);
 
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 
   it("No collection, no reload", async function hidesReload(): Promise<void> {
-    const stage = await startTestStage(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const stage = await startTestStage(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
     renderStageView(stage);
 
     openMoreActions();
@@ -470,7 +476,7 @@ describe("StageView", function describeStageView(): void {
 
   it("Edit button: opens the mosaic viewer in a new sandbox, with the combination behind it", async function opensEditor(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
     const opener = readStageSnapshot(stage).sandboxes[0];
@@ -488,7 +494,7 @@ describe("StageView", function describeStageView(): void {
 
   it("Plain title: no edit button", async function hidesEditButton(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=mod_viewer&target=${SAMPLE_MOD_REFERENCE}`,
+      `#/run?mod=mod_viewer&target=${BOOK_LIST_MOD_REFERENCE}`,
     );
     renderStageView(stage);
 
@@ -498,7 +504,7 @@ describe("StageView", function describeStageView(): void {
 
   it("shows Reload tiles for a mod opened with a collection", async function showsReload(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
 
@@ -537,7 +543,7 @@ describe("StageView", function describeStageView(): void {
 
   it("Missing collection", async function keepsModName(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=./fixtures/tiles/missing.yaml`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=./fixtures/tiles/missing.yaml`,
     );
     const { container } = renderStageView(stage);
 
@@ -558,7 +564,7 @@ describe("StageView", function describeStageView(): void {
     ).toBeInTheDocument();
   });
 
-  it("Sample mod has no issues", async function showsNoIssues(): Promise<void> {
+  it("Mod without issues", async function showsNoIssues(): Promise<void> {
     const stage = await startTestStage("");
     renderStageView(stage);
 
@@ -578,28 +584,23 @@ describe("StageView", function describeStageView(): void {
     const received = collectMessages(modPort);
     renderStageView(stage);
 
-    await act(async function askUser(): Promise<void> {
-      modPort.postMessage({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "ui.confirm",
-        params: { message: "Delete this list?", confirmLabel: "Delete" },
-      });
-      await waitForMessages();
+    modPort.postMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "ui.confirm",
+      params: { message: "Delete this list?", confirmLabel: "Delete" },
     });
-    const dialog = screen.getByRole("dialog", { name: "Book List" });
+    const dialog = await screen.findByRole("dialog", { name: "Book List" });
     expect(dialog).toHaveTextContent("Delete this list?");
-    expect(dialog).toHaveTextContent(SAMPLE_MOD_SOURCE);
-    await act(async function confirm(): Promise<void> {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-      await waitForMessages();
-    });
+    expect(dialog).toHaveTextContent(BOOK_LIST_MOD_SOURCE);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
+    await waitFor(expectReceivedCount.bind(undefined, received, 1));
     expect(received).toEqual([{ jsonrpc: "2.0", id: 1, result: true }]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("No question for the sample mod", async function asksNothingForSample(): Promise<void> {
+  it("No question for the book list fixture mod", async function asksNothingForFixture(): Promise<void> {
     const stage = await startTestStage("");
     renderStageView(stage);
 
@@ -664,7 +665,6 @@ describe("StageView", function describeStageView(): void {
     const cancelEvent = new Event("cancel", { cancelable: true });
     await act(async function pressEscape(): Promise<void> {
       fireEvent(dialog, cancelEvent);
-      await Promise.resolve();
     });
 
     expect(cancelEvent.defaultPrevented).toBe(true);
@@ -685,7 +685,7 @@ describe("StageView", function describeStageView(): void {
     ).getAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent("App");
-    expect(items[0]).toHaveTextContent(SAMPLE_MOD_SOURCE);
+    expect(items[0]).toHaveTextContent(BOOK_LIST_MOD_SOURCE);
     expect(items[0]).toHaveTextContent("https://images.example.net");
   });
 
@@ -739,7 +739,7 @@ describe("StageView", function describeStageView(): void {
 
   it("lists the stage bar's items in order", async function ordersItems(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
 
@@ -778,8 +778,6 @@ describe("StageView", function describeStageView(): void {
     openMoreActions();
     await act(async function chooseCopy(): Promise<void> {
       fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" }));
-      await Promise.resolve();
-      await Promise.resolve();
     });
 
     expect(stageBar.querySelector("[aria-live=polite]")).toHaveTextContent(
@@ -805,7 +803,7 @@ describe("StageView", function describeStageView(): void {
   });
 
   it("Loading mod…", function showsLoading(): void {
-    const history = new FakeHistory(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const history = new FakeHistory(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
     const stage = buildTestStage(history, MOD_HOME_ROUTING);
     followHistory(stage, history.hash, history.state);
 
@@ -965,7 +963,7 @@ describe("StageView", function describeStageView(): void {
 
   it("Dismiss one, then Clear all", async function dismisses(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
     await act(async function reload(): Promise<void> {
@@ -1005,6 +1003,7 @@ async function reportBlockedImageAndFailure(
   modPort: MessagePort,
 ): Promise<void> {
   await act(async function reportIssues(): Promise<void> {
+    const received = collectMessages(modPort);
     postNotification(modPort, "sandbox.blocked", {
       blockedUrl: "https://images.example.net/a.jpg",
       directive: "img-src",
@@ -1012,7 +1011,7 @@ async function reportBlockedImageAndFailure(
     postNotification(modPort, "sandbox.mountFailed", {
       message: "map failed",
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, received);
   });
 }
 
@@ -1027,16 +1026,27 @@ function appendFrame(): HTMLIFrameElement {
 /**
  * Moves the focus to `frame` as a click in it does in Firefox: the window's
  * blur comes first, while the focus is still in the app, and the frame gets
- * the focus afterwards. Then waits for the stage bar's check and for Radix's
- * focus on close.
+ * the focus afterwards. Then waits until the stage bar's check closed what
+ * was open, and the focus stayed in the frame.
  */
 async function moveFocusToFrame(frame: HTMLIFrameElement): Promise<void> {
-  await act(async function focusFrame(): Promise<void> {
-    fireEvent.blur(window);
-    frame.focus();
-    await waitForMessages();
-    await waitForMessages();
-  });
+  fireEvent.blur(window);
+  frame.focus();
+  await waitFor(expectClosedOverFrame.bind(undefined, frame));
+}
+
+function expectClosedOverFrame(frame: HTMLIFrameElement): void {
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(document.activeElement).toBe(frame);
+}
+
+function expectReceivedCount(
+  received: readonly unknown[],
+  count: number,
+): void {
+  expect(received).toHaveLength(count);
 }
 
 /** Has the mod report an image blocked at `host`, a warning. */
@@ -1045,11 +1055,12 @@ async function reportBlockedImage(
   host: string,
 ): Promise<void> {
   await act(async function reportIssue(): Promise<void> {
+    const received = collectMessages(modPort);
     postNotification(modPort, "sandbox.blocked", {
       blockedUrl: `${host}/a.jpg`,
       directive: "img-src",
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, received);
   });
 }
 
@@ -1067,7 +1078,6 @@ function findLevelButton(label: string): HTMLElement {
 async function openLevel(label: string): Promise<void> {
   await act(async function clickLevel(): Promise<void> {
     fireEvent.click(findLevelButton(label));
-    await Promise.resolve();
   });
 }
 
@@ -1133,7 +1143,7 @@ describe("CheckFrame", function describeCheckFrame(): void {
       jsonrpc: "2.0",
       id: 1,
       method: "mods.check",
-      params: { mod: SAMPLE_MOD_REFERENCE },
+      params: { mod: BOOK_LIST_MOD_REFERENCE },
     });
     const check = await waitForCheck(stage);
     const checkFrame = container.querySelector<HTMLIFrameElement>(
@@ -1150,11 +1160,9 @@ describe("CheckFrame", function describeCheckFrame(): void {
     expect(checkFrame?.closest("[data-sandbox-id]")).toBeNull();
     expect(checkFrame?.hidden).toBe(false);
 
-    await act(async function endCheck(): Promise<void> {
-      checkFrameLoadedAgain(stage, check.id, check.key);
-      await waitForMessages();
-    });
+    checkFrameLoadedAgain(stage, check.id, check.key);
 
+    await waitFor(expectReceivedCount.bind(undefined, received, 1));
     expect(container.querySelector("iframe[data-check-id]")).toBeNull();
     expect(received).toMatchObject([
       { id: 1, result: { status: "fail", mountChecked: true } },
@@ -1186,7 +1194,7 @@ function findCapsule(name: string): HTMLElement {
   return within(readStageBar()).getByRole("button", { name });
 }
 
-const MOSAIC_HASH = `#/run?mosaic=${SAMPLE_MOSAIC_REFERENCE}`;
+const MOSAIC_HASH = `#/run?mosaic=${BOOKS_MOSAIC_REFERENCE}`;
 
 describe("combination capsules", function describeCombinationCapsules(): void {
   it("Combination capsules: the mosaic's mod, collection and title", async function showsMosaicCapsules(): Promise<void> {
@@ -1212,7 +1220,7 @@ describe("combination capsules", function describeCombinationCapsules(): void {
 
   it("Folded capsule of an unsaved combination: the mosaic's look, and rows with the mod's and collection's titles", async function foldsUnsaved(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
 
@@ -1277,7 +1285,7 @@ describe("combination capsules", function describeCombinationCapsules(): void {
 
   it("Unsaved combination: a dashed mosaic capsule", async function showsUnsaved(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
 
@@ -1291,7 +1299,7 @@ describe("combination capsules", function describeCombinationCapsules(): void {
 
   it("shows the decoded file name of a tile link's tile", async function showsTileName(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
     );
     renderStageView(stage);
 
@@ -1300,7 +1308,7 @@ describe("combination capsules", function describeCombinationCapsules(): void {
 
   it("Missing collection file", async function showsMissingCollection(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=./fixtures/tiles/missing.yaml`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=./fixtures/tiles/missing.yaml`,
     );
     renderStageView(stage);
 
@@ -1311,7 +1319,7 @@ describe("combination capsules", function describeCombinationCapsules(): void {
 
   it("Loading collection…", function showsLoadingCollection(): void {
     const history = new FakeHistory(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     const stage = buildTestStage(history, MOD_HOME_ROUTING);
     followHistory(stage, history.hash, history.state);
@@ -1338,7 +1346,7 @@ describe("combination capsules", function describeCombinationCapsules(): void {
 
   it("Missing mod file of a combination: Mod not loaded in the mod capsule", async function showsMissingMod(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${MISSING_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${MISSING_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
 
@@ -1393,7 +1401,7 @@ describe("mosaic name while loading or after a failure", function describeMosaic
 describe("closing on a click outside", function describeClickOutside(): void {
   it("Mod list: closes when the focus moves into a frame, which keeps it", async function closesModList(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
     fireEvent.click(findCapsule("Mod: Book List"));
@@ -1408,7 +1416,7 @@ describe("closing on a click outside", function describeClickOutside(): void {
 
   it("opens one list at a time", async function opensOneList(): Promise<void> {
     const stage = await startTestStage(
-      `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}`,
+      `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}`,
     );
     renderStageView(stage);
     fireEvent.click(findCapsule("Mod: Book List"));
@@ -1434,10 +1442,10 @@ function serveCoversSites(): void {
   ]);
 }
 
-const SITES_HASH = `#/run?mod=${SAMPLE_MOD_REFERENCE}&collection=${SAMPLE_COLLECTION_REFERENCE}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}&sort=year`;
+const SITES_HASH = `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}&sites=${encodeURIComponent(COVERS_SITES_SOURCE)}&sort=year`;
 
 describe("sites chip", function describeSitesChip(): void {
-  it("Kept covers: a chip with the number of lines, and their hosts", async function showsSites(): Promise<void> {
+  it("Kept sites: a chip with the number of lines, and their hosts", async function showsSites(): Promise<void> {
     serveCoversSites();
     const stage = await startTestStage(SITES_HASH);
     renderStageView(stage);
@@ -1482,7 +1490,7 @@ describe("sites chip", function describeSitesChip(): void {
 
     const visible = readStageSnapshot(stage).sandboxes.find(isVisibleSandbox);
     expect(visible?.link).toMatchObject({
-      mod: SAMPLE_MOD_SOURCE,
+      mod: BOOK_LIST_MOD_SOURCE,
       sites: null,
       params: { sort: "year" },
     });
@@ -1522,7 +1530,7 @@ function readStageBarButtonNames(): string[] {
 describe("narrow stage bar", function describeNarrowStageBar(): void {
   it("Phone: the messages button, then Close", async function foldsRightSide(): Promise<void> {
     vi.stubGlobal("ResizeObserver", FakeResizeObserver);
-    const stage = await startTestStage(`#/run?mod=${SAMPLE_MOD_REFERENCE}`);
+    const stage = await startTestStage(`#/run?mod=${BOOK_LIST_MOD_REFERENCE}`);
     renderStageView(stage);
 
     resizeStageBar(340);

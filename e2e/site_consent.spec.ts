@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./instance_content_guard.ts";
 import type { Frame, Locator, Page } from "@playwright/test";
 import {
   answerSiteConsent,
@@ -135,9 +135,7 @@ test.describe("Ask before a mod from another origin starts", function describeAs
     await page.goto(`/${TILES_COLLECTION_RUN_HASH}`);
     const frame = await findModFrame(page, TILES_TITLE);
 
-    await expect
-      .poll(countCovers.bind(undefined, frame), { timeout: 10000 })
-      .toBe(3);
+    await expect.poll(countCovers.bind(undefined, frame)).toBe(3);
     await expectNoDialog(page);
   });
 });

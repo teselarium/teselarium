@@ -44,6 +44,19 @@ function readMermaidVersion(): string {
   return version;
 }
 
+/**
+ * The unit tests of the instance content the app ships (its samples and its
+ * vanilla catalog). Only the `instance-content` project runs them, apart from
+ * the default projects (docs/code_conventions.md, Tests).
+ */
+const INSTANCE_CONTENT_TESTS = "src/**/*.instance_content.test.{ts,tsx}";
+
+/** The bound of a unit test, in ms (docs/code_conventions.md, Tests). */
+const UNIT_TEST_TIMEOUT = 5000;
+
+/** The bound of a unit test's wait for a condition, in ms. */
+const UNIT_WAIT_TIMEOUT = 1000;
+
 /** Vite's own limit, in kB, for every chunk but the shipped libraries. */
 const CHUNK_SIZE_WARNING_LIMIT = 500;
 
@@ -96,13 +109,30 @@ function warnLargeChunks(): Plugin {
 }
 
 /**
- * The e2e builds of instantiations the vanilla app cannot show (e2e/app_servers.ts):
- * `src/main.tsx` imports a test file in place of the vanilla one, so the
- * app's code has no test flag.
+ * The base of every e2e build: the instance catalog lists the test-owned
+ * entries of `/test-mods/` in place of the vanilla catalog, so no test of
+ * the default run can depend on what the vanilla catalog lists.
+ */
+const E2E_BASE_ALIASES: Alias[] = [
+  {
+    find: /^\.\/main\/instance_catalog\.ts$/,
+    replacement: resolveRepoPath(
+      "./src/test/registries/test_instance_catalog.ts",
+    ),
+  },
+];
+
+/**
+ * The e2e builds (e2e/app_servers.ts): `src/main.tsx` imports test files in
+ * place of the vanilla ones, so the app's code has no test flag. Each mode
+ * adds its own to the base aliases.
  */
 const E2E_INSTANTIATIONS: Record<string, Alias[]> = {
+  // The default build of the e2e tests.
+  e2e: E2E_BASE_ALIASES,
   // Home is the mod explorer, and Guides has an image icon.
   "e2e-home-mod": [
+    ...E2E_BASE_ALIASES,
     {
       find: /^\.\/main\/sections\/vanilla_sections\.ts$/,
       replacement: resolveRepoPath(
@@ -112,19 +142,11 @@ const E2E_INSTANTIATIONS: Record<string, Alias[]> = {
   ],
   // The mod explorer is a switched-off default mod.
   "e2e-explorer-off": [
+    ...E2E_BASE_ALIASES,
     {
       find: /^\.\/main\/default_mods\.ts$/,
       replacement: resolveRepoPath(
         "./src/test/registries/explorer_off_mods.ts",
-      ),
-    },
-  ],
-  // The instance catalog lists the test-owned mod and mosaic of `/test-mods/`.
-  "e2e-test-catalog": [
-    {
-      find: /^\.\/main\/instance_catalog\.ts$/,
-      replacement: resolveRepoPath(
-        "./src/test/registries/test_instance_catalog.ts",
       ),
     },
   ],
@@ -154,6 +176,11 @@ export default defineConfig(function buildConfig({ mode }): ViteUserConfig {
     server: { host: "127.0.0.1" },
     preview: { host: "127.0.0.1" },
     test: {
+      // The bound of each test, Vitest's default. A test that needs more says why.
+      testTimeout: UNIT_TEST_TIMEOUT,
+      // The bound of each `expect.poll`, Vitest's default. `vi.waitFor` has a
+      // fixed 1 s bound of its own, which no option sets.
+      expect: { poll: { timeout: UNIT_WAIT_TIMEOUT } },
       // The theme imports its base stylesheet as text, which Vitest empties unless CSS is processed.
       css: { include: [/base_stylesheet\.css/] },
       projects: [
@@ -170,6 +197,7 @@ export default defineConfig(function buildConfig({ mode }): ViteUserConfig {
           test: {
             name: "lib",
             include: ["src/lib/**/*.test.ts"],
+            exclude: [INSTANCE_CONTENT_TESTS],
             environment: "node",
           },
         },
@@ -178,9 +206,19 @@ export default defineConfig(function buildConfig({ mode }): ViteUserConfig {
           test: {
             name: "app",
             include: ["src/**/*.test.{ts,tsx}"],
-            exclude: ["src/lib/**"],
+            exclude: ["src/lib/**", INSTANCE_CONTENT_TESTS],
             environment: "jsdom",
             setupFiles: ["src/test/setup.ts"],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: "instance-content",
+            include: [INSTANCE_CONTENT_TESTS],
+            environment: "node",
+            // `fetchAppFile` serves the samples and pages only in this run (src/test/app_files.ts).
+            env: { UNIT_RUN: "instance-content" },
           },
         },
       ],

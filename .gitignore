@@ -12,7 +12,7 @@ dist
 # The npm files the e2e tests serve keep their packages' paths, such as dist/leaflet.js.
 !e2e/npm_files/*/dist/
 dist-ssr
-dist-e2e-*
+dist-e2e*
 *.local
 
 # Playwright
