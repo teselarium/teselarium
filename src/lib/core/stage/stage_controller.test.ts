@@ -1452,7 +1452,7 @@ async function openProbeFromHome(
 }
 
 describe("answerSiteConsent", function describeAnswerSiteConsent(): void {
-  it("asks nothing for the sample mod, from the app's origin", async function startsSampleMod(): Promise<void> {
+  it("asks nothing for the book list fixture mod, from the app's origin", async function startsFixtureMod(): Promise<void> {
     const history = new FakeHistory("");
     const stage = buildStage(history);
 

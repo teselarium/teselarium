@@ -36,7 +36,7 @@ describe("parseYaml", function describeParseYaml(): void {
   });
 
   describe("valid YAML", function describeValidYaml(): void {
-    it("parses the sample collection", function parsesSampleCollection(): void {
+    it("parses the books fixture collection", function parsesFixtureCollection(): void {
       const parsed = parseYaml(
         buildFetchedFile(readFixtureText(COLLECTION_PATH)),
       );

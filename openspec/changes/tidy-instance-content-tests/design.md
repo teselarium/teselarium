@@ -68,6 +68,8 @@ The "Tests" section of `docs/code_conventions.md` becomes, in its two last items
 | `src/lib/mod/mod_format.test.ts` | reads the sample book list mod | reads the book list fixture mod |
 | `src/lib/core/stage/stage_controller.test.ts` | asks nothing for the sample mod, from the app's origin | asks nothing for the book list fixture mod, from the app's origin |
 | `src/lib/core/engine/mod_launch.test.ts` | matches the sample mod's range with no file issue | matches an untyped mod's range with no file issue |
+| `src/lib/files/yaml_parser.test.ts` | parses the sample collection | parses the books fixture collection |
+| `src/lib/tile/collection_format.test.ts` | reads the sample collection | reads the books fixture collection |
 
 The test functions' names follow, such as `asksNothingForSample` becoming `asksNothingForFixture`.
 

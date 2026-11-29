@@ -599,7 +599,7 @@ describe("StageView", function describeStageView(): void {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("No question for the sample mod", async function asksNothingForSample(): Promise<void> {
+  it("No question for the book list fixture mod", async function asksNothingForFixture(): Promise<void> {
     const stage = await startTestStage("");
     renderStageView(stage);
 

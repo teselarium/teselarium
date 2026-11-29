@@ -29,7 +29,7 @@ function readExpectingError(parsedYaml: ParsedYaml): CollectionFormatError {
 
 describe("readCollectionFormat", function describeReadCollectionFormat(): void {
   describe("valid collections", function describeValidCollections(): void {
-    it("reads the sample collection", function readsSampleCollection(): void {
+    it("reads the books fixture collection", function readsFixtureCollection(): void {
       const collectionFormat = readCollectionFormat(
         parseCollectionText(readFixtureText(COLLECTION_PATH)),
       );

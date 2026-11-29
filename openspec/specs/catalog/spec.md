@@ -55,7 +55,7 @@ The vanilla instance catalog SHALL list the mods, collections and mosaics of the
 
 #### Scenario: Vanilla lists
 - **WHEN** the vanilla app starts
-- **THEN** every mod, collection and mosaic of the catalog is a file under `samples/`, and none is a default mod, a fixture, a mod's collection or a default mosaic
+- **THEN** every mod, collection and mosaic of the catalog is a file under `samples/`, and none is a default mod, a fixture or a mod's collection
 
 #### Scenario: No default mosaic listed
 - **WHEN** the vanilla app starts with "List the default mosaics of mods" off

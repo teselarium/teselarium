@@ -61,9 +61,8 @@ describe("INSTANCE_CATALOG", function describeInstanceCatalog(): void {
 });
 
 describe("Vanilla instance catalog", function describeVanillaCatalog(): void {
-  it("Vanilla lists", async function listsOnlySamples(): Promise<void> {
+  it("Vanilla lists", function listsOnlySamples(): void {
     const modFolders = listModFolders(RESOLUTION.catalog.mods);
-    const defaultMosaics = await listDefaultMosaics(RESOLUTION.catalog.mods);
 
     for (const source of listAllSources({ ...RESOLUTION.catalog })) {
       expect(source.startsWith(SAMPLES_FOLDER)).toBe(true);
@@ -74,9 +73,6 @@ describe("Vanilla instance catalog", function describeVanillaCatalog(): void {
       for (const modFolder of modFolders) {
         expect(collection.startsWith(modFolder)).toBe(false);
       }
-    }
-    for (const mosaic of RESOLUTION.catalog.mosaics) {
-      expect(defaultMosaics).not.toContain(mosaic);
     }
   });
 
@@ -107,17 +103,5 @@ describe("Samples in the vanilla catalog", function describeSamplesInCatalog(): 
         "https://example.org/samples/mosaics/flashcards_literature_laureates.yaml",
       ],
     });
-  });
-
-  it("No sample default mosaic", function holdsNoSampleDefaultMosaic(): void {
-    const sampleDefaultMosaics = [
-      "https://example.org/samples/mods/book_list/mosaic.yaml",
-      "https://example.org/samples/mods/flashcards/mosaic.yaml",
-      "https://example.org/samples/mods/country_map/mosaic.yaml",
-    ];
-
-    for (const defaultMosaic of sampleDefaultMosaics) {
-      expect(RESOLUTION.catalog.mosaics).not.toContain(defaultMosaic);
-    }
   });
 });

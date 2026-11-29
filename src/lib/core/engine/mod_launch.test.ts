@@ -1322,7 +1322,7 @@ describe("buildModLaunch", function describeBuildModLaunch(): void {
     expect(structuredClone(launch.context.api)).toEqual(launch.context.api);
   });
 
-  it("matches the sample mod's range with no file issue", async function matchesSampleRange(): Promise<void> {
+  it("matches an untyped mod's range with no file issue", async function matchesUntypedRange(): Promise<void> {
     const launch = await launchMod(BOOK_LIST_LINK);
 
     expect(launch.apiCompatible).toBe(true);

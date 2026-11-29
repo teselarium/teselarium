@@ -15,7 +15,7 @@ import { APP_BASE_URL } from "./app_files.ts";
 import { APP_ORIGIN, TEST_DEFAULTS } from "./fixture_mods.ts";
 import { fetchTestFile } from "./test_files.ts";
 
-/** How a test launch differs from the sample defaults. Every field is optional. */
+/** How a test launch differs from `TEST_DEFAULTS`. Every field is optional. */
 export interface TestLaunchOptions {
   appOrigin?: string;
   defaults?: ResolvedDefaultModSettings;

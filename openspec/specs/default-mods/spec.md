@@ -38,13 +38,9 @@ Default mods SHALL run in a sandbox with the same policy, grants and engine API 
 ### Requirement: Mod explorer
 The mod explorer `mod_explorer` SHALL declare `open` for `"*"`, and SHALL list each mod of the catalog, from `catalog.list`, in catalog order, with the title and description it gets from `mods.inspect`. A mod that cannot be inspected SHALL be listed with its source and the error message. A `mods` key in its config SHALL be ignored. Selecting a mod SHALL send `mods.open` for the mod in its config's `viewer`, with the selected mod's source as the `target` parameter.
 
-#### Scenario: Vanilla mod explorer lists the catalog's mods
-- **WHEN** the mod explorer runs in the vanilla app
-- **THEN** its frame lists each mod of the vanilla catalog, in catalog order, with its title and description
-
-#### Scenario: Vanilla mod explorer lists no other mod
-- **WHEN** the mod explorer runs in the vanilla app
-- **THEN** its frame lists no mod that the vanilla catalog does not list
+#### Scenario: Explorer lists the catalog's mods
+- **WHEN** the mod explorer runs with a catalog that lists several mods
+- **THEN** its frame lists each of them, in catalog order, with its title and description
 
 #### Scenario: Select a mod
 - **WHEN** the mod explorer lists a mod and the user selects it
@@ -58,14 +54,9 @@ The mod explorer `mod_explorer` SHALL declare `open` for `"*"`, and SHALL list e
 ### Requirement: Mod explorer vanilla config
 The mod explorer's vanilla config SHALL use `mod_viewer` as viewer and SHALL hold no `mods` key: the mods it lists are the vanilla catalog's.
 
-#### Scenario: Select a mod of the vanilla catalog
-- **WHEN** the user selects a mod in the mod explorer of the vanilla app
-- **THEN** the mod viewer is the visible mod and shows that mod
-- **AND** the app's address is a run link with `mod=mod_viewer` and that mod's source as `target`
-
-#### Scenario: Vanilla mod explorer keeps the catalog's order
+#### Scenario: Vanilla config lists the vanilla catalog's mods
 - **WHEN** the mod explorer runs in the vanilla app
-- **THEN** the mods it lists are those of the vanilla catalog, in its order
+- **THEN** its frame lists exactly the vanilla catalog's mods, in its order, and selecting one shows it in the mod viewer
 
 ### Requirement: Mod viewer
 The mod viewer `mod_viewer` SHALL declare `open` for `"*"`, and SHALL show the mod named by its `target` parameter, using `mods.inspect`: title, version, description, source, API range and whether it matches the app's mod API version, tile type, default mosaic, config, and each declared permission with its reason and whether it would be granted. It SHALL NOT need a collection.
@@ -276,9 +267,9 @@ The mod viewer's cases SHALL cover showing the metadata of the mod named by its 
 ### Requirement: Collection explorer
 The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, and SHALL list each collection of the catalog, from `catalog.list`, in catalog order, with the title, description and number of tiles it gets from `collections.inspect`. A collection that cannot be inspected SHALL be listed with its source and the error message. A `collections` key in its config SHALL be ignored. Selecting a collection SHALL send `mods.open` for the mod in its config's `viewer`, with the collection's source as the `target` parameter.
 
-#### Scenario: Vanilla collection explorer lists the catalog's collections
-- **WHEN** the collection explorer runs in the vanilla app
-- **THEN** its frame lists each collection of the vanilla catalog, in catalog order, with its title, its description and its number of tiles
+#### Scenario: Explorer lists the catalog's collections
+- **WHEN** the collection explorer runs with a catalog that lists several collections
+- **THEN** its frame lists each of them, in catalog order, with its title, its description and its number of tiles
 
 #### Scenario: Select a collection
 - **WHEN** the collection explorer lists a collection and the user selects it
@@ -290,7 +281,7 @@ The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, an
 - **THEN** the explorer's frame lists `https://example.org/tiles/missing.yaml` with a message that names `404`
 
 #### Scenario: Explorer requests no tile
-- **WHEN** the collection explorer runs in the vanilla app
+- **WHEN** the collection explorer runs
 - **THEN** no tile file is requested
 
 #### Scenario: Viewer switched off
@@ -300,9 +291,9 @@ The collection explorer `collection_explorer` SHALL declare `open` for `"*"`, an
 ### Requirement: Collection explorer vanilla config
 The collection explorer's vanilla config SHALL use `collection_viewer` as viewer and SHALL hold no `collections` key: the collections it lists are the vanilla catalog's.
 
-#### Scenario: Vanilla collection explorer keeps the catalog's order
+#### Scenario: Vanilla config lists the vanilla catalog's collections
 - **WHEN** the collection explorer runs in the vanilla app
-- **THEN** its frame lists the vanilla catalog's collections, in its order, and no other collection
+- **THEN** its frame lists exactly the vanilla catalog's collections, in its order, and selecting one shows it in the collection viewer
 
 ### Requirement: Collection viewer
 The collection viewer `collection_viewer` SHALL declare `open` for `"*"`, and SHALL show the collection named by its `target` parameter, using `collections.inspect`: title, description, source, each entry issue with its level, source and message, and the list of its tiles. It SHALL NOT need a collection to be opened with, and SHALL request no tile.
@@ -595,9 +586,9 @@ The tile viewer's cases SHALL cover the heading with and without `title`, the me
 ### Requirement: Mosaic explorer
 The mosaic explorer `mosaic_explorer` SHALL declare `open` for `"*"`, and SHALL list each mosaic of the catalog, from `catalog.list`, in catalog order, as a card with the title and description it gets from `mosaics.inspect`. A mosaic that cannot be inspected SHALL be listed with its source and the error message. A `mosaics` key in its config SHALL be ignored. While the mosaics load, the list SHALL be busy. The explorer SHALL send no request that loads a mod, collection or tile.
 
-#### Scenario: Vanilla mosaic explorer lists the catalog's mosaics
-- **WHEN** the mosaic explorer runs in the vanilla app, with "List the default mosaics of mods" off
-- **THEN** its frame lists each mosaic of the vanilla catalog, in catalog order, each with its description
+#### Scenario: Explorer lists the catalog's mosaics
+- **WHEN** the mosaic explorer runs with a catalog that lists several mosaics, with "List the default mosaics of mods" off
+- **THEN** its frame lists each of them, in catalog order, each with its description
 - **AND** no mod file, collection file or tile file is requested
 
 #### Scenario: Mosaic that cannot be inspected
@@ -623,9 +614,9 @@ Each card of the mosaic explorer SHALL have an "Open" button, its primary action
 ### Requirement: Mosaic explorer vanilla config
 The mosaic explorer's vanilla config SHALL use `mosaic_viewer` as viewer and SHALL hold no `mosaics` key: the mosaics it lists are the vanilla catalog's, which hold no default mosaic of a mod unless "List the default mosaics of mods" is on.
 
-#### Scenario: Vanilla mosaic explorer lists no default mosaic
+#### Scenario: Vanilla config lists the vanilla catalog's mosaics
 - **WHEN** the mosaic explorer runs in the vanilla app, with "List the default mosaics of mods" off
-- **THEN** its frame lists the vanilla catalog's mosaics, and none of them is the default mosaic of a catalog mod
+- **THEN** its frame lists exactly the vanilla catalog's mosaics, in its order, and "View" shows one in the mosaic viewer
 
 ### Requirement: Mosaic viewer
 The mosaic viewer `mosaic_viewer` SHALL declare `open` for `"*"`, and SHALL show the mosaic named by its `target` parameter, using `mosaics.inspect`: title, description, source, its mod, its collection, its config overrides as indented `key: value` lines, its aliases as `field ← names` lines, and each `show` permission with its host, reason and whether it would be granted. It SHALL request no tile.

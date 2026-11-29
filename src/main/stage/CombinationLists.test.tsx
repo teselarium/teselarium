@@ -626,7 +626,7 @@ describe("mosaic list", function describeMosaicList(): void {
 const UNTYPED_NAMED_HASH = `#/run?mod=${encodeURIComponent(UNTYPED_MOD_SOURCE)}&collection=${encodeURIComponent(NAMED_BOOKS_SOURCE)}`;
 
 describe("pages", function describePages(): void {
-  it("Open Book List's page: Back named after it, then its mosaic, then Without a mosaic, and nothing opened", async function opensPage(): Promise<void> {
+  it("Open a mod's page: Back named after it, then its mosaic, then Without a mosaic, and nothing opened", async function opensPage(): Promise<void> {
     const fixture = await startListStage(UNTYPED_NAMED_HASH);
     renderLists(fixture);
     const before = readVisible(fixture.stage).id;

@@ -56,7 +56,7 @@ const INSTANCE_CONTENT_RUN = "instance-content";
 /** The built files of each default mod, by mod name: each mod is built once per test run. */
 const builtDefaultMods = new Map<string, Promise<ServedModFile[]>>();
 
-/** `src/test/fixtures/` on disk: the files unit tests read, apart from the shipped sample. */
+/** `src/test/fixtures/` on disk: the files unit tests read. */
 const FIXTURES_DIRECTORY = join(PROJECT_DIRECTORY, "src", "test", "fixtures");
 
 /** Reads a file under `src/test/fixtures/` from disk, e.g. `tiles/books/kallocain.md`. */

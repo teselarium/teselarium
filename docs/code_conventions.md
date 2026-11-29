@@ -55,8 +55,8 @@ The app's interface and the layout of the default and sample mods work on a phon
 ## Tests
 
 - Instance content is what an instance owner may replace: the pages, the samples and the catalog's entries. The default mods, the theme and the icons are parts of the app.
-- The default test runs never read instance content. Their tests serve their own files, and guards in the e2e tests and in the unit tests' file helper fail a test that reads it.
-- A test of instance content checks its structure, not its wording. It is tagged `@instance-content` in e2e, or named `*.instance_content.test.ts` in unit tests, and runs only when that content changes, and before a release.
+- The default test runs never read instance content. Their tests serve their own files. Guards fail a test that requests instance content, and a check fails a test file that reads it from disk.
+- A test of the app that uses instance content checks its structure, not its wording. Only the content's own tests, such as a sample's, check what it says. Both are tagged `@instance-content` in e2e, or named `*.instance_content.test.ts` in unit tests, and run only when that content changes, and before a release.
 
 ## OpenSpec changes
 

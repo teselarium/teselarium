@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
+import { readCatalogReferences } from "./catalog_source.ts";
+import type { CatalogList } from "./catalog_source.ts";
 
 /*
  * Reads the vanilla instance catalog and the files it lists under `public/`,
@@ -13,10 +15,6 @@ const INSTANCE_CATALOG_FILE = path.resolve(
   import.meta.dirname,
   "../src/main/instance_catalog.ts",
 );
-const QUOTED_REFERENCE_PATTERN = /"([^"]+)"/g;
-
-/** A list of the vanilla catalog. */
-type CatalogList = "mods" | "collections" | "mosaics";
 
 /** A collection of the vanilla catalog, as the collection explorer shows it. */
 export interface VanillaCollection {
@@ -45,23 +43,9 @@ export interface VanillaDefaultMosaic {
   modTitle: string;
 }
 
-/**
- * The references of one list of the vanilla instance catalog, in order. The
- * catalog is read as text: importing it would pull the app's modules into
- * the e2e type check.
- */
-async function readCatalogReferences(list: CatalogList): Promise<string[]> {
-  const source = await readFile(INSTANCE_CATALOG_FILE, "utf8");
-  const listMatch = new RegExp(`${list}:\\s*\\[([^\\]]*)\\]`).exec(source);
-  if (listMatch === null) {
-    throw new Error(
-      `Cannot find the "${list}: [...]" list of the vanilla catalog in ${INSTANCE_CATALOG_FILE}.`,
-    );
-  }
-  const references: string[] = [];
-  for (const match of listMatch[1].matchAll(QUOTED_REFERENCE_PATTERN)) {
-    references.push(match[1]);
-  }
+/** The references of one list of the vanilla instance catalog, in order. */
+async function readVanillaReferences(list: CatalogList): Promise<string[]> {
+  const references = await readCatalogReferences(INSTANCE_CATALOG_FILE, list);
   return references;
 }
 
@@ -183,7 +167,7 @@ async function readCatalogMod(reference: string): Promise<VanillaCatalogMod> {
  */
 export async function readVanillaMods(): Promise<VanillaCatalogMod[]> {
   const mods: VanillaCatalogMod[] = [];
-  for (const reference of await readCatalogReferences("mods")) {
+  for (const reference of await readVanillaReferences("mods")) {
     if (!reference.startsWith("./")) {
       throw new Error(
         `Cannot read the vanilla catalog's mod "${reference}": only mods of public/ are read, not default mod names.`,
@@ -206,7 +190,7 @@ export async function readVanillaModTitles(): Promise<string[]> {
 /** The mosaics the vanilla instance catalog lists, in catalog order. */
 export async function readVanillaMosaics(): Promise<VanillaMosaic[]> {
   const mosaics: VanillaMosaic[] = [];
-  for (const reference of await readCatalogReferences("mosaics")) {
+  for (const reference of await readVanillaReferences("mosaics")) {
     mosaics.push(await readMosaic(reference));
   }
   return mosaics;
@@ -224,7 +208,7 @@ export async function readVanillaMosaicTitles(): Promise<string[]> {
 /** The collections the vanilla instance catalog lists, in catalog order. */
 export async function readVanillaCollections(): Promise<VanillaCollection[]> {
   const collections: VanillaCollection[] = [];
-  for (const reference of await readCatalogReferences("collections")) {
+  for (const reference of await readVanillaReferences("collections")) {
     collections.push(await readCollection(reference));
   }
   return collections;
@@ -239,7 +223,7 @@ export async function readVanillaDefaultMosaics(): Promise<
   VanillaDefaultMosaic[]
 > {
   const defaultMosaics: VanillaDefaultMosaic[] = [];
-  for (const reference of await readCatalogReferences("mods")) {
+  for (const reference of await readVanillaReferences("mods")) {
     if (!reference.startsWith("./")) {
       continue;
     }

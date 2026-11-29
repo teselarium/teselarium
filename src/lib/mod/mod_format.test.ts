@@ -49,7 +49,7 @@ function catchFormatError(parsedYaml: ParsedYaml): ModFormatError {
 }
 
 describe("readModFormat", function describeReadModFormat(): void {
-  it("reads the sample book list mod", function readsSampleMod(): void {
+  it("reads the book list fixture mod", function readsFixtureMod(): void {
     const parsedYaml = parseYaml({
       source: BOOK_LIST_MOD_SOURCE,
       content: readFixtureText("mods/book_list/mod_conf.yaml"),

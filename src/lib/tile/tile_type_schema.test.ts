@@ -33,7 +33,7 @@ function buildTypeErrorMessage(reason: string): string {
 }
 
 describe("readTileTypeSchema", function describeReadTileTypeSchema(): void {
-  it("reads the sample book type", function readsBookType(): void {
+  it("reads the book fixture type", function readsBookType(): void {
     const parsedBookType = parseMarkdown({
       source: BOOK_TYPE_URL,
       content: readFixtureText("types/book.md"),

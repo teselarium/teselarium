@@ -71,10 +71,14 @@ import {
   readVanillaDefaultMosaics,
   readVanillaDefaultMosaicTitles,
   readVanillaMods,
-  readVanillaModTitles,
   readVanillaMosaics,
   readVanillaMosaicTitles,
 } from "./vanilla_catalog.ts";
+import {
+  readTestCatalogCollections,
+  readTestCatalogMods,
+  readTestCatalogMosaics,
+} from "./test_catalog.ts";
 import { buildStoredSeedEntry, seedUserCatalog } from "./user_catalog_seeds.ts";
 import type { UserCatalogSeed } from "./user_catalog_seeds.ts";
 import {
@@ -188,9 +192,47 @@ test.describe(
   },
 );
 
-/** The cards of the mod explorer opened with its vanilla config. */
-function vanillaExplorerCards(page: Page): Locator {
+/** The cards of the mod explorer. */
+function modExplorerCards(page: Page): Locator {
   return page.frameLocator('iframe[title="Mods"]').getByRole("article");
+}
+
+/** An entry as an explorer's card shows it: its title, and texts its card holds. */
+interface ExplorerCard {
+  title: string;
+  texts: string[];
+}
+
+/** An entry of a catalog, as it is read from the catalog's files. */
+interface CatalogEntry {
+  title: string;
+  description: string;
+}
+
+/** The cards of mods or mosaics: each shows its entry's title and description. */
+function describeEntryCards(entries: CatalogEntry[]): ExplorerCard[] {
+  const cards: ExplorerCard[] = [];
+  for (const entry of entries) {
+    cards.push({ title: entry.title, texts: [entry.description] });
+  }
+  return cards;
+}
+
+/** Expects `cards` to be exactly the `expected` cards, in order. */
+async function expectExplorerCards(
+  cards: Locator,
+  expected: ExplorerCard[],
+): Promise<void> {
+  const titles: string[] = [];
+  for (const card of expected) {
+    titles.push(card.title);
+  }
+  await expect(cards.getByRole("heading")).toHaveText(titles);
+  for (const [index, card] of expected.entries()) {
+    for (const text of card.texts) {
+      await expect(cards.nth(index)).toContainText(text);
+    }
+  }
 }
 
 // The tests tagged `@instance-content` check the instance content the app
@@ -200,59 +242,25 @@ test.describe(
   "Mod explorer",
   { tag: "@frames" },
   function describeExplorer(): void {
+    test("Explorer lists the catalog's mods", async function listsCatalogMods({
+      page,
+    }): Promise<void> {
+      const mods = await readTestCatalogMods();
+      await serveTestCatalog(page);
+      await page.goto(EXPLORER_RUN_LINK);
+
+      await expectExplorerCards(
+        modExplorerCards(page),
+        describeEntryCards(mods),
+      );
+    });
+
     test("Select a mod", async function selectsMod({ page }): Promise<void> {
       await serveExplorerOfTilesMod(page);
       await page.goto(EXPLORER_RUN_LINK);
 
       await expectExplorerOpensMod(page, TILES_TITLE, readTilesModSource(page));
     });
-
-    test(
-      "Vanilla mod explorer lists the catalog's mods",
-      { tag: "@instance-content" },
-      async function listsCatalogMods({ page }): Promise<void> {
-        const vanillaMods = await readVanillaMods();
-        await page.goto(EXPLORER_RUN_LINK);
-        const cards = vanillaExplorerCards(page);
-
-        await expect(cards).toHaveCount(vanillaMods.length);
-        for (const [index, mod] of vanillaMods.entries()) {
-          await expect(cards.nth(index).getByRole("heading")).toHaveText(
-            mod.title,
-          );
-          await expect(cards.nth(index)).toContainText(mod.description);
-        }
-      },
-    );
-
-    test(
-      "Vanilla mod explorer lists no other mod",
-      { tag: "@instance-content" },
-      async function listsNoOtherMod({ page }): Promise<void> {
-        const vanillaTitles = await readVanillaModTitles();
-        await page.goto(EXPLORER_RUN_LINK);
-        const cards = vanillaExplorerCards(page);
-        await expect(cards).toHaveCount(vanillaTitles.length);
-
-        for (const title of await cards
-          .getByRole("heading")
-          .allTextContents()) {
-          expect(vanillaTitles).toContain(title);
-        }
-      },
-    );
-
-    test(
-      "Vanilla mod explorer keeps the catalog's order",
-      { tag: "@instance-content" },
-      async function listsCatalogOrder({ page }): Promise<void> {
-        const vanillaTitles = await readVanillaModTitles();
-        await page.goto(EXPLORER_RUN_LINK);
-        const cards = vanillaExplorerCards(page);
-
-        await expect(cards.getByRole("heading")).toHaveText(vanillaTitles);
-      },
-    );
   },
 );
 
@@ -261,14 +269,17 @@ test.describe(
   { tag: "@frames" },
   function describeExplorerVanillaConfig(): void {
     test(
-      "Select a mod of the vanilla catalog",
-      {
-        tag: "@instance-content",
-      },
-      async function selectsCatalogMod({ page }): Promise<void> {
-        const [selectedMod] = await readVanillaMods();
+      "Vanilla config lists the vanilla catalog's mods",
+      { tag: "@instance-content" },
+      async function listsVanillaMods({ page }): Promise<void> {
+        const vanillaMods = await readVanillaMods();
         await page.goto(EXPLORER_RUN_LINK);
 
+        await expectExplorerCards(
+          modExplorerCards(page),
+          describeEntryCards(vanillaMods),
+        );
+        const [selectedMod] = vanillaMods;
         await expectExplorerOpensMod(
           page,
           selectedMod.title,
@@ -1049,8 +1060,36 @@ function collectionExplorerFrame(page: Page): FrameLocator {
   return visibleSandbox(page).frameLocator('iframe[title="Tiles"]');
 }
 
-function vanillaCollectionCards(page: Page): Locator {
+function collectionExplorerCards(page: Page): Locator {
   return collectionExplorerFrame(page).locator("li > article");
+}
+
+/** A collection, as it is read from a catalog's files. */
+interface CatalogCollection extends CatalogEntry {
+  tileCount: number;
+}
+
+/** The collection explorer's words for a number of tiles, e.g. `3 tiles`. */
+function describeTileCount(count: number): string {
+  if (count === 1) {
+    return "1 tile";
+  }
+  const tileCount = `${count} tiles`;
+  return tileCount;
+}
+
+/** The cards of collections: each shows its collection's title, description and number of tiles. */
+function describeCollectionCards(
+  collections: CatalogCollection[],
+): ExplorerCard[] {
+  const cards: ExplorerCard[] = [];
+  for (const collection of collections) {
+    cards.push({
+      title: collection.title,
+      texts: [collection.description, describeTileCount(collection.tileCount)],
+    });
+  }
+  return cards;
 }
 
 /** Waits until the explorer listed its collections. */
@@ -1066,47 +1105,23 @@ test.describe(
   "Collection explorer",
   { tag: "@frames" },
   function describeCollectionExplorer(): void {
-    test(
-      "Vanilla collection explorer lists the catalog's collections",
-      { tag: "@instance-content" },
-      async function listsLaureates({ page }): Promise<void> {
-        const vanillaCollections = await readVanillaCollections();
-        await page.goto(COLLECTION_EXPLORER_RUN_LINK);
-        const cards = vanillaCollectionCards(page);
+    test("Explorer lists the catalog's collections", async function listsCatalogCollections({
+      page,
+    }): Promise<void> {
+      const collections = await readTestCatalogCollections();
+      await serveTestCatalog(page);
+      await page.goto(COLLECTION_EXPLORER_RUN_LINK);
 
-        await expect(cards).toHaveCount(vanillaCollections.length);
-        for (const [index, collection] of vanillaCollections.entries()) {
-          await expect(cards.nth(index).getByRole("heading")).toHaveText(
-            collection.title,
-          );
-          await expect(cards.nth(index)).toContainText(collection.description);
-          await expect(cards.nth(index)).toContainText(
-            `${collection.tileCount} tiles`,
-          );
-        }
-      },
-    );
-
-    test(
-      "Vanilla collection explorer keeps the catalog's order",
-      { tag: "@instance-content" },
-      async function listsBooksAfterLaureates({ page }): Promise<void> {
-        const titles: string[] = [];
-        for (const collection of await readVanillaCollections()) {
-          titles.push(collection.title);
-        }
-        await page.goto(COLLECTION_EXPLORER_RUN_LINK);
-
-        // In catalog order.
-        await expect(
-          vanillaCollectionCards(page).getByRole("heading"),
-        ).toHaveText(titles);
-      },
-    );
+      await expectExplorerCards(
+        collectionExplorerCards(page),
+        describeCollectionCards(collections),
+      );
+    });
 
     test("Explorer requests no tile", async function requestsNoTile({
       page,
     }): Promise<void> {
+      await serveTestCatalog(page);
       const tileUrls = recordTileRequests(page);
 
       await page.goto(COLLECTION_EXPLORER_RUN_LINK);
@@ -1145,7 +1160,7 @@ test.describe(
       await page.route(TILES_COLLECTION_GLOB, serveRoutedCollection);
       await page.route(LABELS_COLLECTION_GLOB, serveLabelsCollection);
       await page.goto(COLLECTION_EXPLORER_RUN_LINK);
-      const cards = vanillaCollectionCards(page);
+      const cards = collectionExplorerCards(page);
       await expect(cards.getByRole("heading")).toHaveText(
         TEST_CATALOG_COLLECTION_TITLES,
       );
@@ -1227,6 +1242,39 @@ test.describe(
         page.locator('iframe[title="Collection Viewer"]'),
       ).toHaveCount(0);
     });
+  },
+);
+
+test.describe(
+  "Collection explorer vanilla config",
+  { tag: "@frames" },
+  function describeCollectionExplorerVanillaConfig(): void {
+    test(
+      "Vanilla config lists the vanilla catalog's collections",
+      { tag: "@instance-content" },
+      async function listsVanillaCollections({ page }): Promise<void> {
+        const vanillaCollections = await readVanillaCollections();
+        await page.goto(COLLECTION_EXPLORER_RUN_LINK);
+
+        await expectExplorerCards(
+          collectionExplorerCards(page),
+          describeCollectionCards(vanillaCollections),
+        );
+        const [selectedCollection] = vanillaCollections;
+        await collectionExplorerFrame(page)
+          .getByRole("button", {
+            name: `View ${selectedCollection.title}`,
+            exact: true,
+          })
+          .click();
+        await expect(stageBar(page)).toContainText("Collection Viewer");
+        await expect(
+          collectionViewerFrame(page).getByRole("heading", {
+            name: selectedCollection.title,
+          }),
+        ).toBeVisible();
+      },
+    );
   },
 );
 
@@ -1652,44 +1700,21 @@ test.describe(
   "Mosaic explorer",
   { tag: "@frames" },
   function describeMosaicExplorer(): void {
-    test(
-      "Vanilla mosaic explorer lists the catalog's mosaics",
-      { tag: "@instance-content" },
-      async function listsSampleMosaics({ page }): Promise<void> {
-        const vanillaMosaics = await readVanillaMosaics();
-        const bundleUrls = recordBundleRequests(page);
-        await page.goto(MOSAIC_EXPLORER_RUN_LINK);
-        const cards = mosaicExplorerCards(page);
+    test("Explorer lists the catalog's mosaics", async function listsCatalogMosaics({
+      page,
+    }): Promise<void> {
+      const mosaics = await readTestCatalogMosaics();
+      await serveTestCatalog(page);
+      const bundleUrls = recordBundleRequests(page);
+      await page.goto(MOSAIC_EXPLORER_RUN_LINK);
 
-        await expect(cards).toHaveCount(vanillaMosaics.length);
-        for (const [index, mosaic] of vanillaMosaics.entries()) {
-          await expect(cards.nth(index).getByRole("heading")).toHaveText(
-            mosaic.title,
-          );
-          await expect(cards.nth(index)).toContainText(mosaic.description);
-        }
-        await waitForMosaicList(page);
-        expect(bundleUrls).toEqual([]);
-      },
-    );
-
-    test(
-      "Vanilla mosaic explorer lists no default mosaic",
-      { tag: "@instance-content" },
-      async function listsOnlySampleMosaics({ page }): Promise<void> {
-        const vanillaTitles = await readVanillaMosaicTitles();
-        await page.goto(MOSAIC_EXPLORER_RUN_LINK);
-        await waitForMosaicList(page);
-
-        const titles = await mosaicExplorerCards(page)
-          .getByRole("heading")
-          .allTextContents();
-        expect(titles).toEqual(vanillaTitles);
-        for (const defaultMosaicTitle of await readVanillaDefaultMosaicTitles()) {
-          expect(titles).not.toContain(defaultMosaicTitle);
-        }
-      },
-    );
+      await expectExplorerCards(
+        mosaicExplorerCards(page),
+        describeEntryCards(mosaics),
+      );
+      await waitForMosaicList(page);
+      expect(bundleUrls).toEqual([]);
+    });
 
     test(
       "Vanilla default mosaics",
@@ -1746,17 +1771,6 @@ test.describe(
         expect(await isFrameMarked(explorer)).toBe(true);
       },
     );
-
-    test("Explorer requests no mod, collection or tile", async function requestsNoBundleFile({
-      page,
-    }): Promise<void> {
-      const bundleUrls = recordBundleRequests(page);
-
-      await page.goto(MOSAIC_EXPLORER_RUN_LINK);
-      await waitForMosaicList(page);
-
-      expect(bundleUrls).toEqual([]);
-    });
 
     test("Mosaic that cannot be inspected", async function drawsMosaicFailure({
       page,
@@ -1832,6 +1846,40 @@ test.describe(
         0,
       );
     });
+  },
+);
+
+test.describe(
+  "Mosaic explorer vanilla config",
+  { tag: "@frames" },
+  function describeMosaicExplorerVanillaConfig(): void {
+    test(
+      "Vanilla config lists the vanilla catalog's mosaics",
+      { tag: "@instance-content" },
+      async function listsVanillaMosaics({ page }): Promise<void> {
+        const vanillaMosaics = await readVanillaMosaics();
+        await page.goto(MOSAIC_EXPLORER_RUN_LINK);
+
+        await expectExplorerCards(
+          mosaicExplorerCards(page),
+          describeEntryCards(vanillaMosaics),
+        );
+        const [viewedMosaic] = vanillaMosaics;
+        await mosaicExplorerFrame(page)
+          .getByRole("button", {
+            name: `View ${viewedMosaic.title}`,
+            exact: true,
+          })
+          .click();
+        await expect(stageBar(page)).toContainText("Mosaic Viewer");
+        await expect(
+          mosaicViewerFrame(page).getByRole("heading", {
+            level: 1,
+            name: viewedMosaic.title,
+          }),
+        ).toBeVisible();
+      },
+    );
   },
 );
 
