@@ -51,6 +51,12 @@ function readMermaidVersion(): string {
  */
 const INSTANCE_CONTENT_TESTS = "src/**/*.instance_content.test.{ts,tsx}";
 
+/** The bound of a unit test, in ms (docs/code_conventions.md, Tests). */
+const UNIT_TEST_TIMEOUT = 5000;
+
+/** The bound of a unit test's wait for a condition, in ms. */
+const UNIT_WAIT_TIMEOUT = 1000;
+
 /** Vite's own limit, in kB, for every chunk but the shipped libraries. */
 const CHUNK_SIZE_WARNING_LIMIT = 500;
 
@@ -170,6 +176,11 @@ export default defineConfig(function buildConfig({ mode }): ViteUserConfig {
     server: { host: "127.0.0.1" },
     preview: { host: "127.0.0.1" },
     test: {
+      // The bound of each test, Vitest's default. A test that needs more says why.
+      testTimeout: UNIT_TEST_TIMEOUT,
+      // The bound of each `expect.poll`, Vitest's default. `vi.waitFor` has a
+      // fixed 1 s bound of its own, which no option sets.
+      expect: { poll: { timeout: UNIT_WAIT_TIMEOUT } },
       // The theme imports its base stylesheet as text, which Vitest empties unless CSS is processed.
       css: { include: [/base_stylesheet\.css/] },
       projects: [

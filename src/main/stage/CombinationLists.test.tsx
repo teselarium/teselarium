@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/vendor/shadcn/ui/tooltip.tsx";
 import {
   createStage,
@@ -38,7 +38,12 @@ import {
   TEST_NPM_HOST,
   UNTYPED_MOD_SOURCE,
 } from "../../test/fixture_mods.ts";
-import { fetchTestFile, testTexts } from "../../test/test_files.ts";
+import {
+  fetchMemoryFile,
+  fetchTestFile,
+  readMemoryFiles,
+  testTexts,
+} from "../../test/test_files.ts";
 import {
   buildTestCombinations,
   EXPLORER_LINK,
@@ -52,6 +57,7 @@ import {
 import type { RecentlyUsed } from "../settings/recently_used.ts";
 import { createPlayerSites } from "../settings/player_sites.ts";
 import {
+  buildCountKey,
   buildMosaicCountKey,
   createCombinationCatalog,
   readCombinationSnapshot,
@@ -67,6 +73,7 @@ import { createTheaterSetting } from "./theater_setting.ts";
 
 afterEach(function clearTexts(): void {
   testTexts.clear();
+  vi.useRealTimers();
 });
 
 /** Tiles and Mods have explorers; no section explores the mosaics. */
@@ -97,13 +104,19 @@ interface ListFixture {
   recentlyUsed: RecentlyUsed;
 }
 
-/** A stage on the list catalog, recording recently used as `main.tsx` does, at `hash`, with the default mods `switchedOff`. */
+/** Serves the list catalog's files that are test texts. */
+function serveListFixtures(): void {
+  serveUntypedMod();
+  serveAliasedMosaic();
+}
+
+/** A stage on the list catalog, recording recently used as `main.tsx` does, at `hash`, with the default mods `switchedOff`, reading its files with `fetch`. */
 async function startListStage(
   hash: string,
   switchedOff: string[] = [],
+  fetch: typeof globalThis.fetch = fetchTestFile,
 ): Promise<ListFixture> {
-  serveUntypedMod();
-  serveAliasedMosaic();
+  serveListFixtures();
   const storage = createMemoryStorage();
   const recentlyUsed = createRecentlyUsed({ storage });
   const siteDecisions = createMemorySiteDecisions();
@@ -116,7 +129,7 @@ async function startListStage(
     baseUrl: APP_BASE_URL,
     npmHost: TEST_NPM_HOST,
     storage,
-    fetch: fetchTestFile,
+    fetch,
     colorScheme: "light",
     loadsTileLinkedMedia: true,
     instanceCatalog: LIST_INSTANCE_CATALOG,
@@ -166,11 +179,8 @@ async function openList(kind: string): Promise<HTMLElement> {
   const capsule = screen.getByRole("button", {
     name: new RegExp(`^${kind}: `),
   });
-  await act(async function clickCapsule(): Promise<void> {
-    fireEvent.click(capsule);
-    await settleLoads();
-  });
-  const list = screen.getByRole("dialog");
+  fireEvent.click(capsule);
+  const list = await screen.findByRole("dialog");
   await waitFor(expectNoCounting.bind(undefined, list));
   return list;
 }
@@ -178,29 +188,6 @@ async function openList(kind: string): Promise<HTMLElement> {
 /** Every score of the fixtures is measured in the end: the list's loads settled. */
 function expectNoCounting(list: HTMLElement): void {
   expect(within(list).queryAllByRole("img", { name: "Counting" })).toEqual([]);
-}
-
-/** Lets the list's loads settle: each fetch and parse takes a few turns. */
-async function settleLoads(): Promise<void> {
-  for (let turn = 0; turn < 20; turn += 1) {
-    await new Promise<void>(waitForTimers);
-  }
-}
-
-function waitForTimers(resolve: () => void): void {
-  setTimeout(resolve, 0);
-}
-
-function waitForSettleInterval(resolve: () => void): void {
-  setTimeout(resolve, SETTLE_INTERVAL_MS);
-}
-
-/** Lets a settling list sort again with what arrived since it opened. */
-async function waitForSettling(): Promise<void> {
-  await act(async function waitForSort(): Promise<void> {
-    await new Promise<void>(waitForSettleInterval);
-    await settleLoads();
-  });
 }
 
 function findOption(list: HTMLElement, value: string): HTMLElement {
@@ -230,12 +217,10 @@ function readScore(option: HTMLElement): string {
   return option.querySelector("[data-column=score]")?.textContent ?? "";
 }
 
-async function typeSearch(list: HTMLElement, text: string): Promise<void> {
-  await act(async function typeText(): Promise<void> {
-    fireEvent.change(within(list).getByRole("combobox"), {
-      target: { value: text },
-    });
-    await settleLoads();
+/** The list filters and sorts what it already loaded, so its rows change in the same render. */
+function typeSearch(list: HTMLElement, text: string): void {
+  fireEvent.change(within(list).getByRole("combobox"), {
+    target: { value: text },
   });
 }
 
@@ -243,20 +228,15 @@ function readSearch(list: HTMLElement): string {
   return (within(list).getByRole("combobox") as HTMLInputElement).value;
 }
 
-async function choose(option: HTMLElement): Promise<void> {
-  await act(async function clickOption(): Promise<void> {
-    fireEvent.click(option);
-    await settleLoads();
-  });
+/** Opening a choice and showing a page are synchronous: the stage and the list change in the same render. */
+function choose(option: HTMLElement): void {
+  fireEvent.click(option);
 }
 
 /** Opens the list of the capsule whose name starts with `kind`, then its details page. */
 async function openDetails(kind: string): Promise<HTMLElement> {
   const list = await openList(kind);
-  await act(async function clickDetails(): Promise<void> {
-    fireEvent.click(within(list).getByRole("button", { name: "Details" }));
-    await settleLoads();
-  });
+  fireEvent.click(within(list).getByRole("button", { name: "Details" }));
   return list;
 }
 
@@ -347,7 +327,7 @@ describe("mod list", function describeModList(): void {
     renderLists(fixture);
     const list = await openList("Mod");
 
-    await choose(findOption(list, UNTYPED_MOD_SOURCE));
+    choose(findOption(list, UNTYPED_MOD_SOURCE));
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mod: UNTYPED_MOD_SOURCE,
@@ -363,9 +343,9 @@ describe("mod list", function describeModList(): void {
     renderLists(fixture);
     const before = readVisible(fixture.stage).id;
     const list = await openList("Mod");
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    await choose(findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`));
+    choose(findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`));
 
     expect(readVisible(fixture.stage).id).toBe(before);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -437,7 +417,7 @@ describe("collection list", function describeCollectionList(): void {
     renderLists(await startListStage(BOOKS_RUN_HASH));
     const list = await openList("Collection");
 
-    await typeSearch(list, "named");
+    typeSearch(list, "named");
 
     expect(listOptionValues(list)).toEqual([NAMED_BOOKS_SOURCE]);
   });
@@ -454,10 +434,7 @@ describe("collection list", function describeCollectionList(): void {
     const failed = within(list).getByRole("list", { name: "Cannot be loaded" });
     expect(failed).toHaveTextContent("404");
 
-    await act(async function clickRemove(): Promise<void> {
-      fireEvent.click(within(failed).getByRole("button", { name: "Remove" }));
-      await settleLoads();
-    });
+    fireEvent.click(within(failed).getByRole("button", { name: "Remove" }));
 
     expect(
       readRecentlyUsedSnapshot(fixture.recentlyUsed).collections,
@@ -494,7 +471,7 @@ describe("collection list", function describeCollectionList(): void {
     renderLists(fixture);
     const list = await openList("Collection");
 
-    await choose(findOption(list, "none"));
+    choose(findOption(list, "none"));
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mod: BOOK_LIST_MOD_SOURCE,
@@ -504,12 +481,42 @@ describe("collection list", function describeCollectionList(): void {
   });
 });
 
+/** Every file the mosaic list of `MOSAIC_HASH` reads, with its stage. */
+const MOSAIC_LIST_FILES: string[] = [
+  "https://example.org/fixtures/mosaics/books/mosaic.yaml",
+  "https://example.org/fixtures/mods/book_list/mod_conf.yaml",
+  "https://example.org/fixtures/mosaics/test/mosaic.yaml",
+  "https://example.org/fixtures/tiles/books_collection.yaml",
+  "https://example.org/fixtures/mods/book_list/main.js",
+  "https://example.org/fixtures/tiles/books/farenheit_451.md",
+  "https://example.org/fixtures/tiles/books/fictions.md",
+  "https://example.org/fixtures/tiles/books/kallocain.md",
+  "https://example.org/fixtures/types/book.md",
+  "https://example.org/fixtures/mods/untyped/mod_conf.yaml",
+  "https://example.org/fixtures/tiles/named_books/collection.yaml",
+];
+
 describe("mosaic list", function describeMosaicList(): void {
   it("Map mosaic first: the mosaics of the pair, then the other combinations", async function groupsMosaics(): Promise<void> {
-    renderLists(await startListStage(MOSAIC_HASH));
+    // The list sorts again at most every SETTLE_INTERVAL_MS, so the test owns
+    // the clock, and its files are read before (docs/code_principles.md, Tests).
+    serveListFixtures();
+    const files = await readMemoryFiles(MOSAIC_LIST_FILES);
+    const fetchFromMemory = fetchMemoryFile.bind(undefined, files);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const fixture = await startListStage(MOSAIC_HASH, [], fetchFromMemory);
+    renderLists(
+      fixture,
+      buildFetchingCombinations(fixture.stage, fetchFromMemory),
+    );
 
-    const list = await openList("Mosaic");
-    await waitForSettling();
+    fireEvent.click(findCapsule("Mosaic"));
+    await act(async function passSettleInterval(): Promise<void> {
+      await vi.advanceTimersByTimeAsync(SETTLE_INTERVAL_MS);
+    });
+
+    const list = screen.getByRole("dialog");
+    expectNoCounting(list);
 
     const pair = within(list).getByRole("group", {
       name: "For Book List + Science fiction books",
@@ -608,17 +615,20 @@ describe("mosaic list", function describeMosaicList(): void {
     renderLists(fixture);
     const list = await openList("Mosaic");
 
-    await choose(findOption(list, ALIASED_MOSAIC_SOURCE));
+    choose(findOption(list, ALIASED_MOSAIC_SOURCE));
 
+    // The capsule is named after the mosaic once its file is loaded.
+    expect(
+      await screen.findByRole("button", {
+        name: "Mosaic: Named books on the shelf",
+      }),
+    ).toBeInTheDocument();
     expect(readVisible(fixture.stage).link).toMatchObject({
       mosaic: ALIASED_MOSAIC_SOURCE,
       mod: BOOK_LIST_MOD_SOURCE,
       collection: NAMED_BOOKS_SOURCE,
       params: {},
     });
-    expect(
-      screen.getByRole("button", { name: "Mosaic: Named books on the shelf" }),
-    ).toBeInTheDocument();
   });
 });
 
@@ -632,7 +642,7 @@ describe("pages", function describePages(): void {
     const before = readVisible(fixture.stage).id;
     const list = await openList("Mod");
 
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     const options = within(list).getAllByRole("option");
     expect(options[0]).toHaveAccessibleName("Back to Book List");
@@ -647,7 +657,7 @@ describe("pages", function describePages(): void {
     const list = await openList("Mod");
     expect(readScore(findOption(list, BOOK_LIST_MOD_SOURCE))).toBe("1/1");
 
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(readScore(findOption(list, ALIASED_MOSAIC_SOURCE))).toBe("1/1");
     const without = findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`);
@@ -662,9 +672,9 @@ describe("pages", function describePages(): void {
     const fixture = await startListStage(UNTYPED_NAMED_HASH);
     renderLists(fixture);
     const list = await openList("Mod");
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    await choose(findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`));
+    choose(findOption(list, `${BOOK_LIST_MOD_SOURCE}#without-mosaic`));
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mod: BOOK_LIST_MOD_SOURCE,
@@ -677,9 +687,9 @@ describe("pages", function describePages(): void {
     const fixture = await startListStage(UNTYPED_NAMED_HASH);
     renderLists(fixture);
     const list = await openList("Mod");
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    await choose(findOption(list, ALIASED_MOSAIC_SOURCE));
+    choose(findOption(list, ALIASED_MOSAIC_SOURCE));
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mosaic: ALIASED_MOSAIC_SOURCE,
@@ -690,7 +700,7 @@ describe("pages", function describePages(): void {
     renderLists(await startListStage(MOSAIC_HASH));
     const list = await openList("Mod");
 
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(listOptionValues(list)).toEqual(["back", BOOKS_MOSAIC_SOURCE]);
     expect(hasNamed(findOption(list, BOOKS_MOSAIC_SOURCE), "Current")).toBe(
@@ -701,9 +711,9 @@ describe("pages", function describePages(): void {
   it("Back from a page: Back and Backspace in an empty search return, with the entry highlighted", async function goesBack(): Promise<void> {
     renderLists(await startListStage(UNTYPED_NAMED_HASH));
     const list = await openList("Mod");
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
-    await choose(findOption(list, "back"));
+    choose(findOption(list, "back"));
     expect(listOptionValues(list)).toEqual([
       BOOK_LIST_MOD_SOURCE,
       UNTYPED_MOD_SOURCE,
@@ -713,12 +723,9 @@ describe("pages", function describePages(): void {
       "true",
     );
 
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
-    await act(async function pressBackspace(): Promise<void> {
-      fireEvent.keyDown(within(list).getByRole("combobox"), {
-        key: "Backspace",
-      });
-      await settleLoads();
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    fireEvent.keyDown(within(list).getByRole("combobox"), {
+      key: "Backspace",
     });
     expect(listOptionValues(list)).toEqual([
       BOOK_LIST_MOD_SOURCE,
@@ -732,7 +739,7 @@ describe("search through mosaics", function describeSearchThroughMosaics(): void
     renderLists(await startListStage(UNTYPED_NAMED_HASH));
     const list = await openList("Mod");
 
-    await typeSearch(list, "on the shelf");
+    typeSearch(list, "on the shelf");
 
     expect(listOptionValues(list)).toEqual([BOOK_LIST_MOD_SOURCE]);
     const bookList = findOption(list, BOOK_LIST_MOD_SOURCE);
@@ -743,23 +750,23 @@ describe("search through mosaics", function describeSearchThroughMosaics(): void
   it("Page with the search: the search carried over, only the matching mosaic, and Back restores the main search", async function carriesSearch(): Promise<void> {
     renderLists(await startListStage(UNTYPED_NAMED_HASH));
     const list = await openList("Mod");
-    await typeSearch(list, "on the shelf");
+    typeSearch(list, "on the shelf");
 
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(readSearch(list)).toBe("on the shelf");
     expect(listOptionValues(list)).toEqual(["back", ALIASED_MOSAIC_SOURCE]);
 
-    await choose(findOption(list, "back"));
+    choose(findOption(list, "back"));
     expect(readSearch(list)).toBe("on the shelf");
   });
 
   it("Found by its own title: the page opens with an empty search and lists every option", async function opensWithoutSearch(): Promise<void> {
     renderLists(await startListStage(UNTYPED_NAMED_HASH));
     const list = await openList("Mod");
-    await typeSearch(list, "book");
+    typeSearch(list, "book");
 
-    await choose(findOption(list, BOOK_LIST_MOD_SOURCE));
+    choose(findOption(list, BOOK_LIST_MOD_SOURCE));
 
     expect(readSearch(list)).toBe("");
     expect(listOptionValues(list)).toEqual([
@@ -786,7 +793,7 @@ describe("tried combinations", function describeTriedCombinations(): void {
     });
     expect(tried).toHaveTextContent("untyped + Named books");
     expect(hasNamed(tried, "Tried recently, not saved in the app")).toBe(true);
-    await choose(tried);
+    choose(tried);
 
     expect(readVisible(fixture.stage).link).toMatchObject({
       mod: UNTYPED_MOD_SOURCE,
@@ -825,20 +832,31 @@ function fetchRecorded(
   return fetchTestFile(input);
 }
 
-/** The lists' combination catalog, keeping each URL it requests. */
-function buildRecordingCombinations(
+/** The lists' combination catalog, reading its files with `fetch`. */
+function buildFetchingCombinations(
   stage: Stage,
-  requested: string[],
+  fetch: typeof globalThis.fetch,
 ): CombinationCatalog {
   return createCombinationCatalog({
     fetchOptions: {
       baseUrl: APP_BASE_URL,
-      fetch: fetchRecorded.bind(undefined, requested),
+      fetch,
       npmHost: TEST_NPM_HOST,
       defaultModsFolder: "./default_mods/",
     },
     readCatalog: readStageCatalog.bind(undefined, stage),
   });
+}
+
+/** The lists' combination catalog, keeping each URL it requests. */
+function buildRecordingCombinations(
+  stage: Stage,
+  requested: string[],
+): CombinationCatalog {
+  return buildFetchingCombinations(
+    stage,
+    fetchRecorded.bind(undefined, requested),
+  );
 }
 
 function countRequests(requested: readonly string[], url: string): number {
@@ -864,19 +882,88 @@ function findCapsule(kind: string): HTMLElement {
   return screen.getByRole("button", { name: new RegExp(`^${kind}: `) });
 }
 
-async function hoverCapsule(kind: string): Promise<void> {
-  await act(async function hover(): Promise<void> {
-    fireEvent.pointerMove(findCapsule(kind));
-    await settleLoads();
+function hoverCapsule(kind: string): void {
+  fireEvent.pointerMove(findCapsule(kind));
+}
+
+function focusCapsule(kind: string): void {
+  fireEvent.focus(findCapsule(kind));
+}
+
+/** The keys of the counts still being measured. */
+function listCountingKeys(combinations: CombinationCatalog): string[] {
+  const keys: string[] = [];
+  const counts = readCombinationSnapshot(combinations).counts;
+  for (const [key, count] of Object.entries(counts)) {
+    if (count.state === "loading") {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * The counts of `keys` are measured, and no other count is still being
+ * measured. A load marks its count as loading when it starts, so a request
+ * the capsule would repeat has started by then.
+ */
+function expectCountsMeasured(
+  combinations: CombinationCatalog,
+  keys: readonly string[],
+): void {
+  const counts = readCombinationSnapshot(combinations).counts;
+  for (const key of keys) {
+    expect(counts[key]?.state, `the count ${key}`).toBe("loaded");
+  }
+  expect(listCountingKeys(combinations)).toEqual([]);
+}
+
+async function waitForCounts(
+  combinations: CombinationCatalog,
+  keys: readonly string[],
+): Promise<void> {
+  await act(async function waitForMeasures(): Promise<void> {
+    await waitFor(expectCountsMeasured.bind(undefined, combinations, keys));
   });
 }
 
-async function focusCapsule(kind: string): Promise<void> {
-  await act(async function focus(): Promise<void> {
-    fireEvent.focus(findCapsule(kind));
-    await settleLoads();
-  });
+/** The scores the mod list shows on the books collection. */
+const MOD_COUNT_KEYS = [
+  buildCountKey(BOOK_LIST_MOD_SOURCE, BOOKS_COLLECTION_SOURCE),
+  buildCountKey(UNTYPED_MOD_SOURCE, BOOKS_COLLECTION_SOURCE),
+];
+
+/** The scores of Book List the collection list shows. */
+const COLLECTION_COUNT_KEYS = [
+  buildCountKey(BOOK_LIST_MOD_SOURCE, BOOKS_COLLECTION_SOURCE),
+  buildCountKey(BOOK_LIST_MOD_SOURCE, NAMED_BOOKS_SOURCE),
+];
+
+/** The summaries of the list catalog's files are loaded, and none is still loading. */
+function expectSummariesLoaded(
+  combinations: CombinationCatalog,
+  requested: readonly string[],
+): void {
+  for (const source of LIST_CATALOG_SOURCES) {
+    expect(requested).toContain(source);
+  }
+  const snapshot = readCombinationSnapshot(combinations);
+  for (const table of [snapshot.mods, snapshot.collections, snapshot.mosaics]) {
+    for (const [source, entry] of Object.entries(table)) {
+      expect(entry.state, `the summary of ${source}`).not.toBe("loading");
+    }
+  }
 }
+
+/** The files of the list catalog, whose summaries the stage bar loads for a shown combination. */
+const LIST_CATALOG_SOURCES = [
+  BOOK_LIST_MOD_SOURCE,
+  UNTYPED_MOD_SOURCE,
+  BOOKS_COLLECTION_SOURCE,
+  NAMED_BOOKS_SOURCE,
+  BOOKS_MOSAIC_SOURCE,
+  ALIASED_MOSAIC_SOURCE,
+];
 
 async function renderRecording(
   hash: string,
@@ -885,40 +972,54 @@ async function renderRecording(
   const requested: string[] = [];
   const combinations = buildRecordingCombinations(fixture.stage, requested);
   renderLists(fixture, combinations);
-  await act(async function settleSummaries(): Promise<void> {
-    await settleLoads();
-  });
   const recording = { requested, combinations };
   return recording;
 }
 
+/** Waits until the stage bar loaded the summaries of the list catalog. */
+async function waitForSummaries(recording: {
+  requested: string[];
+  combinations: CombinationCatalog;
+}): Promise<void> {
+  await act(async function waitForLoads(): Promise<void> {
+    await waitFor(
+      expectSummariesLoaded.bind(
+        undefined,
+        recording.combinations,
+        recording.requested,
+      ),
+    );
+  });
+}
+
 describe("measured ahead", function describeMeasuredAhead(): void {
   it("Shown sandbox: the lists' mod, collection and mosaic files load, but no tile and no tile type", async function loadsSummaries(): Promise<void> {
-    const { requested } = await renderRecording(BOOKS_RUN_HASH);
+    const recording = await renderRecording(BOOKS_RUN_HASH);
 
-    expect(requested).toContain(BOOK_LIST_MOD_SOURCE);
-    expect(requested).toContain(UNTYPED_MOD_SOURCE);
-    expect(requested).toContain(BOOKS_COLLECTION_SOURCE);
-    expect(requested).toContain(NAMED_BOOKS_SOURCE);
-    expect(requested).toContain(BOOKS_MOSAIC_SOURCE);
-    expect(requested).toContain(ALIASED_MOSAIC_SOURCE);
+    await waitForSummaries(recording);
+
+    const requested = recording.requested;
     expect(requested).not.toContain(BOOK_TYPE_SOURCE);
     expect(hasTileRequest(requested)).toBe(false);
   });
 
   it("Refused link: a link with both a collection and a tile requests no list file", async function skipsRefusedLink(): Promise<void> {
-    const { requested } = await renderRecording(
+    const { requested, combinations } = await renderRecording(
       `#/run?mod=${BOOK_LIST_MOD_REFERENCE}&collection=${BOOKS_COLLECTION_REFERENCE}&tile=./fixtures/tiles/books/kallocain.md`,
     );
 
+    // The stage bar starts its loads while it renders, and a load marks its
+    // summary as loading at once: with none marked, none was started.
+    expect(readCombinationSnapshot(combinations).mods).toEqual({});
     expect(requested).toEqual([]);
   });
 
   it("Hovering the mod capsule: the tile type files are requested before the list opens, once", async function measuresOnHover(): Promise<void> {
-    const { requested } = await renderRecording(BOOKS_RUN_HASH);
+    const { requested, combinations } = await renderRecording(BOOKS_RUN_HASH);
 
-    await hoverCapsule("Mod");
-    await hoverCapsule("Mod");
+    hoverCapsule("Mod");
+    hoverCapsule("Mod");
+    await waitForCounts(combinations, MOD_COUNT_KEYS);
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(countRequests(requested, BOOK_TYPE_SOURCE)).toBe(1);
@@ -928,8 +1029,9 @@ describe("measured ahead", function describeMeasuredAhead(): void {
   });
 
   it("Opened after hovering: every mod shows its score at once", async function showsScoresAtOnce(): Promise<void> {
-    await renderRecording(BOOKS_RUN_HASH);
-    await hoverCapsule("Mod");
+    const { combinations } = await renderRecording(BOOKS_RUN_HASH);
+    hoverCapsule("Mod");
+    await waitForCounts(combinations, MOD_COUNT_KEYS);
 
     fireEvent.click(findCapsule("Mod"));
 
@@ -939,10 +1041,11 @@ describe("measured ahead", function describeMeasuredAhead(): void {
   });
 
   it("Focusing the collection capsule: the mod's scores on the collections are measured", async function measuresOnFocus(): Promise<void> {
-    const { requested } = await renderRecording(BOOKS_RUN_HASH);
+    const { requested, combinations } = await renderRecording(BOOKS_RUN_HASH);
 
-    await focusCapsule("Collection");
-    await focusCapsule("Collection");
+    focusCapsule("Collection");
+    focusCapsule("Collection");
+    await waitForCounts(combinations, COLLECTION_COUNT_KEYS);
 
     expect(countRequests(requested, NAMED_BOOK_TILE)).toBe(1);
     expect(countRequests(requested, BOOK_TYPE_SOURCE)).toBe(1);
@@ -951,7 +1054,10 @@ describe("measured ahead", function describeMeasuredAhead(): void {
   it("Hovering the mosaic capsule: the mosaics' scores are measured with their aliases", async function measuresMosaics(): Promise<void> {
     const { requested, combinations } = await renderRecording(BOOKS_RUN_HASH);
 
-    await hoverCapsule("Mosaic");
+    hoverCapsule("Mosaic");
+    await waitForCounts(combinations, [
+      buildMosaicCountKey(ALIASED_MOSAIC_SOURCE),
+    ]);
 
     const counts = readCombinationSnapshot(combinations).counts;
     expect(counts[buildMosaicCountKey(ALIASED_MOSAIC_SOURCE)]).toEqual({
@@ -962,15 +1068,16 @@ describe("measured ahead", function describeMeasuredAhead(): void {
   });
 
   it("Opening the folded capsule's menu measures for all three lists", async function measuresFromFoldedMenu(): Promise<void> {
-    const { requested } = await renderRecording(BOOKS_RUN_HASH);
+    const { requested, combinations } = await renderRecording(BOOKS_RUN_HASH);
 
-    await act(async function openFoldedMenu(): Promise<void> {
-      fireEvent.pointerDown(findCapsule("Combination"), {
-        button: 0,
-        ctrlKey: false,
-      });
-      await settleLoads();
+    fireEvent.pointerDown(findCapsule("Combination"), {
+      button: 0,
+      ctrlKey: false,
     });
+    await waitForCounts(combinations, [
+      ...MOD_COUNT_KEYS,
+      ...COLLECTION_COUNT_KEYS,
+    ]);
 
     expect(countRequests(requested, BOOK_TYPE_SOURCE)).toBe(1);
     expect(countRequests(requested, NAMED_BOOK_TILE)).toBe(1);

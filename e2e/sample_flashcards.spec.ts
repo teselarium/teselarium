@@ -5,8 +5,10 @@ import {
   FLASHCARDS_CARDS_FOLDER_PATH,
   FLASHCARDS_COLLECTION_GLOB,
   FLASHCARDS_COLLECTION_RUN_HASH,
-  FLASHCARDS_MOSAIC_RUN_HASH,
   FLASHCARDS_MOD_REFERENCE,
+  FLASHCARDS_MOSAIC_RUN_HASH,
+  SAMPLE_CHECK_TEST_TIMEOUT,
+  SAMPLE_CHECK_TIMEOUT,
 } from "./sample_mod.ts";
 import { readTokenAs } from "./theme_probes.ts";
 
@@ -143,6 +145,48 @@ async function openSampleDeck(page: Page): Promise<Frame> {
 }
 
 /** Opens the mod on a deck of one sample card. */
+/** The sample's pause after "Show answer", in ms, in which a pointer click on a grade is ignored (`GRADE_CLICK_PAUSE` in its main.js). */
+const GRADE_CLICK_PAUSE_MS = 500;
+
+function readPageTime(): number {
+  return Date.now();
+}
+
+/**
+ * Moves the page's installed clock a second ahead and stops it there: from
+ * then on, only the test moves it. The second keeps the move ahead of the
+ * time the clock reached meanwhile.
+ */
+async function pauseClock(page: Page): Promise<void> {
+  const pageTime = await page.evaluate(readPageTime);
+  await page.clock.pauseAt(pageTime + 1000);
+}
+
+/**
+ * Runs in the flashcards' frame: whether the frame's loader queued the
+ * question's diagram to draw it, read once an `IntersectionObserver` made now
+ * reported the diagram's block. Observers report in the order they were made,
+ * so the loader's has reported the block by then, and it marks a block it
+ * queues as busy.
+ */
+async function readQuestionDiagramQueued(): Promise<boolean> {
+  const code = document.querySelector(
+    '[data-side="question"] pre > code.language-mermaid',
+  );
+  const block = code?.parentElement;
+  if (block === null || block === undefined) {
+    throw new Error("Expected the question side to hold a mermaid block");
+  }
+  await new Promise<void>(function observeBlock(resolve): void {
+    const observer = new IntersectionObserver(function reportOnce(): void {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(block);
+  });
+  return block.hasAttribute("aria-busy");
+}
+
 async function openOneCard(
   page: Page,
   cardFile: string,
@@ -343,15 +387,14 @@ test.describe(
     test("Check mod passes", async function checksSample({
       page,
     }): Promise<void> {
-      // The check runs every case of test.js, each in a fresh frame.
-      test.setTimeout(180000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       const viewer = await openViewer(page);
 
       await viewer.getByRole("button", { name: "Check mod" }).click();
 
       const report = viewer.getByRole("region", { name: "Check report" });
       await expect(report.getByRole("heading")).toContainText("Check passed", {
-        timeout: 170000,
+        timeout: SAMPLE_CHECK_TIMEOUT,
       });
       await expect(report.getByText("No findings.")).toBeVisible();
     });
@@ -603,9 +646,8 @@ test.describe(
       await expect(
         question.getByRole("heading", { name: "Diagrams" }),
       ).toBeVisible();
-      // A diagram in view is drawn in about a second: long enough to see one.
-      await page.waitForTimeout(3000);
 
+      expect(await frame.evaluate(readQuestionDiagramQueued)).toBe(false);
       await expect(
         question.locator("figure[data-mermaid-source] svg"),
       ).toHaveCount(0);
@@ -751,7 +793,9 @@ test.describe(
     test("Double-click on Show answer", async function ignoresSecondClick({
       page,
     }): Promise<void> {
+      await page.clock.install();
       const frame = await startSampleSession(page, "light");
+      await pauseClock(page);
       const showAnswer = frame.getByRole("button", { name: "Show answer" });
       const point = await showAnswer.evaluate(readCenter);
 
@@ -759,17 +803,22 @@ test.describe(
 
       await expect(answerSide(frame)).toBeVisible();
       expect(await frame.evaluate(readButtonTextAt, point)).toBe("Not yet");
-      // The second click lands on the grade under the pointer, within the pause.
-      await page.waitForTimeout(600);
-      await expect(cardPosition(frame)).toHaveText("Card 1 of 8");
+      // The second click landed on the grade under the pointer, within the
+      // pause. After the pause, one click grades: the second card shows, so
+      // the double-click graded nothing.
+      await page.clock.runFor(GRADE_CLICK_PAUSE_MS);
+      await frame.getByRole("button", { name: "Not yet" }).click();
+      await expect(cardPosition(frame)).toHaveText("Card 2 of 8");
     });
 
     test("Click after the pause", async function gradesAfterPause({
       page,
     }): Promise<void> {
+      await page.clock.install();
       const frame = await startSampleSession(page, "light");
+      await pauseClock(page);
       await frame.getByRole("button", { name: "Show answer" }).click();
-      await page.waitForTimeout(600);
+      await page.clock.runFor(GRADE_CLICK_PAUSE_MS);
 
       await frame.getByRole("button", { name: "Not yet" }).click();
 

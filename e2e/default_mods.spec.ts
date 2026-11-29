@@ -453,6 +453,8 @@ test.describe(
       await expect(checkButton).toBeDisabled();
       await expect(viewer.getByRole("status")).toContainText("Checking");
       await expect(checkReport(viewer)).toHaveCount(0);
+      // The mount takes SLOW_MOUNT_MS (3 s) and the check waits 1 s after it,
+      // too close to the config's 5 s on a loaded machine.
       await expect(checkReport(viewer)).toBeVisible({ timeout: 10000 });
       await expect(checkButton).toBeEnabled();
       await expect(viewer.getByRole("status")).toHaveCount(0);
@@ -809,9 +811,10 @@ async function answerNotFound(route: Route): Promise<void> {
 }
 
 /**
- * How long a default mod's check may take, in milliseconds. A check runs
- * each case in a fresh frame, one after another, so it grows with the
- * cases: the tile viewer's take several seconds in a busy run.
+ * How long a default mod's check may take, in milliseconds, longer than the
+ * config's assertion bound. A check runs each case in a fresh frame, one
+ * after another, so it grows with the cases: the tile viewer's take several
+ * seconds in a busy run.
  */
 const DEFAULT_MOD_CHECK_TIMEOUT = 15000;
 

@@ -60,6 +60,7 @@ The app's interface and the layout of the default and sample mods work on a phon
 - Unit tests wait with `vi.waitFor`, `findBy*` or `expect.poll`, never with `setTimeout` or a loop of turns. Code that uses timers is tested with `vi.useFakeTimers()` and files served from memory.
 - E2E tests wait with Playwright's auto-retrying assertions, never with `page.waitForTimeout`. `toPass` retries checks, not actions.
 - Timeouts are set in `playwright.config.ts` and `vite.config.ts`. A test that needs a longer one says why in a comment.
+- A flaky test is skipped until it is fixed: with `test.fixme` in e2e and `it.skip` in unit tests, and `// Flaky: <cause>` on the line before, which says what races and what was seen. A skip that gives its reason in the call, such as `test.skip(browserName === "webkit", "<reason>")`, is a platform limit, not a flake. `src/test/flaky_marks.test.ts` fails a skip that has neither.
 
 ## OpenSpec changes
 

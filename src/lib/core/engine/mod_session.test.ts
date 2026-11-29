@@ -3,9 +3,12 @@ import type { Mock } from "vitest";
 import {
   collectMessages,
   createFakeFrame,
+  listenForClose,
   readModPort,
-  waitForMessages,
+  readReceivedBefore,
+  waitForClose,
 } from "../../../test/fake_frames.ts";
+import type { PortClosing } from "../../../test/fake_frames.ts";
 import { createMemoryStorage } from "../../../test/memory_storage.ts";
 import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
 import {
@@ -79,6 +82,8 @@ interface PlayedSession {
   session: ModSession;
   modPort: MessagePort;
   received: unknown[];
+  /** Whether the channel closed, as `stopModSession` closes it. */
+  closing: PortClosing;
   onIssue: Mock<(issue: ModIssue) => void>;
   onOpenLink: Mock<
     (link: RunLink, options: OpenLinkOptions) => OpenLinkOutcome
@@ -167,6 +172,7 @@ async function playSession(
     session,
     modPort,
     received: collectMessages(modPort),
+    closing: listenForClose(modPort),
     onIssue,
     onOpenLink,
     onRequestAction,
@@ -220,17 +226,26 @@ function sendNotification(
   played.modPort.postMessage({ jsonrpc: "2.0", method, params });
 }
 
-/** Waits until the mod side received `count` messages, for requests that fetch files. */
+function expectReceived(played: PlayedSession, count: number): void {
+  expect(
+    played.received.length,
+    `the messages the mod side received`,
+  ).toBeGreaterThanOrEqual(count);
+}
+
+/** Waits until the mod side received `count` messages. */
 async function waitForReceived(
   played: PlayedSession,
   count: number,
 ): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (played.received.length >= count) {
-      return;
-    }
-    await waitForMessages();
-  }
+  await vi.waitFor(expectReceived.bind(undefined, played, count));
+}
+
+/** What the mod side received before the answer to a later request (see `readReceivedBefore`). */
+function readReceivedBeforeLaterAnswer(
+  played: PlayedSession,
+): Promise<unknown[]> {
+  return readReceivedBefore(played.modPort, played.received);
 }
 
 /** Gives the session one tile whose body holds a formula, and answers its source. */
@@ -394,10 +409,9 @@ describe("connectModSession", function describeConnectModSession(): void {
     const played = await playSession();
 
     sendRequest(played, 7, "storage.get", { key: "selected" });
-    await waitForReceived(played, 1);
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
-    expect(played.received).toEqual([{ jsonrpc: "2.0", id: 7, result: null }]);
+    expect(received).toEqual([{ jsonrpc: "2.0", id: 7, result: null }]);
   });
 
   it("dispatches mods.open to the session's onOpenLink", async function opensLink(): Promise<void> {
@@ -592,10 +606,9 @@ describe("connectModSession", function describeConnectModSession(): void {
     const theme = buildTheme("dark");
 
     pushThemeChanged(played.session, theme);
-    await waitForReceived(played, 1);
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
-    expect(played.received).toEqual([
+    expect(received).toEqual([
       { jsonrpc: "2.0", method: "theme.changed", params: theme },
     ]);
   });
@@ -611,10 +624,9 @@ describe("connectModSession", function describeConnectModSession(): void {
     };
 
     pushCatalogChanged(played.session, catalog);
-    await waitForReceived(played, 1);
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
-    expect(played.received).toEqual([
+    expect(received).toEqual([
       { jsonrpc: "2.0", method: "catalog.changed", params: catalog },
     ]);
   });
@@ -623,10 +635,9 @@ describe("connectModSession", function describeConnectModSession(): void {
     const played = await playSession();
 
     pushLayoutChanged(played.session, "theater");
-    await waitForReceived(played, 1);
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
-    expect(played.received).toEqual([
+    expect(received).toEqual([
       {
         jsonrpc: "2.0",
         method: "layout.changed",
@@ -662,14 +673,14 @@ describe("connectModSession", function describeConnectModSession(): void {
       ...blocked,
       blockedUrl: "https://images.example.net/c.jpg",
     });
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
       level: "warning",
       source: BOOK_LIST_MOD_SOURCE,
       message: `Blocked image request to https://images.example.net. Add it to permissions.show in mod_conf.yaml. ${REDIRECT_HINT}`,
     });
-    expect(played.received).toEqual([]);
+    expect(received).toEqual([]);
   });
 
   it("Tile link that redirects", async function hintsWithTileLinks(): Promise<void> {
@@ -679,7 +690,7 @@ describe("connectModSession", function describeConnectModSession(): void {
       directive: "img-src",
       blockedUrl: "https://cdn.example.org/cover.jpg",
     });
-    await waitForMessages();
+    await readReceivedBeforeLaterAnswer(played);
 
     expect(played.session.hintsTileLinks).toBe(true);
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
@@ -696,7 +707,7 @@ describe("connectModSession", function describeConnectModSession(): void {
       directive: "img-src",
       blockedUrl: "https://images.example.net/cover.jpg",
     });
-    await waitForMessages();
+    await readReceivedBeforeLaterAnswer(played);
 
     expect(played.session.hintsTileLinks).toBe(false);
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
@@ -712,7 +723,7 @@ describe("connectModSession", function describeConnectModSession(): void {
 
     sendNotification(played, "sandbox.blocked", { blockedUrl: 3 });
     sendNotification(played, "sandbox.blocked", "img-src");
-    await waitForMessages();
+    await readReceivedBeforeLaterAnswer(played);
 
     expect(played.onIssue).not.toHaveBeenCalled();
   });
@@ -723,7 +734,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     for (const name of ["alert", "alert", "confirm", "alert", "confirm"]) {
       sendNotification(played, "sandbox.dialogBlocked", { name });
     }
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
     expect(played.onIssue).toHaveBeenCalledTimes(2);
     expect(played.onIssue).toHaveBeenNthCalledWith(1, {
@@ -733,7 +744,7 @@ describe("connectModSession", function describeConnectModSession(): void {
         "alert() is not available in mods. Show the message in the page or in a <dialog> element.",
     });
     expect(played.onIssue.mock.calls[1][0].message).toMatch(/^confirm\(\) /);
-    expect(played.received).toEqual([]);
+    expect(received).toEqual([]);
   });
 
   it("ignores sandbox.dialogBlocked with an unknown name", async function ignoresUnknownDialog(): Promise<void> {
@@ -742,7 +753,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     sendNotification(played, "sandbox.dialogBlocked", { name: "open" });
     sendNotification(played, "sandbox.dialogBlocked", { name: 3 });
     sendNotification(played, "sandbox.dialogBlocked", "alert");
-    await waitForMessages();
+    await readReceivedBeforeLaterAnswer(played);
 
     expect(played.onIssue).not.toHaveBeenCalled();
   });
@@ -751,7 +762,7 @@ describe("connectModSession", function describeConnectModSession(): void {
     const played = await playSession();
 
     sendNotification(played, "sandbox.mountFailed", { message: "map failed" });
-    await waitForMessages();
+    await readReceivedBeforeLaterAnswer(played);
 
     expect(played.onIssue).toHaveBeenCalledExactlyOnceWith({
       level: "error",
@@ -767,11 +778,11 @@ describe("session hooks", function describeSessionHooks(): void {
     const played = await playSession(buildTheme("light"), { onMounted });
 
     sendNotification(played, "sandbox.mounted", {});
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
     expect(onMounted).toHaveBeenCalledOnce();
     expect(played.onIssue).not.toHaveBeenCalled();
-    expect(played.received).toEqual([]);
+    expect(received).toEqual([]);
   });
 
   it("calls onMounted for sandbox.mountFailed after the issue", async function callsOnMountedAfterFailure(): Promise<void> {
@@ -779,7 +790,7 @@ describe("session hooks", function describeSessionHooks(): void {
     const played = await playSession(buildTheme("light"), { onMounted });
 
     sendNotification(played, "sandbox.mountFailed", { message: "map failed" });
-    await waitForMessages();
+    await readReceivedBeforeLaterAnswer(played);
 
     expect(onMounted).toHaveBeenCalledOnce();
     expect(played.onIssue).toHaveBeenCalledOnce();
@@ -915,7 +926,7 @@ describe("test frames", function describeTestFrames(): void {
       status: "fail",
       message: "no books",
     });
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
     expect(onTestReport.mock.calls).toEqual([
       [{ kind: "listed", names: ["lists books"] }],
@@ -924,7 +935,7 @@ describe("test frames", function describeTestFrames(): void {
       [{ kind: "caseFinished", status: "fail", message: "no books" }],
     ]);
     expect(played.onIssue).not.toHaveBeenCalled();
-    expect(played.received).toEqual([]);
+    expect(received).toEqual([]);
   });
 
   it("ignores a test notification of the wrong shape", async function ignoresWrongShape(): Promise<void> {
@@ -936,10 +947,10 @@ describe("test frames", function describeTestFrames(): void {
       method: "ui.confirm",
       value: "yes",
     });
-    await waitForMessages();
+    const received = await readReceivedBeforeLaterAnswer(played);
 
     expect(onTestReport).not.toHaveBeenCalled();
-    expect(played.received).toEqual([]);
+    expect(received).toEqual([]);
   });
 
   it("a session without onTestReport ignores the test notifications", async function ignoresWithoutHook(): Promise<void> {
@@ -978,9 +989,8 @@ describe("stopModSession", function describeStopModSession(): void {
       collections: [],
       mosaics: [],
     });
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await waitForMessages();
-    }
+    // Nothing reaches the mod side once the channel is closed.
+    await waitForClose(played.closing);
 
     expect(played.session.stopped).toBe(true);
     expect(played.received).toEqual([]);
@@ -991,7 +1001,8 @@ describe("stopModSession", function describeStopModSession(): void {
 
     stopModSession(played.session);
     sendNotification(played, "sandbox.mountFailed", { message: "late" });
-    await waitForMessages();
+    // Nothing reaches the session once the channel is closed.
+    await waitForClose(played.closing);
 
     expect(played.onIssue).not.toHaveBeenCalled();
   });

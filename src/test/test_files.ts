@@ -26,6 +26,58 @@ export async function fetchTestFile(
   return testResponse;
 }
 
+/** A file read before a test fakes its clock: its status and its bytes. Frozen. */
+interface MemoryFile {
+  status: number;
+  body: ArrayBuffer;
+}
+
+/** The files `fetchMemoryFile` serves, by URL. */
+export type MemoryFiles = ReadonlyMap<string, MemoryFile>;
+
+/**
+ * Reads each of `urls` with `fetchTestFile`, so a test can fake its clock
+ * afterward and do no real I/O (docs/code_principles.md, "Tests"): its
+ * `fetch` is then `fetchMemoryFile` on the result.
+ */
+export async function readMemoryFiles(
+  urls: readonly string[],
+): Promise<MemoryFiles> {
+  const files = new Map<string, MemoryFile>();
+  for (const url of urls) {
+    const response = await fetchTestFile(url);
+    files.set(url, {
+      status: response.status,
+      body: await response.arrayBuffer(),
+    });
+  }
+  return files;
+}
+
+/**
+ * Serves the test texts and the files `readMemoryFiles` read, without I/O,
+ * and throws for any other URL.
+ */
+export async function fetchMemoryFile(
+  files: MemoryFiles,
+  input: RequestInfo | URL,
+): Promise<Response> {
+  const requestedUrl = readRequestedUrl(input);
+  const testText = testTexts.get(requestedUrl);
+  if (testText !== undefined) {
+    const testResponse = new Response(testText, { status: 200 });
+    return testResponse;
+  }
+  const file = files.get(requestedUrl);
+  if (file === undefined) {
+    throw new Error(
+      `fetchMemoryFile: ${requestedUrl} was not read before the clock was faked. Add it to the URLs the test gives readMemoryFiles.`,
+    );
+  }
+  const response = new Response(file.body.slice(0), { status: file.status });
+  return response;
+}
+
 /** Builds the text of a tile type file from its frontmatter lines. */
 export function buildTypeText(frontmatterLines: string[]): string {
   const typeText = `---\n${frontmatterLines.join("\n")}\n---\n\n# Test type\n`;

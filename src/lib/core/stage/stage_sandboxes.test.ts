@@ -8,7 +8,7 @@ import {
   collectMessages,
   createFakeFrame,
   readModPort,
-  waitForMessages,
+  readReceivedBefore,
 } from "../../../test/fake_frames.ts";
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import type { MemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
@@ -871,10 +871,11 @@ describe("Site consent question", function describeSiteConsentQuestion(): void {
 describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("connects a session and adds its issues to the runtime", async function connectsSession(): Promise<void> {
     const spied = buildServices();
-    const { runtime, modPort } = await startSandbox(
-      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
-      spied,
-    );
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(buildSandbox(BOOK_LIST_MOD_REFERENCE, null), spied);
     spied.onChange.mockClear();
 
     modPort.postMessage({
@@ -882,7 +883,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
       method: "sandbox.mountFailed",
       params: { message: "map failed" },
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, allReceived);
 
     expect(runtime.session).not.toBeNull();
     expect(readIssues(runtime)).toEqual([
@@ -897,7 +898,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
 
   it("passes ui.confirm to onRequestAction with the runtime's id", async function asksWithId(): Promise<void> {
     const spied = buildServices();
-    const { modPort, received } = await startSandbox(
+    const { modPort, received: allReceived } = await startSandbox(
       buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
       spied,
     );
@@ -908,7 +909,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
       method: "ui.confirm",
       params: { message: "Delete?" },
     });
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(spied.onRequestAction).toHaveBeenCalledExactlyOnceWith("sandbox-1", {
       kind: "confirm",
@@ -921,14 +922,15 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
 
   it("Default source", async function notifiesWithModSource(): Promise<void> {
     const spied = buildServices();
-    const { runtime, modPort, received } = await startSandbox(
-      buildSandbox(BOOK_LIST_MOD_REFERENCE, null),
-      spied,
-    );
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(buildSandbox(BOOK_LIST_MOD_REFERENCE, null), spied);
     spied.onChange.mockClear();
 
     sendNotify(modPort, 1, { message: "Saved" });
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(received).toEqual([{ jsonrpc: "2.0", id: 1, result: null }]);
     expect(readSandboxMessages(runtime).at(-1)).toMatchObject({
@@ -944,7 +946,11 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("Mod sends too many", async function capsModMessages(): Promise<void> {
     serveFourBooks();
     const spied = buildServices();
-    const { runtime, modPort } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
@@ -952,7 +958,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
     for (let id = 1; id <= 105; id += 1) {
       sendNotify(modPort, id, { message: `Note ${id}` });
     }
-    await waitForMessages();
+    await readReceivedBefore(modPort, allReceived);
 
     const fromMod = readSandboxMessages(runtime).filter(isFromMod);
     expect(fromMod).toHaveLength(100);
@@ -969,7 +975,11 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
   it("App errors stay", async function keepsTileIssue(): Promise<void> {
     serveFourBooks();
     const spied = buildServices();
-    const { runtime, modPort } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
@@ -979,7 +989,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
     for (let id = 1; id <= 200; id += 1) {
       sendNotify(modPort, id, { message: `Note ${id}`, level: "warning" });
     }
-    await waitForMessages();
+    await readReceivedBefore(modPort, allReceived);
 
     const warnings = readSandboxMessages(runtime).filter(isWarning);
     expect(warnings).toContainEqual(tileIssues[0]);
@@ -997,7 +1007,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
       '        reason: "Opens mods"',
     ]);
     const spied = buildServices();
-    const { modPort, received } = await startSandbox(
+    const { modPort, received: allReceived } = await startSandbox(
       buildSandbox(OPENER_MOD_SOURCE, null),
       spied,
     );
@@ -1008,7 +1018,7 @@ describe("attachSandboxFrame", function describeAttachSandboxFrame(): void {
       method: "mods.open",
       params: { mod: "mod_viewer" },
     });
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(spied.onOpenLink).toHaveBeenCalledExactlyOnceWith(
       "sandbox-1",
@@ -1119,17 +1129,18 @@ describe("Mosaic sandboxes", function describeMosaicSandboxes(): void {
     const spied = buildServices();
     const testFetch = vi.fn<typeof fetch>(fetchTestFile);
     spied.services.fetchOptions = { baseUrl: APP_BASE_URL, fetch: testFetch };
-    const { runtime, received } = await startSandbox(
-      buildMosaicSandbox(ALIASED_MOSAIC_REFERENCE),
-      spied,
-    );
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(buildMosaicSandbox(ALIASED_MOSAIC_REFERENCE), spied);
     testTexts.set(
       NAMED_BOOK_SOURCE,
       (testTexts.get(NAMED_BOOK_SOURCE) ?? "").replace("Kallocain", "Changed"),
     );
 
     await reloadSandboxTiles(runtime, spied.services);
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(received).toHaveLength(1);
     const params = (
@@ -1317,10 +1328,11 @@ describe("Sites sandboxes", function describeSitesSandboxes(): void {
   it("names the sites mosaic file in a blocked image report", async function hintsSitesMosaic(): Promise<void> {
     serveCoversMosaic(SITES_MOSAIC_SOURCE);
     const spied = buildServices();
-    const { runtime, modPort } = await startSandbox(
-      buildSitesSandbox(SITES_MOSAIC_SOURCE),
-      spied,
-    );
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(buildSitesSandbox(SITES_MOSAIC_SOURCE), spied);
 
     modPort.postMessage({
       jsonrpc: "2.0",
@@ -1330,7 +1342,7 @@ describe("Sites sandboxes", function describeSitesSandboxes(): void {
         blockedUrl: "https://images.example.net/a.jpg",
       },
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, allReceived);
 
     const warnings = readSandboxMessages(runtime).filter(isWarning);
     expect(warnings).toHaveLength(1);
@@ -1344,7 +1356,11 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
   it("pushes tiles.changed and replaces the collection issues", async function reloadsTiles(): Promise<void> {
     serveFourBooks();
     const spied = buildServices();
-    const { runtime, received } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
@@ -1355,7 +1371,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     );
 
     await reloadSandboxTiles(runtime, spied.services);
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(readIssues(runtime)).toEqual([]);
     expect(received).toHaveLength(1);
@@ -1371,7 +1387,11 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
   it("Reload done", async function notifiesReload(): Promise<void> {
     serveFourBooks();
     const spied = buildServices();
-    const { runtime, received } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildSandbox(BOOK_LIST_MOD_REFERENCE, FOUR_BOOKS_SOURCE),
       spied,
     );
@@ -1381,7 +1401,7 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     );
 
     await reloadSandboxTiles(runtime, spied.services);
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     const notifications = readNotifications(runtime);
     expect(notifications).toHaveLength(2);
@@ -1437,13 +1457,17 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
   it("Reloaded tiles have their relative paths resolved", async function resolvesReloadedTiles(): Promise<void> {
     serveCoverBook();
     const spied = buildServices();
-    const { runtime, received } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildSandbox(BOOK_LIST_MOD_REFERENCE, COVER_BOOK_COLLECTION_SOURCE),
       spied,
     );
 
     await reloadSandboxTiles(runtime, spied.services);
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(received).toHaveLength(1);
     expect(received[0]).toMatchObject({
@@ -1476,14 +1500,18 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveUntypedMod();
     testTexts.set(LINKED_TILE_SOURCE, buildTypeText(['title: "First"']));
     const spied = buildServices();
-    const { runtime, received } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildTileSandbox(UNTYPED_MOD_SOURCE, LINKED_TILE_SOURCE),
       spied,
     );
     testTexts.set(LINKED_TILE_SOURCE, buildTypeText(['title: "Second"']));
 
     await reloadSandboxTiles(runtime, spied.services);
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(received).toHaveLength(1);
     expect(received[0]).toMatchObject({
@@ -1511,14 +1539,18 @@ describe("reloadSandboxTiles", function describeReloadSandboxTiles(): void {
     serveUntypedMod();
     testTexts.set(LINKED_TILE_SOURCE, buildTypeText(['title: "First"']));
     const spied = buildServices();
-    const { runtime, received } = await startSandbox(
+    const {
+      runtime,
+      modPort,
+      received: allReceived,
+    } = await startSandbox(
       buildTileSandbox(UNTYPED_MOD_SOURCE, LINKED_TILE_SOURCE),
       spied,
     );
     testTexts.delete(LINKED_TILE_SOURCE);
 
     await reloadSandboxTiles(runtime, spied.services);
-    await waitForMessages();
+    const received = await readReceivedBefore(modPort, allReceived);
 
     expect(received).toEqual([]);
     expect(readNotifications(runtime)).toHaveLength(1);

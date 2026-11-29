@@ -46,9 +46,26 @@ function fetchPending(input: RequestInfo | URL): Promise<Response> {
   });
 }
 
-async function answerPendingFetch(pendingFetch: PendingFetch): Promise<void> {
+/** Answers a request with its test file, and gives the response. */
+async function answerPendingFetch(
+  pendingFetch: PendingFetch,
+): Promise<Response> {
   const response = await fetchTestFile(pendingFetch.url);
   pendingFetch.respond(response);
+  return response;
+}
+
+function expectBodiesRead(responses: readonly Response[]): void {
+  for (const [index, response] of responses.entries()) {
+    expect(response.bodyUsed, `the body of answer ${index + 1}`).toBe(true);
+  }
+}
+
+/** Waits until the loader started reading each of `responses`. */
+async function waitForBodiesRead(
+  responses: readonly Response[],
+): Promise<void> {
+  await vi.waitFor(expectBodiesRead.bind(undefined, responses));
 }
 
 function readPendingUrls(): string[] {
@@ -71,12 +88,6 @@ async function answerPendingFetchesInOrder(count: number): Promise<void> {
     await waitForPendingFetches(index + 1);
     await answerPendingFetch(pendingFetches[index]);
   }
-}
-
-function waitForNextTask(): Promise<void> {
-  return new Promise(function scheduleNextTask(resolve: () => void): void {
-    setTimeout(resolve, 0);
-  });
 }
 
 function createTestFetch(): Mock<typeof fetch> {
@@ -747,9 +758,11 @@ describe("loadTileCollection", function describeLoadTileCollection(): void {
       await answerPendingFetch(pendingFetches[0]);
       await waitForPendingFetches(4);
 
-      await answerPendingFetch(pendingFetches[3]);
-      await answerPendingFetch(pendingFetches[2]);
-      await waitForNextTask();
+      const lastAnswers = [
+        await answerPendingFetch(pendingFetches[3]),
+        await answerPendingFetch(pendingFetches[2]),
+      ];
+      await waitForBodiesRead(lastAnswers);
       await answerPendingFetch(pendingFetches[1]);
       const collection = await loading;
 
@@ -769,8 +782,9 @@ describe("loadTileCollection", function describeLoadTileCollection(): void {
       await waitForPendingFetches(1);
       await answerPendingFetch(pendingFetches[0]);
 
+      // The loader starts its tile loads together, so a seventh would have
+      // been requested with the sixth.
       await waitForPendingFetches(7);
-      await waitForNextTask();
 
       expect(readPendingUrls()).toEqual([
         collectionUrl,

@@ -173,8 +173,26 @@ function buildWebServers(run: E2eRun): WebServer[] {
 
 const e2eRun = readE2eRun(process.env.E2E_RUN);
 
+/** The bound of an e2e test, in ms, Playwright's default (docs/code_conventions.md, Tests). */
+const E2E_TEST_TIMEOUT = 30000;
+
+/** The bound of an auto-retrying assertion, in ms, Playwright's default. */
+const E2E_ASSERTION_TIMEOUT = 5000;
+
 export default defineConfig({
   testDir: "e2e",
+  // The browsers that run at once: 40% of the CPUs, below Playwright's 50%,
+  // since each worker runs a browser with its mod frames and the machine also
+  // builds the app.
+  workers: "40%",
+  // The bound of each test. A test that needs more says why.
+  timeout: E2E_TEST_TIMEOUT,
+  // The bound of each `expect` that retries and of `expect.poll`, and of
+  // `toPass`, which has none of its own.
+  expect: {
+    timeout: E2E_ASSERTION_TIMEOUT,
+    toPass: { timeout: E2E_ASSERTION_TIMEOUT },
+  },
   // Each test opens its own page, so the tests of one file can run in
   // different workers, which spreads the long files over the run.
   fullyParallel: true,

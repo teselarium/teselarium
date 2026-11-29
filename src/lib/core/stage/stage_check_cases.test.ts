@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   attachCheckingFrame,
   closeCheckPorts,
@@ -11,7 +19,9 @@ import {
   startCheck,
   startCheckStage,
   waitForReceived,
+  readCheckStageFiles,
 } from "../../../test/check_stages.ts";
+import type { MemoryFiles } from "../../../test/test_files.ts";
 import type {
   CheckStage,
   PlayedCheckFrame,
@@ -32,6 +42,13 @@ import {
   readStageSnapshot,
 } from "./stage_controller.ts";
 
+/** The check stage's files, read before the tests fake the clock. */
+let checkFiles: MemoryFiles;
+
+beforeAll(async function readCheckFiles(): Promise<void> {
+  checkFiles = await readCheckStageFiles();
+});
+
 beforeEach(function useFakeTimers(): void {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 });
@@ -51,7 +68,7 @@ interface CaseCheck {
 /** Checks the tested mod up to the frame of its first case, whose list reported `names`. */
 async function startCaseCheck(names: string[]): Promise<CaseCheck> {
   serveTestedMod();
-  const checkStage = await startCheckStage();
+  const checkStage = await startCheckStage(checkFiles);
   const reporting = startCheck(checkStage, {
     source: TESTED_MOD_SOURCE,
     collection: null,
@@ -472,7 +489,7 @@ describe("Case limits", function describeCaseLimits(): void {
 
   it("ends the check with a test error when the list frame never reports", async function failsSilentList(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const reporting = startCheck(checkStage, {
       source: TESTED_MOD_SOURCE,
       collection: null,

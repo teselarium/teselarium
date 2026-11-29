@@ -1,7 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { THEME_FRAME_STYLES } from "../../lib/core/theme/index.ts";
-import { waitForMessages } from "../../test/fake_frames.ts";
 import { FIXTURES_BASE_URL } from "../../test/app_files.ts";
 import { fetchTestFile, testTexts } from "../../test/test_files.ts";
 import { MarkdownPage } from "./MarkdownPage.tsx";
@@ -29,10 +28,16 @@ function readShadowRoot(container: HTMLElement): ShadowRoot {
   return host.shadowRoot;
 }
 
-async function waitForLoad(): Promise<void> {
-  await act(async function settleFetch(): Promise<void> {
-    await waitForMessages();
-  });
+function expectPageShown(container: HTMLElement): void {
+  const shown =
+    readShadowRoot(container).querySelector(".page-body") ??
+    screen.queryByRole("alert");
+  expect(shown, "the page or its error").not.toBeNull();
+}
+
+/** Waits until the page shows its file, or the error that it could not be loaded. */
+async function waitForLoad(container: HTMLElement): Promise<void> {
+  await waitFor(expectPageShown.bind(undefined, container));
 }
 
 /** Pending answers of a held fetch, by URL. */
@@ -54,8 +59,15 @@ function heldFetch(
   return new Promise(holdRequest.bind(undefined, answers, String(input)));
 }
 
-function answerHeld(answers: HeldAnswers, url: string, text: string): void {
-  answers.get(url)?.(new Response(text, { status: 200 }));
+/** Answers the held request for `url` with `text`, and gives the response. */
+function answerHeld(answers: HeldAnswers, url: string, text: string): Response {
+  const response = new Response(text, { status: 200 });
+  answers.get(url)?.(response);
+  return response;
+}
+
+function expectBodyRead(response: Response): void {
+  expect(response.bodyUsed, "the page read the late answer").toBe(true);
 }
 
 describe("MarkdownPage", function describeMarkdownPage(): void {
@@ -68,7 +80,7 @@ describe("MarkdownPage", function describeMarkdownPage(): void {
       />,
     );
 
-    await waitForLoad();
+    await waitForLoad(container);
 
     const shadowRoot = readShadowRoot(container);
     expect(shadowRoot.querySelector("h1")?.textContent).toBe("Guides");
@@ -88,7 +100,7 @@ describe("MarkdownPage", function describeMarkdownPage(): void {
       />,
     );
 
-    await waitForLoad();
+    await waitForLoad(container);
 
     const body = readShadowRoot(container).querySelector(".page-body");
     expect(body?.textContent).toContain("Guides");
@@ -102,11 +114,11 @@ describe("MarkdownPage", function describeMarkdownPage(): void {
       section: "guides",
       url: `${FIXTURES_BASE_URL}pages/guides/missing.md`,
     };
-    render(
+    const { container } = render(
       <MarkdownPage file={missing} fetchOptions={{ fetch: fetchTestFile }} />,
     );
 
-    await waitForLoad();
+    await waitForLoad(container);
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(missing.url);
@@ -123,12 +135,12 @@ describe("MarkdownPage", function describeMarkdownPage(): void {
     );
     rerender(<MarkdownPage file={ABOUT_INDEX} fetchOptions={fetchOptions} />);
 
-    await act(async function answerBoth(): Promise<void> {
-      answerHeld(answers, ABOUT_INDEX.url, "# About");
-      await waitForMessages();
-      answerHeld(answers, GUIDES_INDEX.url, "# Guides");
-      await waitForMessages();
-    });
+    answerHeld(answers, ABOUT_INDEX.url, "# About");
+    await waitForLoad(container);
+    const lateAnswer = answerHeld(answers, GUIDES_INDEX.url, "# Guides");
+    // The page settles in the turn it reads the answer's body, and the wait
+    // checks on later turns, so the late page would be shown by then.
+    await vi.waitFor(expectBodyRead.bind(undefined, lateAnswer));
 
     expect(readShadowRoot(container).querySelector("h1")?.textContent).toBe(
       "About",

@@ -335,6 +335,52 @@ function scrollToDiagramBlock(): void {
     ?.scrollIntoView();
 }
 
+/**
+ * Runs in the probe's frame: how many of the body's diagram blocks the
+ * frame's loader queued to draw, read once an `IntersectionObserver` made now
+ * reported them all. Observers report in the order they were made, so the
+ * loader's has reported the blocks by then, and it marks a block it queues
+ * as busy. Only a queued block is ever drawn.
+ */
+async function countQueuedBlocks(): Promise<number> {
+  const body = (globalThis as unknown as DiagramGlobal).diagramBody;
+  const blocks = body.querySelectorAll(
+    "pre:has(> code.language-mermaid), figure[data-mermaid-source]",
+  );
+  if (blocks.length === 0) {
+    throw new Error("Expected the body to hold a diagram block");
+  }
+  await new Promise<void>(function observeBlocks(resolve): void {
+    const observer = new IntersectionObserver(function reportOnce(): void {
+      observer.disconnect();
+      resolve();
+    });
+    for (const block of blocks) {
+      observer.observe(block);
+    }
+  });
+  let queued = 0;
+  for (const block of blocks) {
+    if (block.hasAttribute("aria-busy")) {
+      queued += 1;
+    }
+  }
+  return queued;
+}
+
+/** Waits until the body rendered, then gives how many of its diagram blocks the loader queued (see `countQueuedBlocks`). */
+async function readQueuedBlocks(frame: Frame): Promise<number> {
+  await expect
+    .poll(listLoggedEventsOf.bind(undefined, frame))
+    .toContain("tes-rendered");
+  const queued = await frame.evaluate(countQueuedBlocks);
+  return queued;
+}
+
+function listLoggedEventsOf(frame: Frame): Promise<string[]> {
+  return frame.evaluate(listLoggedEvents);
+}
+
 /** Runs in the probe's frame: resolves after two paints and `delayMs`, so a queued diagram would have started. */
 async function waitForQuietFrame(delayMs: number): Promise<void> {
   function waitForPaint(resolve: (time: number) => void): void {
@@ -460,7 +506,7 @@ test.describe(
       const chunkRequests = collectMermaidChunkRequests(page);
 
       await frame.evaluate(showDiagramBody, { index: BELOW_FOLD_INDEX });
-      await frame.evaluate(waitForQuietFrame, 500);
+      expect(await readQueuedBlocks(frame)).toBe(0);
 
       expect(chunkRequests).toEqual([]);
       expect(await frame.evaluate(readMermaidType)).toBe("undefined");
@@ -540,7 +586,7 @@ test.describe(
       const frame = await openDiagramProbe(page);
 
       await frame.evaluate(showDiagramBody, { index: BELOW_FOLD_INDEX });
-      await frame.evaluate(waitForQuietFrame, 500);
+      expect(await readQueuedBlocks(frame)).toBe(0);
 
       expect(await frame.evaluate(readCodeBlocks)).toHaveLength(1);
       expect(await frame.evaluate(readBusyLog)).toEqual([]);
@@ -550,7 +596,7 @@ test.describe(
         index: FLOWCHART_INDEX,
         diagrams: "source",
       });
-      await frame.evaluate(waitForQuietFrame, 500);
+      expect(await readQueuedBlocks(frame)).toBe(0);
 
       expect(await frame.evaluate(readCodeBlocks)).toHaveLength(1);
       expect(await frame.evaluate(readBusyLog)).toEqual([]);
@@ -683,7 +729,7 @@ test.describe(
         index: FLOWCHART_INDEX,
         diagrams: "source",
       });
-      await frame.evaluate(waitForQuietFrame, 500);
+      expect(await readQueuedBlocks(frame)).toBe(0);
 
       expect(await frame.evaluate(readCodeBlocks)).toEqual([
         "flowchart LR\n  Tile --> Mod\n",

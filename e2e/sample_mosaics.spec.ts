@@ -6,7 +6,11 @@ import {
   routeCovers,
   routeImages,
 } from "./mod_routes.ts";
-import { routeNpmFiles } from "./sample_mod.ts";
+import {
+  routeNpmFiles,
+  SAMPLE_CHECK_TEST_TIMEOUT,
+  SAMPLE_CHECK_TIMEOUT,
+} from "./sample_mod.ts";
 
 // The shipped sample mosaics (public/samples/mosaics/): what each one opens,
 // and that each passes its check. The covers and portraits are answered
@@ -44,9 +48,6 @@ const LAUREATE_MARKER_NAMES = [
   "Ukraine, 1 tile",
   "United States, 2 tiles",
 ];
-
-/** How long a sample mosaic's check may take: it runs every case of its mod's test file, each in a fresh frame. */
-const SAMPLE_CHECK_TIMEOUT = 170000;
 
 function buildMosaicRunLink(mosaic: string): string {
   const link = `/#/run?mosaic=${mosaic}`;
@@ -319,7 +320,7 @@ test.describe(
     test("Check the laureates' map", async function checksMapMosaic({
       page,
     }): Promise<void> {
-      test.setTimeout(SAMPLE_CHECK_TIMEOUT + 10000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       await routeNpmFiles(page);
       await routeSampleImages(page);
 
@@ -331,7 +332,7 @@ test.describe(
     test("Check the books", async function checksBooksMosaic({
       page,
     }): Promise<void> {
-      test.setTimeout(SAMPLE_CHECK_TIMEOUT + 10000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       await routeSampleImages(page);
 
       const report = await checkSampleMosaic(page, BOOKS_MOSAIC_REFERENCE);

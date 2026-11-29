@@ -3,6 +3,16 @@ import type { Page, Route } from "@playwright/test";
 import { buildPassedResults } from "./mod_routes.ts";
 import type { CheckTestResult } from "./mod_routes.ts";
 
+/**
+ * How long a sample's check may take, in ms: it runs every case of the
+ * sample's test file, each in a fresh frame, one after another, so it lasts
+ * far longer than the assertion bound of playwright.config.ts.
+ */
+export const SAMPLE_CHECK_TIMEOUT = 170000;
+
+/** The bound of a test that checks a sample: its check, and 10 s to open the viewer and read the report. */
+export const SAMPLE_CHECK_TEST_TIMEOUT = SAMPLE_CHECK_TIMEOUT + 10000;
+
 /** `/samples/mods`: the folder of the shipped sample mods on the app's server. */
 const SAMPLE_MODS_PATH = "/samples/mods";
 

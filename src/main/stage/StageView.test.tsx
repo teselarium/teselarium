@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/vendor/shadcn/ui/tooltip.tsx";
@@ -15,6 +22,7 @@ import {
   collectMessages,
   createFakeFrame,
   readModPort,
+  readReceivedBefore,
   waitForMessages,
 } from "../../test/fake_frames.ts";
 import {
@@ -132,7 +140,6 @@ async function answerQuestion(buttonName: string): Promise<void> {
   const dialog = screen.getByRole("dialog", { name: "Other API" });
   await act(async function answer(): Promise<void> {
     fireEvent.click(within(dialog).getByRole("button", { name: buttonName }));
-    await Promise.resolve();
   });
 }
 
@@ -143,16 +150,18 @@ async function openFromVisible(stage: Stage, openerId: string): Promise<void> {
   });
 }
 
+function readFirstCheck(stage: Stage): CheckSnapshot {
+  const entry = readStageSnapshot(stage).checks[0];
+  if (entry === undefined) {
+    throw new Error("Expected the stage to list a check");
+  }
+  return entry;
+}
+
 /** Waits until the stage lists a check, after its bundle check. */
 async function waitForCheck(stage: Stage): Promise<CheckSnapshot> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const entry = readStageSnapshot(stage).checks[0];
-    if (entry !== undefined) {
-      return entry;
-    }
-    await act(waitForMessages);
-  }
-  throw new Error("Expected the stage to list a check");
+  const entry = await waitFor(readFirstCheck.bind(undefined, stage));
+  return entry;
 }
 
 /** Opens the "More actions" menu with the keyboard. */
@@ -352,7 +361,6 @@ describe("fullscreen", function describeFullscreen(): void {
 
       await act(async function pressFullscreen(): Promise<void> {
         fireEvent.click(fullscreenButton());
-        await Promise.resolve();
       });
 
       const frame = screen.getByTitle("Book List");
@@ -373,8 +381,6 @@ describe("fullscreen", function describeFullscreen(): void {
 
       await act(async function pressFullscreen(): Promise<void> {
         fireEvent.click(fullscreenButton());
-        await Promise.resolve();
-        await Promise.resolve();
       });
 
       expect(findLevelButton("Warnings")).toHaveAccessibleName(
@@ -578,23 +584,18 @@ describe("StageView", function describeStageView(): void {
     const received = collectMessages(modPort);
     renderStageView(stage);
 
-    await act(async function askUser(): Promise<void> {
-      modPort.postMessage({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "ui.confirm",
-        params: { message: "Delete this list?", confirmLabel: "Delete" },
-      });
-      await waitForMessages();
+    modPort.postMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "ui.confirm",
+      params: { message: "Delete this list?", confirmLabel: "Delete" },
     });
-    const dialog = screen.getByRole("dialog", { name: "Book List" });
+    const dialog = await screen.findByRole("dialog", { name: "Book List" });
     expect(dialog).toHaveTextContent("Delete this list?");
     expect(dialog).toHaveTextContent(BOOK_LIST_MOD_SOURCE);
-    await act(async function confirm(): Promise<void> {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-      await waitForMessages();
-    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
+    await waitFor(expectReceivedCount.bind(undefined, received, 1));
     expect(received).toEqual([{ jsonrpc: "2.0", id: 1, result: true }]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -664,7 +665,6 @@ describe("StageView", function describeStageView(): void {
     const cancelEvent = new Event("cancel", { cancelable: true });
     await act(async function pressEscape(): Promise<void> {
       fireEvent(dialog, cancelEvent);
-      await Promise.resolve();
     });
 
     expect(cancelEvent.defaultPrevented).toBe(true);
@@ -778,8 +778,6 @@ describe("StageView", function describeStageView(): void {
     openMoreActions();
     await act(async function chooseCopy(): Promise<void> {
       fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" }));
-      await Promise.resolve();
-      await Promise.resolve();
     });
 
     expect(stageBar.querySelector("[aria-live=polite]")).toHaveTextContent(
@@ -1005,6 +1003,7 @@ async function reportBlockedImageAndFailure(
   modPort: MessagePort,
 ): Promise<void> {
   await act(async function reportIssues(): Promise<void> {
+    const received = collectMessages(modPort);
     postNotification(modPort, "sandbox.blocked", {
       blockedUrl: "https://images.example.net/a.jpg",
       directive: "img-src",
@@ -1012,7 +1011,7 @@ async function reportBlockedImageAndFailure(
     postNotification(modPort, "sandbox.mountFailed", {
       message: "map failed",
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, received);
   });
 }
 
@@ -1027,16 +1026,27 @@ function appendFrame(): HTMLIFrameElement {
 /**
  * Moves the focus to `frame` as a click in it does in Firefox: the window's
  * blur comes first, while the focus is still in the app, and the frame gets
- * the focus afterwards. Then waits for the stage bar's check and for Radix's
- * focus on close.
+ * the focus afterwards. Then waits until the stage bar's check closed what
+ * was open, and the focus stayed in the frame.
  */
 async function moveFocusToFrame(frame: HTMLIFrameElement): Promise<void> {
-  await act(async function focusFrame(): Promise<void> {
-    fireEvent.blur(window);
-    frame.focus();
-    await waitForMessages();
-    await waitForMessages();
-  });
+  fireEvent.blur(window);
+  frame.focus();
+  await waitFor(expectClosedOverFrame.bind(undefined, frame));
+}
+
+function expectClosedOverFrame(frame: HTMLIFrameElement): void {
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(document.activeElement).toBe(frame);
+}
+
+function expectReceivedCount(
+  received: readonly unknown[],
+  count: number,
+): void {
+  expect(received).toHaveLength(count);
 }
 
 /** Has the mod report an image blocked at `host`, a warning. */
@@ -1045,11 +1055,12 @@ async function reportBlockedImage(
   host: string,
 ): Promise<void> {
   await act(async function reportIssue(): Promise<void> {
+    const received = collectMessages(modPort);
     postNotification(modPort, "sandbox.blocked", {
       blockedUrl: `${host}/a.jpg`,
       directive: "img-src",
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, received);
   });
 }
 
@@ -1067,7 +1078,6 @@ function findLevelButton(label: string): HTMLElement {
 async function openLevel(label: string): Promise<void> {
   await act(async function clickLevel(): Promise<void> {
     fireEvent.click(findLevelButton(label));
-    await Promise.resolve();
   });
 }
 
@@ -1150,11 +1160,9 @@ describe("CheckFrame", function describeCheckFrame(): void {
     expect(checkFrame?.closest("[data-sandbox-id]")).toBeNull();
     expect(checkFrame?.hidden).toBe(false);
 
-    await act(async function endCheck(): Promise<void> {
-      checkFrameLoadedAgain(stage, check.id, check.key);
-      await waitForMessages();
-    });
+    checkFrameLoadedAgain(stage, check.id, check.key);
 
+    await waitFor(expectReceivedCount.bind(undefined, received, 1));
     expect(container.querySelector("iframe[data-check-id]")).toBeNull();
     expect(received).toMatchObject([
       { id: 1, result: { status: "fail", mountChecked: true } },

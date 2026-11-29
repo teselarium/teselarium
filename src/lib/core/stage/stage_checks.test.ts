@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   attachCheckingFrame,
   closeCheckPorts,
@@ -13,8 +21,11 @@ import {
   startCheckStage,
   trackCheckPort,
   waitForCheckEntry,
+  waitForHandled,
   waitForReceived,
+  readCheckStageFiles,
 } from "../../../test/check_stages.ts";
+import type { MemoryFiles } from "../../../test/test_files.ts";
 import type {
   CheckStage,
   PlayedCheckFrame,
@@ -23,7 +34,6 @@ import {
   collectMessages,
   createFakeFrame,
   readModPort,
-  waitForMessages,
 } from "../../../test/fake_frames.ts";
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
 import { FIXTURES_BASE_URL } from "../../../test/app_files.ts";
@@ -115,6 +125,13 @@ function listGrantedHosts(context: ModContext): string[] {
 /** A fixture mod on the app's origin with `open` for `"*"`, so its `mods.open` reaches the stage. */
 const OPENING_MOD_SOURCE = `${FIXTURES_BASE_URL}mods/opening/mod_conf.yaml`;
 
+/** The check stage's files, read before the tests fake the clock. */
+let checkFiles: MemoryFiles;
+
+beforeAll(async function readCheckFiles(): Promise<void> {
+  checkFiles = await readCheckStageFiles();
+});
+
 beforeEach(function useFakeTimers(): void {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 });
@@ -161,9 +178,17 @@ function markReported(reported: { done: boolean }): void {
   reported.done = true;
 }
 
+function expectAnswered(received: readonly unknown[]): void {
+  expect(received.length, "the answer to the requester").toBeGreaterThan(0);
+}
+
+function expectNoCheckFrames(checkStage: CheckStage): void {
+  expect(readStageSnapshot(checkStage.stage).checks).toEqual([]);
+}
+
 describe("Check a mod", function describeCheckMod(): void {
   it("Check a passing mod", async function checksSampleMod(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -189,7 +214,7 @@ describe("Check a mod", function describeCheckMod(): void {
 
   it("Check a foreign mod without decisions", async function checksForeignMod(): Promise<void> {
     serveProbeMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: PROBE_MOD_SOURCE,
@@ -210,6 +235,7 @@ describe("Check a mod", function describeCheckMod(): void {
   it("Check a foreign mod with a remembered allow", async function checksRememberedAllow(): Promise<void> {
     serveProbeMod();
     const checkStage = await startCheckStage(
+      checkFiles,
       createMemorySiteDecisions([
         buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
       ]),
@@ -233,7 +259,7 @@ describe("Check a mod", function describeCheckMod(): void {
 
   it("Check with another collection", async function checksWithCollection(): Promise<void> {
     serveTwoBooks();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     checkStage.fetchSpy.mockClear();
 
     const reporting = startCheck(checkStage, {
@@ -255,7 +281,7 @@ describe("Check a mod", function describeCheckMod(): void {
 
   it("Mod without a sample collection", async function checksWithoutCollection(): Promise<void> {
     serveUntypedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     checkStage.fetchSpy.mockClear();
 
     const reporting = startCheck(checkStage, {
@@ -275,7 +301,7 @@ describe("Check a mod", function describeCheckMod(): void {
   });
 
   it("goes through the requester's mods.check", async function checksThroughSession(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const requesterFrame = createFakeFrame();
     attachFrame(
       checkStage.stage,
@@ -294,7 +320,7 @@ describe("Check a mod", function describeCheckMod(): void {
     });
     const checkFrame = await attachCheckingFrame(checkStage);
     await finishMount(checkFrame);
-    await waitForMessages();
+    await vi.waitFor(expectAnswered.bind(undefined, requesterReceived));
 
     expect(requesterReceived).toEqual([
       {
@@ -314,7 +340,7 @@ describe("Check a mod", function describeCheckMod(): void {
   });
 
   it("refuses a requester that is not the visible sandbox", async function refusesHiddenRequester(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = checkStageMod(checkStage.stage, "sandbox-hidden", {
       source: BOOK_LIST_MOD_SOURCE,
@@ -328,7 +354,7 @@ describe("Check a mod", function describeCheckMod(): void {
 describe("Mount check", function describeMountCheck(): void {
   it("Bundle error skips the mount", async function skipsMount(): Promise<void> {
     serveMissingTypeMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const checkCounts: number[] = [];
     checkStage.stage.listeners.add(
       recordCheckCount.bind(undefined, checkStage.stage, checkCounts),
@@ -347,7 +373,7 @@ describe("Mount check", function describeMountCheck(): void {
 
   it("Mount check gets the resolved tiles", async function givesResolvedTiles(): Promise<void> {
     serveCoverBook();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -364,7 +390,7 @@ describe("Mount check", function describeMountCheck(): void {
   });
 
   it("Frame removed after the check", async function removesCheckEntry(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -385,7 +411,7 @@ describe("Mount check", function describeMountCheck(): void {
 describe("Media linked by tiles", function describeCheckTileLinks(): void {
   it("gives the check frame the policy with the tile links", async function givesTileLinkPolicy(): Promise<void> {
     serveUntypedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: UNTYPED_MOD_SOURCE,
@@ -403,7 +429,7 @@ describe("Media linked by tiles", function describeCheckTileLinks(): void {
 
   it("gives the check frame no tile links with the setting off", async function omitsTileLinkPolicy(): Promise<void> {
     serveUntypedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     changeStageTileLinkedMedia(checkStage.stage, false);
 
     const reporting = startCheck(checkStage, {
@@ -424,7 +450,7 @@ describe("Media linked by tiles", function describeCheckTileLinks(): void {
 
 describe("What the mount check records", function describeMountRecords(): void {
   it("Mount throws", async function recordsMountFailure(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -434,7 +460,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     sendNotification(checkFrame, "sandbox.mountFailed", {
       message: "map failed",
     });
-    await waitForMessages();
+    await waitForHandled(checkFrame);
     await vi.advanceTimersByTimeAsync(CHECK_SETTLE_MS);
     const report = await reporting;
 
@@ -449,7 +475,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("Unknown method", async function recordsUnknownMethod(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -469,7 +495,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("Mod notifies an error while mounting", async function recordsErrorNotification(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -501,7 +527,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("records a warning notification at its level and source", async function recordsWarningNotification(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -529,7 +555,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("Info notification is not a finding", async function ignoresInfoNotification(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -551,7 +577,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("The check adds nothing to the stage bar", async function keepsStageBar(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const before = readStageSnapshot(checkStage.stage).sandboxes[0].messages;
 
     const reporting = startCheck(checkStage, {
@@ -574,7 +600,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("records bad params and a message that is not a request", async function recordsBadRequests(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -595,7 +621,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("Blocked image", async function recordsBlockedImage(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -620,7 +646,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("Mount never finishes", async function failsSlowMount(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const reported = { done: false };
 
     const reporting = startCheck(checkStage, {
@@ -648,7 +674,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("waits 1 second after mount and records a request sent within it", async function recordsDuringSettle(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const reported = { done: false };
 
     const reporting = startCheck(checkStage, {
@@ -658,7 +684,7 @@ describe("What the mount check records", function describeMountRecords(): void {
     void reporting.then(markReported.bind(undefined, reported));
     const checkFrame = await attachCheckingFrame(checkStage);
     sendNotification(checkFrame, "sandbox.mounted", {});
-    await waitForMessages();
+    await waitForHandled(checkFrame);
     await vi.advanceTimersByTimeAsync(CHECK_SETTLE_MS / 2);
     sendRequest(checkFrame, 1, "tiles.delete", {});
     await waitForReceived(checkFrame, 1);
@@ -672,7 +698,7 @@ describe("What the mount check records", function describeMountRecords(): void {
   });
 
   it("records a frame that loads again as a stopped mod", async function recordsLeftPage(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -699,7 +725,7 @@ describe("What the mount check records", function describeMountRecords(): void {
 
 describe("Check frame keys", function describeCheckFrameKeys(): void {
   it("ignores a frame whose key is not the check's frame", async function ignoresStaleKey(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -725,7 +751,7 @@ describe("Check frame keys", function describeCheckFrameKeys(): void {
   });
 
   it("ignores a second attach of the same frame", async function ignoresSecondAttach(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -748,7 +774,7 @@ describe("Check frame keys", function describeCheckFrameKeys(): void {
 
 describe("Requests that need the user", function describeUserRequests(): void {
   it("Mod asks for a confirmation while mounting", async function answersConfirm(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -776,7 +802,7 @@ describe("Requests that need the user", function describeUserRequests(): void {
 
   it("answers links.open and files.save false, and refuses mods.open, mods.check, mosaics.open and mosaics.check", async function answersUserRequests(): Promise<void> {
     serveOpeningMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const sandboxCount = readStageSnapshot(checkStage.stage).sandboxes.length;
 
     const reporting = startCheck(checkStage, {
@@ -835,7 +861,7 @@ describe("Requests that need the user", function describeUserRequests(): void {
 
 describe("Throwaway storage slot", function describeThrowawaySlot(): void {
   it("Real slot untouched", async function keepsRealSlot(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const realSlot = {
       mod: BOOK_LIST_MOD_SOURCE,
       context: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
@@ -871,7 +897,7 @@ describe("Throwaway storage slot", function describeThrowawaySlot(): void {
 
 describe("A check leaves the stage unchanged", function describeStageUnchanged(): void {
   it("Viewer stays visible", async function keepsViewerVisible(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
     const before = readStageSnapshot(checkStage.stage);
     const historyBefore = structuredClone(checkStage.history.entries);
 
@@ -883,7 +909,7 @@ describe("A check leaves the stage unchanged", function describeStageUnchanged()
     sendNotification(checkFrame, "sandbox.mountFailed", {
       message: "map failed",
     });
-    await waitForMessages();
+    await waitForHandled(checkFrame);
     const during = readStageSnapshot(checkStage.stage);
     await vi.advanceTimersByTimeAsync(CHECK_SETTLE_MS);
     await reporting;
@@ -898,7 +924,7 @@ describe("A check leaves the stage unchanged", function describeStageUnchanged()
   });
 
   it("closing the requester ends its checks", async function endsChecksOfClosedRequester(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -914,7 +940,7 @@ describe("A check leaves the stage unchanged", function describeStageUnchanged()
   });
 
   it("mounts nothing when the requester closed during the bundle check", async function skipsMountForClosedRequester(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -970,7 +996,7 @@ async function failListing(
 
 describe("Tests run in the check", function describeTestsInCheck(): void {
   it("Mod without tests", async function checksModWithoutTests(): Promise<void> {
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: BOOK_LIST_MOD_SOURCE,
@@ -988,14 +1014,14 @@ describe("Tests run in the check", function describeTestsInCheck(): void {
 
   it("Mount error skips the tests", async function skipsTestsAfterMountError(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const checkFrame = await attachCheckingFrame(checkStage);
     sendNotification(checkFrame, "sandbox.mountFailed", {
       message: "map failed",
     });
-    await waitForMessages();
+    await waitForHandled(checkFrame);
     await vi.advanceTimersByTimeAsync(CHECK_SETTLE_MS);
     const report = await reporting;
 
@@ -1010,7 +1036,7 @@ describe("Tests run in the check", function describeTestsInCheck(): void {
 
   it("fetches the test file only after the mount check", async function fetchesTestsAfterMount(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const mountFrame = await attachCheckingFrame(checkStage);
@@ -1030,7 +1056,7 @@ describe("Tests run in the check", function describeTestsInCheck(): void {
 
   it("Missing test file", async function reportsMissingTestFile(): Promise<void> {
     serveTestedMod(null);
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -1052,17 +1078,16 @@ describe("Tests run in the check", function describeTestsInCheck(): void {
 
   it("closing the requester during the tests ends the check", async function endsTestsOfClosedRequester(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const caseFrame = await startCases(checkStage, ["first", "second"]);
     closeSandbox(checkStage.stage, checkStage.requesterId);
     const report = await reporting;
-    await waitForMessages();
+    await vi.waitFor(expectNoCheckFrames.bind(undefined, checkStage));
 
     expect(caseFrame.test?.caseName).toBe("first");
     expect(report.tests).toEqual([]);
-    expect(readStageSnapshot(checkStage.stage).checks).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
 });
@@ -1070,7 +1095,7 @@ describe("Tests run in the check", function describeTestsInCheck(): void {
 describe("Test file format", function describeTestFileFormat(): void {
   it("Syntax error", async function reportsSyntaxError(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const report = await failListing(checkStage, "Unexpected token '}'");
 
@@ -1089,7 +1114,7 @@ describe("Test file format", function describeTestFileFormat(): void {
 
   it("Repeated name", async function reportsRepeatedName(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const report = await failListing(
       checkStage,
@@ -1103,7 +1128,7 @@ describe("Test file format", function describeTestFileFormat(): void {
 
   it("No case", async function reportsNoCase(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const report = await failListing(
       checkStage,
@@ -1118,7 +1143,7 @@ describe("Test file format", function describeTestFileFormat(): void {
 
   it("treats an empty list of names as no case", async function reportsEmptyList(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const mountFrame = await attachCheckingFrame(checkStage);
@@ -1137,7 +1162,7 @@ describe("Test file format", function describeTestFileFormat(): void {
 describe("Case results", function describeCaseResults(): void {
   it("One case fails", async function runsEveryCase(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const firstFrame = await startCases(checkStage, [
@@ -1171,7 +1196,7 @@ describe("Case results", function describeCaseResults(): void {
 
   it("Failed case", async function failsReport(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const caseFrame = await startCases(checkStage, ["lists books"]);
@@ -1187,7 +1212,7 @@ describe("Case results", function describeCaseResults(): void {
 
   it("Failed case in the findings", async function recordsFailedCase(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const caseFrame = await startCases(checkStage, ["lists books"]);
@@ -1206,7 +1231,7 @@ describe("Case results", function describeCaseResults(): void {
 
   it("Passing case", async function passesReport(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const caseFrame = await startCases(checkStage, ["lists books"]);
@@ -1226,7 +1251,7 @@ describe("Case results", function describeCaseResults(): void {
 
   it("fails a case whose name the test file no longer registers", async function failsMissingCase(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const caseFrame = await startCases(checkStage, ["random case"]);
@@ -1244,7 +1269,7 @@ describe("Case results", function describeCaseResults(): void {
 describe("Each case in a fresh frame", function describeFreshFrames(): void {
   it("Cases do not share storage", async function isolatesStorage(): Promise<void> {
     serveTestedMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startTestedCheck(checkStage);
     const firstFrame = await startCases(checkStage, ["stores", "reads"]);
@@ -1270,7 +1295,7 @@ describe("Each case in a fresh frame", function describeFreshFrames(): void {
 describe("Checks with a mosaic", function describeMosaicChecks(): void {
   it("Check with the default mosaic", async function checksWithDefaultMosaic(): Promise<void> {
     serveMosaicMod();
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, {
       source: MOSAIC_MOD_SOURCE,
@@ -1299,7 +1324,7 @@ describe("Checks with a mosaic", function describeMosaicChecks(): void {
       `mod: "${MOSAIC_MOD_SOURCE}"`,
       ...MOSAIC_LINES,
     ]);
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, { mosaic: FOREIGN_MOSAIC_SOURCE });
     const checkFrame = await attachCheckingFrame(checkStage);
@@ -1322,6 +1347,7 @@ describe("Checks with a mosaic", function describeMosaicChecks(): void {
       ...MOSAIC_LINES,
     ]);
     const checkStage = await startCheckStage(
+      checkFiles,
       createMemorySiteDecisions([
         {
           mosaic: FOREIGN_MOSAIC_SOURCE,
@@ -1347,7 +1373,7 @@ describe("Checks with a mosaic", function describeMosaicChecks(): void {
       'title: "Tested"',
       `mod: "${TESTED_MOD_SOURCE}"`,
     ]);
-    const checkStage = await startCheckStage();
+    const checkStage = await startCheckStage(checkFiles);
 
     const reporting = startCheck(checkStage, { mosaic: TESTED_MOSAIC_SOURCE });
     const checkFrame = await attachCheckingFrame(checkStage);

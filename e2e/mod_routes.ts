@@ -601,11 +601,12 @@ export function readProbeCalls(): unknown[] {
 /** Runs in a mod frame: posts a request to the app's window instead of the channel, and keeps any answer. */
 export function postRequestToParent(): void {
   const probeGlobal = globalThis as unknown as ProbeGlobal;
-  probeGlobal.windowMessages = [];
-  window.addEventListener(
-    "message",
-    Array.prototype.push.bind(probeGlobal.windowMessages),
-  );
+  const windowMessages: unknown[] = [];
+  probeGlobal.windowMessages = windowMessages;
+  function keepData(event: MessageEvent): void {
+    windowMessages.push(event.data);
+  }
+  window.addEventListener("message", keepData);
   parent.postMessage(
     {
       jsonrpc: "2.0",
@@ -615,6 +616,20 @@ export function postRequestToParent(): void {
     },
     "*",
   );
+}
+
+/**
+ * Runs in the app's page: answers each window message from a frame with
+ * `{ probeMarker: "after" }`. The listener runs after the app's own, so a
+ * reply of the app to that message reaches the frame before the marker.
+ */
+export function answerFrameMessagesWithMarker(): void {
+  function postMarker(event: MessageEvent): void {
+    if (event.source !== null && event.source !== window) {
+      (event.source as Window).postMessage({ probeMarker: "after" }, "*");
+    }
+  }
+  window.addEventListener("message", postMarker);
 }
 
 export function readWindowMessages(): unknown[] {

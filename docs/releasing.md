@@ -41,7 +41,7 @@ runs every check of the project, and stops at the first one that fails:
 5. `npm run format:check`
 6. `npm run test:e2e:full`: every e2e test in Chromium, Firefox and WebKit
 
-`npm run version` runs it first, so a release cannot skip it: a failure stops the release before any file changes. A flaky test stops it too: rerun it, or fix the flake.
+`npm run version` runs it first, so a release cannot skip it: a failure stops the release before any file changes. A flaky test stops it too: fix it, or skip it with its cause (see "Tests" in [code_conventions.md](code_conventions.md)).
 
 The e2e tests have three runs. `E2E_RUN` chooses one, and `playwright.config.ts` maps the tests' tags to engines and builds:
 

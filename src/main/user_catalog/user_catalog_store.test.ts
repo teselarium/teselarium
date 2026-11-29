@@ -79,6 +79,20 @@ function createFakePersistentStorage(answer: boolean): FakePersistentStorage {
   return persistentStorage;
 }
 
+/**
+ * Waits for the browser's answer to the store's first call of `asked`. The
+ * store awaits that answer before the test does, so it kept it by then.
+ */
+async function waitForAnswer(
+  asked: Mock<() => Promise<boolean>>,
+): Promise<void> {
+  const call = asked.mock.results[0];
+  if (call === undefined) {
+    throw new Error("Expected the store to have asked the browser");
+  }
+  await call.value;
+}
+
 interface StoreFixture {
   store: UserCatalogStore;
   database: UserCatalogDatabase;
@@ -315,7 +329,7 @@ describe("applyUserCatalogChanges", function describeApply(): void {
     expect(persistentStorage.persist).not.toHaveBeenCalled();
     await storeNobelMap(store);
     await storeNobelMap(store);
-    await Promise.resolve();
+    await waitForAnswer(persistentStorage.persist);
 
     expect(persistentStorage.persist).toHaveBeenCalledOnce();
     expect(readUserCatalogSnapshot(store).persisted).toBe(true);
@@ -331,10 +345,10 @@ describe("applyUserCatalogChanges", function describeApply(): void {
   });
 
   it("Persistence refused", async function keepsRefusal(): Promise<void> {
-    const { store } = buildStoreFixture(false);
+    const { store, persistentStorage } = buildStoreFixture(false);
 
     await storeNobelMap(store);
-    await Promise.resolve();
+    await waitForAnswer(persistentStorage.persist);
 
     expect(readUserCatalogSnapshot(store).entries).toEqual([STORED_ENTRY]);
     expect(readUserCatalogSnapshot(store).persisted).toBe(false);
@@ -342,7 +356,7 @@ describe("applyUserCatalogChanges", function describeApply(): void {
 
   it("reads whether the storage is already kept", async function readsPersisted(): Promise<void> {
     const { store, persistentStorage } = buildStoreFixture();
-    await Promise.resolve();
+    await waitForAnswer(persistentStorage.persisted);
 
     expect(persistentStorage.persisted).toHaveBeenCalledOnce();
     expect(readUserCatalogSnapshot(store).persisted).toBe(false);

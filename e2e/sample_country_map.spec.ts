@@ -26,6 +26,8 @@ import {
   COUNTRY_MAP_SITES_FOLDER_PATH,
   NPM_HOST,
   routeNpmFiles,
+  SAMPLE_CHECK_TEST_TIMEOUT,
+  SAMPLE_CHECK_TIMEOUT,
 } from "./sample_mod.ts";
 import type { NpmRequest, NpmRouteOptions } from "./sample_mod.ts";
 import { readTokenAs, waitForFrameColorScheme } from "./theme_probes.ts";
@@ -1308,8 +1310,7 @@ test.describe(
     test("Check mod passes", async function checksSample({
       page,
     }): Promise<void> {
-      // The check runs every case of test.js, each in a fresh frame.
-      test.setTimeout(180000);
+      test.setTimeout(SAMPLE_CHECK_TEST_TIMEOUT);
       await routeSampleHosts(page);
       await page.goto(
         `/#/run?mod=mod_viewer&target=${COUNTRY_MAP_MOD_REFERENCE}`,
@@ -1323,7 +1324,7 @@ test.describe(
 
       const report = viewer.getByRole("region", { name: "Check report" });
       await expect(report.getByRole("heading")).toContainText("Check passed", {
-        timeout: 170000,
+        timeout: SAMPLE_CHECK_TIMEOUT,
       });
       await expect(report.getByText("No findings.")).toBeVisible();
     });

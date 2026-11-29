@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   collectMessages,
   createFakeFrame,
+  listenForClose,
   readModPort,
-  waitForMessages,
+  readReceivedBefore,
+  waitForClose,
 } from "../../../test/fake_frames.ts";
+import type { MemoryFiles } from "../../../test/test_files.ts";
+import type { PortClosing } from "../../../test/fake_frames.ts";
 import { FakeHistory } from "../../../test/fake_history.ts";
 import type { FakeNavigation } from "../../../test/fake_history.ts";
 import { createMemorySiteDecisions } from "../../../test/memory_site_decisions.ts";
@@ -58,6 +62,7 @@ import {
   startCheck,
   startCheckStage,
   waitForReceived,
+  readCheckStageFiles,
 } from "../../../test/check_stages.ts";
 import {
   MOD_HOME_ROUTING,
@@ -140,6 +145,13 @@ const OTHER_API_HASH = `#/run?mod=${encodeURIComponent(OTHER_API_MOD_SOURCE)}`;
 
 const openPorts: MessagePort[] = [];
 
+/** The check stage's files, read before the tests fake the clock. */
+let checkFiles: MemoryFiles;
+
+beforeAll(async function readCheckFiles(): Promise<void> {
+  checkFiles = await readCheckStageFiles();
+});
+
 afterEach(function cleanUp(): void {
   testTexts.clear();
   for (const port of openPorts) {
@@ -179,10 +191,15 @@ function buildStage(
 }
 
 /** Attaches a fake frame to a sandbox, and keeps what its mod receives. */
-function attachCollectingFrame(
-  stage: Stage,
-  id: string,
-): { posted: unknown[]; received: unknown[]; modPort: MessagePort } {
+/** A frame attached to a sandbox: what was posted to it, what its mod side received, and whether its channel closed. */
+interface AttachedFrame {
+  posted: unknown[];
+  received: unknown[];
+  modPort: MessagePort;
+  closing: PortClosing;
+}
+
+function attachCollectingFrame(stage: Stage, id: string): AttachedFrame {
   const fakeFrame = createFakeFrame();
   attachFrame(stage, id, fakeFrame.target);
   const modPort = readModPort(fakeFrame);
@@ -191,8 +208,18 @@ function attachCollectingFrame(
   for (const post of fakeFrame.posted) {
     posted.push(post.message);
   }
-  const attached = { posted, received: collectMessages(modPort), modPort };
+  const attached: AttachedFrame = {
+    posted,
+    received: collectMessages(modPort),
+    modPort,
+    closing: listenForClose(modPort),
+  };
   return attached;
+}
+
+/** What the mod side of an attached frame received before the answer to a later request (see `readReceivedBefore`). */
+function readReceivedSoFar(attached: AttachedFrame): Promise<unknown[]> {
+  return readReceivedBefore(attached.modPort, attached.received);
 }
 
 /** The `colorScheme` of the mount context in a posted `sandbox.connect`. */
@@ -852,6 +879,13 @@ function serveOpenerMod(): void {
   ]);
 }
 
+function expectAnsweredOrClosed(attached: AttachedFrame): void {
+  expect(
+    attached.received.length > 0 || attached.closing.closed,
+    "an answer, or the channel closed",
+  ).toBe(true);
+}
+
 /** On the page stage: runs the opener from a typed link, attaches its frame and sends `mods.open` with `params`. */
 async function sendOpenFromOpener(
   params: object,
@@ -861,10 +895,12 @@ async function sendOpenFromOpener(
     `#/run?mod=${encodeURIComponent(OPENER_MOD_SOURCE)}`,
   );
   const stage = await startPageStage(history);
-  const { modPort, received } = attachCollectingFrame(stage, "sandbox-1");
-  postRequest(modPort, 1, "mods.open", params);
-  await waitForMessages();
+  const attached = attachCollectingFrame(stage, "sandbox-1");
+  postRequest(attached.modPort, 1, "mods.open", params);
+  // The opener gets its answer, or its channel closes when it is replaced.
+  await vi.waitFor(expectAnsweredOrClosed.bind(undefined, attached));
   await settleStage(stage);
+  const received = attached.received;
   const sent = { stage, history, received };
   return sent;
 }
@@ -1189,17 +1225,24 @@ describe("requestStageAction", function describeRequestStageAction(): void {
     const attached = attachCollectingFrame(stage, "sandbox-1");
 
     postRequest(attached.modPort, 1, "ui.confirm", { message: "Delete?" });
-    await waitForMessages();
-    expect(readShownMessage(stage)).toBe("Delete?");
-    expect(attached.received).toEqual([]);
+    await vi.waitFor(expectShownMessage.bind(undefined, stage, "Delete?"));
+    expect(await readReceivedSoFar(attached)).toEqual([]);
     answerStageAction(stage, readStageSnapshot(stage).action?.id ?? -1, true);
-    await waitForMessages();
+    await waitForCount(attached.received, 1);
 
     expect(attached.received).toEqual([
       { jsonrpc: "2.0", id: 1, result: true },
     ]);
   });
 });
+
+function expectShownMessage(stage: Stage, message: string): void {
+  expect(readShownMessage(stage)).toBe(message);
+}
+
+function expectActionKind(stage: Stage, kind: string): void {
+  expect(readStageSnapshot(stage).action?.action.kind).toBe(kind);
+}
 
 describe("a mod that leaves gets no", function describeLeftActions(): void {
   it("Back while a dialog is open", async function dropsOnBack(): Promise<void> {
@@ -1269,11 +1312,11 @@ describe("a mod that leaves gets no", function describeLeftActions(): void {
       name: "books.csv",
       content: "title\n",
     });
-    await waitForMessages();
-    expect(readStageSnapshot(stage).action?.action.kind).toBe("save");
+    await vi.waitFor(expectActionKind.bind(undefined, stage, "save"));
 
     frameLoadedAgain(stage, "sandbox-1");
-    await waitForMessages();
+    // Nothing reaches the mod side once the channel is closed.
+    await waitForClose(attached.closing);
 
     expect(readStageSnapshot(stage).action).toBeNull();
     expect(attached.received).toEqual([]);
@@ -1712,6 +1755,7 @@ describe("subscribeStage", function describeSubscribeStage(): void {
     attachFrame(stage, "sandbox-1", fakeFrame.target);
     const modPort = readModPort(fakeFrame);
     openPorts.push(modPort);
+    const received = collectMessages(modPort);
 
     modPort.postMessage({
       jsonrpc: "2.0",
@@ -1721,7 +1765,7 @@ describe("subscribeStage", function describeSubscribeStage(): void {
         directive: "img-src",
       },
     });
-    await waitForMessages();
+    await readReceivedBefore(modPort, received);
 
     expect(readIssues(readVisible(stage))).toHaveLength(1);
     expect(readIssues(readVisible(stage))[0].message).toContain(
@@ -1733,16 +1777,16 @@ describe("subscribeStage", function describeSubscribeStage(): void {
     const history = new FakeHistory("");
     const stage = buildStage(history);
     await follow(stage, history.readNavigation());
-    const { modPort } = attachCollectingFrame(stage, "sandbox-1");
-    await waitForMessages();
+    const attached = attachCollectingFrame(stage, "sandbox-1");
+    await readReceivedSoFar(attached);
     expect(readVisible(stage).isFrameConnected).toBe(false);
 
-    modPort.postMessage({
+    attached.modPort.postMessage({
       jsonrpc: "2.0",
       method: "sandbox.connected",
       params: {},
     });
-    await waitForMessages();
+    await readReceivedSoFar(attached);
 
     expect(readVisible(stage).isFrameConnected).toBe(true);
   });
@@ -1870,11 +1914,15 @@ function buildCatalogChanged(listing: object): object {
   return notification;
 }
 
+function expectCount(received: readonly unknown[], count: number): void {
+  expect(received.length, "the messages received").toBeGreaterThanOrEqual(
+    count,
+  );
+}
+
 /** Waits until `received` holds `count` messages. */
 async function waitForCount(received: unknown[], count: number): Promise<void> {
-  for (let attempt = 0; attempt < 50 && received.length < count; attempt += 1) {
-    await waitForMessages();
-  }
+  await vi.waitFor(expectCount.bind(undefined, received, count));
 }
 
 describe("catalog", function describeCatalog(): void {
@@ -1905,7 +1953,7 @@ describe("catalog", function describeCatalog(): void {
   it("answers a check's catalog.list with the stage's catalog", async function answersCheck(): Promise<void> {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const checkStage = await startCheckStage();
+      const checkStage = await startCheckStage(checkFiles);
       const reporting = startCheck(checkStage, {
         source: BOOK_LIST_MOD_SOURCE,
         collection: null,
@@ -2006,14 +2054,10 @@ describe("catalog", function describeCatalog(): void {
     const switchingOn = changeStageCatalogDefaultMosaics(stage, true);
     const switchingOff = changeStageCatalogDefaultMosaics(stage, false);
     await Promise.all([switchingOn, switchingOff]);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await waitForMessages();
-    }
+    const received = await readReceivedSoFar(attached);
 
     expect(stage.catalogDefaultMosaics).toBe(false);
-    expect(attached.received).toEqual([
-      buildCatalogChanged(CATALOG_OFF_LISTING),
-    ]);
+    expect(received).toEqual([buildCatalogChanged(CATALOG_OFF_LISTING)]);
   });
 });
 
@@ -2046,9 +2090,9 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     expect(runtime?.status).toBe("loading");
     await settleStage(stage);
     const attached = attachCollectingFrame(stage, "sandbox-1");
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
     expect(readConnectColorScheme(attached.posted[0])).toBe("dark");
   });
 
@@ -2059,7 +2103,8 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     const visible = attachCollectingFrame(stage, "sandbox-2");
 
     changeStageColorScheme(stage, "dark");
-    await waitForMessages();
+    const hiddenReceived = await readReceivedSoFar(hidden);
+    const visibleReceived = await readReceivedSoFar(visible);
 
     const pushed = {
       jsonrpc: "2.0",
@@ -2067,8 +2112,8 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
       params: buildTheme("dark"),
     };
     expect(readVisible(stage).id).toBe("sandbox-2");
-    expect(hidden.received).toEqual([pushed]);
-    expect(visible.received).toEqual([pushed]);
+    expect(hiddenReceived).toEqual([pushed]);
+    expect(visibleReceived).toEqual([pushed]);
     expect(stage.theme).toEqual(buildTheme("dark"));
   });
 
@@ -2079,9 +2124,9 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     const attached = attachCollectingFrame(stage, "sandbox-1");
 
     changeStageColorScheme(stage, "dark");
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
   });
 
   it("pushes nothing to a stopped mod", async function skipsStopped(): Promise<void> {
@@ -2092,7 +2137,8 @@ describe("changeStageColorScheme", function describeChangeColorScheme(): void {
     frameLoadedAgain(stage, "sandbox-1");
 
     changeStageColorScheme(stage, "dark");
-    await waitForMessages();
+    // Nothing reaches the mod side once the channel is closed.
+    await waitForClose(attached.closing);
 
     expect(attached.received).toEqual([]);
   });
@@ -2106,11 +2152,12 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     const visible = attachCollectingFrame(stage, "sandbox-2");
 
     changeStageTheaterMode(stage, true);
-    await waitForMessages();
+    const hiddenReceived = await readReceivedSoFar(hidden);
+    const visibleReceived = await readReceivedSoFar(visible);
 
     expect(readVisible(stage).id).toBe("sandbox-2");
-    expect(hidden.received).toEqual([buildLayoutChanged("theater")]);
-    expect(visible.received).toEqual([buildLayoutChanged("theater")]);
+    expect(hiddenReceived).toEqual([buildLayoutChanged("theater")]);
+    expect(visibleReceived).toEqual([buildLayoutChanged("theater")]);
     expect(stage.runtimes.get("sandbox-1")?.status).toBe("running");
     expect(stage.runtimes.get("sandbox-2")?.status).toBe("running");
     expect(readStageSnapshot(stage).isTheaterMode).toBe(true);
@@ -2165,9 +2212,9 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     expect(runtime?.status).toBe("loading");
     await settleStage(stage);
     const attached = attachCollectingFrame(stage, "sandbox-1");
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
     expect(readConnectLayout(attached.posted[0])).toBe("theater");
   });
 
@@ -2179,9 +2226,9 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     const attached = attachCollectingFrame(stage, "sandbox-1");
 
     changeStageTheaterMode(stage, false);
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([buildLayoutChanged("contained")]);
+    expect(attachedReceived).toEqual([buildLayoutChanged("contained")]);
     expect(readStageSnapshot(stage).isTheaterMode).toBe(false);
   });
 
@@ -2193,9 +2240,9 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     const snapshot = readStageSnapshot(stage);
 
     changeStageTheaterMode(stage, false);
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([]);
+    expect(attachedReceived).toEqual([]);
     expect(readStageSnapshot(stage)).toBe(snapshot);
   });
 
@@ -2205,19 +2252,19 @@ describe("changeStageTheaterMode", function describeChangeTheaterMode(): void {
     await follow(stage, history.readNavigation());
     const attached = attachCollectingFrame(stage, "sandbox-1");
     changeStageFullscreen(stage, "sandbox-1");
-    await waitForMessages();
-    expect(attached.received).toEqual([buildLayoutChanged("fullscreen")]);
+    const attachedReceived = await readReceivedSoFar(attached);
+    expect(attachedReceived).toEqual([buildLayoutChanged("fullscreen")]);
 
     changeStageTheaterMode(stage, true);
-    await waitForMessages();
+    const laterReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([buildLayoutChanged("fullscreen")]);
+    expect(laterReceived).toEqual([buildLayoutChanged("fullscreen")]);
   });
 
   it("Check frames are contained", async function checksContained(): Promise<void> {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const checkStage = await startCheckStage();
+      const checkStage = await startCheckStage(checkFiles);
       changeStageTheaterMode(checkStage.stage, true);
 
       const reporting = startCheck(checkStage, {
@@ -2246,9 +2293,9 @@ describe("changeStageFullscreen", function describeChangeFullscreen(): void {
     changeStageFullscreen(stage, "sandbox-1");
 
     changeStageFullscreen(stage, null);
-    await waitForMessages();
+    const attachedReceived = await readReceivedSoFar(attached);
 
-    expect(attached.received).toEqual([
+    expect(attachedReceived).toEqual([
       buildLayoutChanged("fullscreen"),
       buildLayoutChanged("theater"),
     ]);
@@ -2261,10 +2308,11 @@ describe("changeStageFullscreen", function describeChangeFullscreen(): void {
     const visible = attachCollectingFrame(stage, "sandbox-2");
 
     changeStageFullscreen(stage, "sandbox-2");
-    await waitForMessages();
+    const hiddenReceived = await readReceivedSoFar(hidden);
+    const visibleReceived = await readReceivedSoFar(visible);
 
-    expect(hidden.received).toEqual([]);
-    expect(visible.received).toEqual([buildLayoutChanged("fullscreen")]);
+    expect(hiddenReceived).toEqual([]);
+    expect(visibleReceived).toEqual([buildLayoutChanged("fullscreen")]);
   });
 
   it("Fullscreen refused", async function warnsRefused(): Promise<void> {
@@ -2307,8 +2355,8 @@ function isInfo(message: { level: MessageLevel }): boolean {
 
 /** Attaches a frame to the sandbox and has it report a blocked image, which adds a warning. */
 async function reportBlockedImage(stage: Stage, id: string): Promise<void> {
-  const { modPort } = attachCollectingFrame(stage, id);
-  modPort.postMessage({
+  const attached = attachCollectingFrame(stage, id);
+  attached.modPort.postMessage({
     jsonrpc: "2.0",
     method: "sandbox.blocked",
     params: {
@@ -2316,7 +2364,7 @@ async function reportBlockedImage(stage: Stage, id: string): Promise<void> {
       directive: "img-src",
     },
   });
-  await waitForMessages();
+  await readReceivedSoFar(attached);
 }
 
 /**
@@ -2454,16 +2502,16 @@ describe("Messages from the mod", function describeModMessages(): void {
     const history = new FakeHistory("");
     const stage = buildStage(history);
     await follow(stage, history.readNavigation());
-    const { modPort, received } = attachCollectingFrame(stage, "sandbox-1");
+    const attached = attachCollectingFrame(stage, "sandbox-1");
     await follow(stage, history.followLink(COLLECTION_HASH));
 
-    modPort.postMessage({
+    attached.modPort.postMessage({
       jsonrpc: "2.0",
       id: 1,
       method: "ui.notify",
       params: { message: "Done" },
     });
-    await waitForMessages();
+    const received = await readReceivedSoFar(attached);
 
     expect(received.at(-1)).toEqual({ jsonrpc: "2.0", id: 1, result: null });
     expect(readVisible(stage).id).toBe("sandbox-2");

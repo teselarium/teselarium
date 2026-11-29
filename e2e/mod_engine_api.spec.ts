@@ -3,6 +3,7 @@ import type { Frame, Page, Route } from "@playwright/test";
 import { HOME_MOD_PREVIEW_URL } from "./app_servers.ts";
 import {
   actionDialog,
+  answerFrameMessagesWithMarker,
   APP_ORIGIN_MOD_PATH,
   buildProbeFiles,
   findModFrame,
@@ -64,8 +65,9 @@ async function openProbe(
   return frame;
 }
 
-function waitBriefly(page: Page): Promise<void> {
-  return page.waitForTimeout(300);
+/** The window messages the probe received since `postRequestToParent`, by their data. */
+function readProbeWindowMessages(frame: Frame): Promise<unknown[]> {
+  return frame.evaluate(readWindowMessages);
 }
 
 test.describe(
@@ -89,11 +91,14 @@ test.describe(
       page,
     }): Promise<void> {
       const frame = await openProbe(page);
+      await page.evaluate(answerFrameMessagesWithMarker);
 
       await frame.evaluate(postRequestToParent);
-      await waitBriefly(page);
 
-      expect(await frame.evaluate(readWindowMessages)).toEqual([]);
+      // The marker comes after any reply of the app to the window message.
+      await expect
+        .poll(readProbeWindowMessages.bind(undefined, frame))
+        .toEqual([{ probeMarker: "after" }]);
       expect(
         await frame.evaluate(requestFromProbe, [
           "storage.get",

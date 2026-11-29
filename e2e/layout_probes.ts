@@ -207,15 +207,30 @@ export function readFrameEdge(element: Element): {
 /** How many times `sizeModFrame` resizes the viewport before it gives up. */
 const FRAME_SIZING_ATTEMPTS = 4;
 
-/** Runs in the page: resolves after two animation frames, once a resize has been laid out. */
-function waitForLayout(): Promise<void> {
-  return new Promise<void>(function waitTwoFrames(resolve): void {
-    requestAnimationFrame(function waitSecondFrame(): void {
-      requestAnimationFrame(function resolveLaidOut(): void {
-        resolve();
-      });
+/**
+ * Runs on an element: its width, in CSS pixels, once a `ResizeObserver`
+ * reported it. The browser reports an observed element after it laid the
+ * page out, so the width is the one after a resize made before.
+ */
+function readLaidOutWidth(element: Element): Promise<number> {
+  return new Promise<number>(function observeWidth(resolve): void {
+    const observer = new ResizeObserver(function reportWidth(): void {
+      observer.disconnect();
+      resolve(element.getBoundingClientRect().width);
     });
+    observer.observe(element);
   });
+}
+
+/** The width of the mod frame titled `frameTitle`, in CSS pixels, once the page is laid out after a resize. */
+async function readLaidOutFrameWidth(
+  page: Page,
+  frameTitle: string,
+): Promise<number> {
+  const width = await page
+    .locator(`iframe[title="${frameTitle}"]`)
+    .evaluate(readLaidOutWidth);
+  return width;
 }
 
 /** The width of the mod frame titled `frameTitle`, in CSS pixels. */
@@ -251,8 +266,7 @@ export async function sizeModFrame(
       width: viewportWidth,
       height: viewport.height,
     });
-    await page.evaluate(waitForLayout);
-    frameWidth = await readFrameWidth(page, frameTitle);
+    frameWidth = await readLaidOutFrameWidth(page, frameTitle);
   }
   if (frameWidth !== width) {
     throw new Error(
