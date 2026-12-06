@@ -71,8 +71,8 @@ The mod viewer `mod_viewer` SHALL declare `open` for `"*"`, and SHALL show the m
 - **THEN** the viewer's frame shows that permission with its reason, marked as granted
 
 #### Scenario: View a mod for another API
-- **WHEN** the viewer shows a mod with `api: "^0.3.0"`
-- **THEN** the viewer's frame shows `^0.3.0` and the app's mod API version, marked as not matching
+- **WHEN** the viewer shows a mod with `api: "^1.0.0"`
+- **THEN** the viewer's frame shows `^1.0.0` and the app's mod API version, marked as not matching
 
 #### Scenario: View a mod without a range
 - **WHEN** the viewer shows a mod file without `api`
@@ -144,7 +144,7 @@ The default mods SHALL get their look only from the theme: semantic HTML, the co
 
 #### Scenario: Viewer's main action is primary
 - **WHEN** the viewer shows a mod with a default mosaic that declares `show` for `https://upload.wikimedia.org`
-- **THEN** the "Run with sample tiles" button's computed background color is the value of `--tes-primary`, and the "Run without tiles" button's is the value of `--tes-background`
+- **THEN** the "Open default mosaic" button's computed background color is the value of `--tes-primary`, and the "Run without tiles" button's is the value of `--tes-muted`
 
 #### Scenario: Viewer shows permission statuses as badges
 - **WHEN** the viewer shows a mod with a default mosaic that declares `show` for `https://upload.wikimedia.org`
