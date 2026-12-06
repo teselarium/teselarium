@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import {
   readDroppedSelection,
   readPickedFiles,

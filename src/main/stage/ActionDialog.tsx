@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type {
   ActionMod,
   ConfirmAction,

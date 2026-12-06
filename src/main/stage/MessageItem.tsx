@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
 import { Badge } from "@/vendor/shadcn/ui/badge.tsx";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type {
   MessageProducer,
   MessageSnapshot,

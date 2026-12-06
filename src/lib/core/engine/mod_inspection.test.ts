@@ -65,7 +65,7 @@ describe("inspectMod", function describeInspectMod(): void {
       title: "Book List",
       version: "1.0.0",
       description: "A very simple list of books with their covers.",
-      api: "^0.2.0",
+      api: "^0.3.0",
       apiCompatible: true,
       typeSource: BOOK_TYPE_SOURCE,
       defaultMosaic: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,

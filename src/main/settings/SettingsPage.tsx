@@ -5,7 +5,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/vendor/shadcn/ui/card.tsx";
+} from "../Card.tsx";
 import { Label } from "@/vendor/shadcn/ui/label.tsx";
 import { Switch } from "@/vendor/shadcn/ui/switch.tsx";
 import { MOD_API_VERSION } from "../../lib/core/engine/index.ts";
@@ -117,6 +117,7 @@ function SectionRow({
       ) : null}
       {section.optional ? (
         <Switch
+          className="shadow-none"
           id={switchId}
           checked={isSectionShown(snapshot, section.id)}
           onCheckedChange={handleCheckedChange}
@@ -148,6 +149,7 @@ function TileMediaRow({ tileMedia }: TileMediaRowProps): ReactElement {
         Load media linked by tiles
       </Label>
       <Switch
+        className="shadow-none"
         id={TILE_MEDIA_SWITCH_ID}
         checked={isOn}
         onCheckedChange={handleCheckedChange}
@@ -176,6 +178,7 @@ function CatalogRow({ catalogSetting }: CatalogRowProps): ReactElement {
         List the default mosaics of mods
       </Label>
       <Switch
+        className="shadow-none"
         id={CATALOG_SWITCH_ID}
         checked={isOn}
         onCheckedChange={handleCheckedChange}
@@ -222,7 +225,7 @@ export function SettingsPage({
   }
   return (
     <div className="flex max-w-2xl flex-col gap-4 p-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">Settings</h1>
       <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2}>

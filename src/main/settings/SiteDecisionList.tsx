@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { ReactElement } from "react";
 import { ChevronRight } from "lucide-react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { Checkbox } from "@/vendor/shadcn/ui/checkbox.tsx";
 import {
   describePermissionLine,
@@ -39,7 +39,7 @@ type CheckedState = boolean | "indeterminate";
  * checked colors, and a dash in place of the tick.
  */
 const MIXED_CHECKBOX_CLASSES =
-  "relative data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:after:absolute data-[state=indeterminate]:after:inset-x-[3px] data-[state=indeterminate]:after:top-1/2 data-[state=indeterminate]:after:h-0.5 data-[state=indeterminate]:after:-translate-y-1/2 data-[state=indeterminate]:after:rounded-full data-[state=indeterminate]:after:bg-current";
+  "relative shadow-none data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:after:absolute data-[state=indeterminate]:after:inset-x-[3px] data-[state=indeterminate]:after:top-1/2 data-[state=indeterminate]:after:h-0.5 data-[state=indeterminate]:after:-translate-y-1/2 data-[state=indeterminate]:after:rounded-full data-[state=indeterminate]:after:bg-current";
 
 interface SiteDecisionListProps {
   siteDecisions: SiteDecisions;
@@ -211,6 +211,7 @@ function SiteDecisionRow({
   return (
     <li className="flex items-center gap-3 py-2">
       <Checkbox
+        className="shadow-none"
         aria-label={`Allow ${title}: ${line}`}
         checked={decision.allowed}
         onCheckedChange={handleCheckedChange}

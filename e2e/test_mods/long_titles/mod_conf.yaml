@@ -1,5 +1,5 @@
 mod:
-  api: "^0.2.0"
+  api: "^0.3.0"
   title: "Tiles of the e2e tests, under a mod title longer than any capsule"
   version: "1.0.0"
   description: "The tiles mod's code and tile type, under a long title."

@@ -38,7 +38,7 @@ export async function drawsPrimaryAction(context: CaseContext): Promise<void> {
     .toBe(readTokenAs("--tes-primary", "color"));
   context
     .expect(readButtonBackground(context, "Run without tiles"))
-    .toBe(readTokenAs("--tes-background", "color"));
+    .toBe(readTokenAs("--tes-muted", "color"));
 }
 
 export async function keepsOwnStylesToLayout(

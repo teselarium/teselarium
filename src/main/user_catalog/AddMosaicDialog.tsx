@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactElement } from "react";
-import { Input } from "@/vendor/shadcn/ui/input.tsx";
+import { Input } from "../Input.tsx";
 import { Label } from "@/vendor/shadcn/ui/label.tsx";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
 import { resolveMosaicReference } from "../../lib/mosaic/index.ts";

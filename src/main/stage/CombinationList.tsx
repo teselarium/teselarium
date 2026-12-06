@@ -8,7 +8,7 @@ import type {
   RefObject,
   SetStateAction,
 } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import {
   Command,
   CommandEmpty,

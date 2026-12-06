@@ -12,7 +12,7 @@ Each token is a CSS custom property. The color tokens are roles, named like shad
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `--tes-background` | `#f6f1e7` | `#0f141d` | the page |
+| `--tes-background` | `#fdf9f0` | `#0f141d` | the page |
 | `--tes-foreground` | `#1d2433` | `#f2ede3` | text on the page |
 | `--tes-card` | `#ffffff` | `#18202c` | cards (`<article>`), alerts, form fields |
 | `--tes-card-foreground` | `#1d2433` | `#f2ede3` | text on `card` |
@@ -20,13 +20,14 @@ Each token is a CSS custom property. The color tokens are roles, named like shad
 | `--tes-popover-foreground` | `#1d2433` | `#f2ede3` | text on `popover` |
 | `--tes-primary` | `#1f4e9c` | `#78a6f2` | selection, pressed buttons, the primary button |
 | `--tes-primary-foreground` | `#ffffff` | `#0f141d` | text on `primary` |
-| `--tes-secondary` | `#0b6f6c` | `#4fc3bb` | links, secondary buttons (as outlines) |
-| `--tes-secondary-foreground` | `#ffffff` | `#0f141d` | text on a filled `secondary` (the app's shadcn variant) |
-| `--tes-muted` | `#f9f5ee` | `#141a25` | quiet fills: code, `pre`, table row hover |
+| `--tes-secondary` | `#ece4d4` | `#222b3a` | quiet fills one step beyond `muted`: secondary buttons and badges |
+| `--tes-secondary-foreground` | `#1d2433` | `#f2ede3` | text on `secondary` |
+| `--tes-link` | `#0b6f6c` | `#4fc3bb` | links, link buttons, "important" alerts, highlighted code titles |
+| `--tes-muted` | `#f6f1e7` | `#141a25` | buttons and quiet fills: plain buttons, tab lists, code, `pre`, table row hover |
 | `--tes-muted-foreground` | `#5b6170` | `#a4abb9` | secondary text, table headers, placeholders |
 | `--tes-accent` | `#f2c14e` | `#e9b949` | the hover fill of buttons, always behind dark text |
 | `--tes-accent-foreground` | `#1d2433` | `#0f141d` | text on `accent` |
-| `--tes-highlight` | `#9cc46f` | `#8fbb62` | tag badges (`data-tes-variant="secondary"` on a `<span>`) |
+| `--tes-highlight` | `#9cc46f` | `#8fbb62` | tag badges (`data-tes-variant="tag"` on a `<span>`) |
 | `--tes-highlight-foreground` | `#1d2433` | `#0f141d` | text on `highlight` |
 | `--tes-destructive` | `#b3261e` | `#f08a7a` | errors, alerts, invalid fields, destructive buttons |
 | `--tes-destructive-foreground` | `#ffffff` | `#0f141d` | text on a filled destructive button |
@@ -42,12 +43,17 @@ Each token is a CSS custom property. The color tokens are roles, named like shad
 | `--tes-space-1` / `-2` / `-3` / `-4` / `-6` | `0.25rem` / `0.5rem` / `0.75rem` / `1rem` / `1.5rem` | same | spacing |
 | `--tes-radius` | `0.625rem` | same | corners |
 | `--tes-shadow` | `0 10px 15px -3px rgb(0 0 0 / 0.12), 0 4px 6px -4px rgb(0 0 0 / 0.12)` | same | dialogs, player placeholders on hover |
+| `--tes-shadow-sm` | `2px 2px 0 rgb(0 0 0 / 0.06)` | same | raised elements: buttons, cards, alerts, `kbd`, the selected tab, and the app's panels |
 | `--tes-content-width` | `65rem` | same | the most a mod's `<body>` is wide in the `contained` layout |
 | `--tes-reading-width` | `55rem` | same | the most a page's content is wide; mods can use it for long text |
 
-The palette comes from Gaudí's trencadís mosaics: cobalt and turquoise glazes, saffron and leaf-green shards, on stone and white ceramic, or on night blue in dark. `accent` follows shadcn's meaning, the hover fill, not a brand color. Links are `secondary`; selection and the main action are `primary`.
+The palette comes from Gaudí's trencadís mosaics: cobalt and turquoise glazes, saffron and leaf-green shards, on stone and white ceramic, or on night blue in dark. `accent` follows shadcn's meaning, the hover fill, not a brand color, and so does `secondary`, a quiet fill. Links are `link`; selection and the main action are `primary`.
 
-**Contrast.** In each color scheme, every text role (`foreground`, `muted-foreground`, `primary`, `secondary`, `destructive`, `warning`, `success`) has a contrast of at least 4.5:1 on `background`, `card` and `muted`. Each `-foreground` has at least 4.5:1 on its role: `card-foreground` on `card`, `popover-foreground` on `popover`, `primary-foreground` on `primary`, `secondary-foreground` on `secondary`, `accent-foreground` on `accent`, `highlight-foreground` on `highlight`, `destructive-foreground` on `destructive`, and `muted-foreground` on `muted`. A unit test checks every pair, so a mod can rely on these pairs reading well.
+**Quiet surfaces.** In light, the page is the lightest surface after the cards, and `muted` is a step darker, so a plain button stands out from the page; `secondary` is a step darker again. In dark, `muted` and `secondary` are steps lighter than the page. A unit test checks that order in both color schemes.
+
+**The small shadow.** `--tes-shadow-sm` is hard and unblurred: a blurred shadow beside a running mod's frame slows the mod down in WebKit. It is the same in both color schemes, so it is nearly invisible in dark, where the lighter surfaces give the depth.
+
+**Contrast.** In each color scheme, every text role (`foreground`, `muted-foreground`, `primary`, `link`, `destructive`, `warning`, `success`) has a contrast of at least 4.5:1 on `background`, `card` and `muted`. Each `-foreground` has at least 4.5:1 on its role: `card-foreground` on `card`, `popover-foreground` on `popover`, `primary-foreground` on `primary`, `secondary-foreground` on `secondary`, `accent-foreground` on `accent`, `highlight-foreground` on `highlight`, `destructive-foreground` on `destructive`, and `muted-foreground` on `muted`. A unit test checks every pair, so a mod can rely on these pairs reading well.
 
 **Renamed tokens.** The tokens used to have other names. The old names are gone, with no aliases: a mod that still uses one gets no value.
 
@@ -58,7 +64,7 @@ The palette comes from Gaudí's trencadís mosaics: cobalt and turquoise glazes,
 | `--tes-color-text` | `--tes-foreground` |
 | `--tes-color-text-muted` | `--tes-muted-foreground` |
 | `--tes-color-border` | `--tes-border` (fields: `--tes-input`) |
-| `--tes-color-accent` | `--tes-primary` (for links: `--tes-secondary`) |
+| `--tes-color-accent` | `--tes-primary` (for links: `--tes-link`) |
 | `--tes-color-accent-text` | `--tes-primary-foreground` |
 | `--tes-color-focus` | `--tes-ring` |
 | `--tes-color-danger` | `--tes-destructive` |
@@ -66,16 +72,27 @@ The palette comes from Gaudí's trencadís mosaics: cobalt and turquoise glazes,
 | `--tes-color-success` | `--tes-success` |
 | `--tes-font-body` | `--tes-font-sans` |
 
+From mod API `0.3.0`, `secondary` takes shadcn's meaning, a quiet fill (see the [engine module](../engine/README.md#mod-api-version)):
+
+| Before `0.3.0` | From `0.3.0` |
+|---|---|
+| `--tes-secondary` for teal text (links) | `--tes-link` |
+| `--tes-secondary-foreground` on teal | no replacement: teal is a text color |
+| `<span data-tes-variant="secondary">`, a green tag | `<span data-tes-variant="tag">` |
+| `<button data-tes-variant="secondary">`, a teal outline | `<button data-tes-variant="secondary">` is now a quiet fill; a teal action is `data-tes-variant="link"` |
+
 ### The base stylesheet
 
 Unless the mod opts out, its frame gets the tokens and a base stylesheet before the mod runs. The base stylesheet styles plain HTML elements, with no classes to learn, and gives them the look of the app's components:
 
 - the page: background, text color, font, size and line height; `<body>` has no margin, padding `--tes-space-4` and fills the frame, at most `--tes-content-width` wide and centered in the `contained` layout (see [Write HTML, get the app's look](#write-html-get-the-apps-look));
-- headings (`h1` and `h2` slightly tightened), paragraphs, links (`secondary`, underlined), `hr`, `small`, `blockquote`, `code`, `kbd`, `samp`, `pre`;
-- buttons: a plain `<button>` is an outline button, a `<button type="submit">` a primary button; hover (an `accent` fill, with everything inside the button in its text color) and `:disabled`;
-- form fields (`input`, `select`, `textarea`): the `card` surface, `input` border, radius, padding, the page's font, a placeholder in `muted-foreground`;
+- headings (`h1` and `h2` slightly tightened), paragraphs, links (`link`, underlined), `hr`, `small`, `blockquote`, `code`, `kbd` (with the small shadow), `samp`, `pre`;
+- buttons: a plain `<button>` is an outline button, filled with `muted` and raised by `--tes-shadow-sm`, and a `<button type="submit">` a primary button; hover (an `accent` fill, with everything inside the button in its text color) and `:disabled`. A pressed (`aria-pressed="true"`) or active button has no shadow. An `<svg>` inside a button is 1rem square, does not shrink, and takes the button's text color, so an icon sits next to the text;
+- form fields (`input`, `select`, `textarea`): the `card` surface, `input` border, radius, padding, the page's font, a placeholder in `muted-foreground`, and no shadow;
+- field groups: a `<fieldset>` has a 1px `border` border, the theme's radius and `--tes-space-4` padding in place of the browser's groove, and can shrink in a narrow frame; its `<legend>` has a font weight of 600;
 - focus rings: a solid 3px `ring` outline on buttons and fields, a 2px one with a small offset on anything else (links, `[tabindex]`);
 - pressed buttons (`button[aria-pressed="true"]`) and current items (`[aria-current]`): a 3px outline in `--tes-primary`;
+- tabs: an element with `role="tablist"` is a segmented control on `muted`, and its `role="tab"` elements are segments without border or fill. The tab with `aria-selected="true"` is filled with `card` and has the small shadow, and no outline, so it does not look focused; keyboard focus keeps the focus ring;
 - lists, description lists, tables (full width, headers in `muted-foreground`, a `muted` row on hover, and a separator under the header row and under each row but the last). The separator is drawn on the row (`tr`), not on its cells, so a row a mod stacks in a narrow frame, as a block or a grid, keeps one line under the whole row instead of one under each value. A mod drops it with `tr { border-bottom: none; }`;
 - `img`, `video`, `canvas`, `svg`: never wider than their container;
 - `<dialog>` (`popover`, border, radius, shadow, padding) and its backdrop;
@@ -129,72 +146,62 @@ A mod can keep long text at a reading width with `--tes-reading-width` (55rem), 
 .notes { max-width: var(--tes-reading-width); }
 ```
 
-**Plain elements**
+**The vocabulary.** Each pattern has one name, shadcn/ui's when shadcn has it, and the same name in the app and in mods. In a mod, the hook is an HTML element or an ARIA role when one exists, otherwise `data-tes-part="<name>"`, with `data-tes-variant` for variants. `primary` names shadcn's `default` button, because a button without a variant is already the outline button. The pairs marked "checked" are compared by the [parity check](#parity-with-the-app).
+
+| Name | App component | Mod hook |
+|---|---|---|
+| primary button | `Button` (`default`), checked | `<button type="submit">`, or `data-tes-variant="primary"` on a `<button>` |
+| outline button | `Button variant="outline"`, checked | a plain `<button>`, or `data-tes-variant="outline"` (also on a submit button, so a page keeps one primary action) |
+| secondary button | `Button variant="secondary"`, checked | `<button data-tes-variant="secondary">`, a quiet fill in `secondary` |
+| ghost button | `Button variant="ghost"`, checked | `<button data-tes-variant="ghost">`, no border, fill or shadow |
+| destructive button | `Button variant="destructive"`, checked | `<button data-tes-variant="destructive">` |
+| link button | `Button variant="link"`, checked | `<button data-tes-variant="link">`, `link` and underlined, no border, fill, shadow or padding |
+| card | `Card`, checked | `<article>` |
+| input | `Input`, checked | `<input>`, `<select>`, `<textarea>`; `<textarea data-tes-variant="code">` for code, in `--tes-font-mono` |
+| invalid field | `aria-invalid` on a field | `aria-invalid="true"`: a destructive border and ring |
+| alert | `Alert variant="destructive"` | `role="alert"` |
+| status | `Alert` | `role="status"` |
+| badge | `Badge` | a `<span>` with `data-tes-variant`: `primary` (filled), `secondary` (a quiet fill), `tag` (filled with `highlight`, for tags such as genres), and `outline`, `destructive`, `success`, `warning` (outlines in their role) |
+| switch | `Switch` | `<input type="checkbox" role="switch">` |
+| field group | shadcn's field set | `<fieldset>` and `<legend>` |
+| tabs | shadcn's tabs | `role="tablist"` holding `role="tab"` elements, the selected one with `aria-selected="true"` |
+| data list | none (a consensus name) | `<dl data-tes-variant="data-list">`: terms in `muted-foreground` and their values in two columns, stacked when the frame is narrower than 30rem |
+| accordion | shadcn's accordion | `<details>` and `<summary>` |
+| dialog | `Dialog` | `<dialog>` |
+| keyboard key | shadcn's kbd | `<kbd>` |
+| loading | none | `aria-busy="true"`: a slow pulse |
 
 ```html
-<button type="button">Cancel</button>   <!-- outline button -->
-<button type="submit">Save</button>     <!-- primary button -->
-<label>Address <input type="url"></label>
-<select><option>Light</option><option>Dark</option></select>
-<table>
-  <tr><th>Name</th><th>Status</th></tr>
-  <tr><td>covers</td><td>granted</td></tr>
-</table>
-<dialog>…</dialog>                     <!-- popover colors, shadow -->
-```
-
-**Semantic patterns.** These map to the app's components:
-
-```html
-<article>                               <!-- a card -->
+<article>
   <h2>Book List</h2>
   <p>A very simple list of books.</p>
+  <dl data-tes-variant="data-list">
+    <dt>Version</dt><dd><span data-tes-variant="secondary">1.0.0</span></dd>
+    <dt>Genres</dt><dd><span data-tes-variant="tag">Dystopian</span></dd>
+  </dl>
+  <button type="submit">Open</button>
+  <button type="button" data-tes-variant="link">Details</button>
 </article>
 
-<div role="alert">Could not load the mod: 404</div>  <!-- destructive alert -->
-<p role="status">Saved.</p>                           <!-- default alert -->
+<div role="tablist" aria-label="View">
+  <button type="button" role="tab" aria-selected="true">Form</button>
+  <button type="button" role="tab" aria-selected="false">YAML</button>
+</div>
 
-<label><input type="checkbox" role="switch"> Show covers</label>  <!-- switch -->
+<fieldset>
+  <legend>Covers</legend>
+  <label><input type="checkbox" role="switch"> Show covers</label>
+</fieldset>
 
-<input type="url" aria-invalid="true">   <!-- invalid field: destructive border and ring -->
-
-<details>                                <!-- accordion item -->
-  <summary>Config</summary>
-  <pre>show_covers: true</pre>
-</details>
-
-<ul aria-busy="true">…</ul>              <!-- loading: a slow pulse -->
+<p role="status">Saved.</p>
 ```
 
-An empty `role="status"` or `role="alert"` element draws nothing, so a live region can wait for its text without showing an empty box.
-
-**Variant attributes.** For the app's variants that have no semantic HTML, the attribute `data-tes-variant` picks one:
-
-- on a `<button>`: `primary`, `secondary`, `outline`, `ghost` or `destructive`. `secondary` is a secondary action, drawn as an outline in `secondary`. `outline` also turns a submit button back into an outline button, so a page can keep one primary action;
-- on a `<span>`, which makes it a badge: `primary`, `secondary`, `outline`, `destructive`, `success` or `warning`. `primary` is filled with `primary`, `secondary` is a tag filled with `highlight`, and the others are statuses, drawn as outlines in their role.
-- on a `<textarea>`: `code`, a field for code, such as a mosaic file's text, in `--tes-font-mono`.
-
-A tab, an element with `role="tab"`, gets the pressed button's outline while it has `aria-selected="true"`, so a tab list of buttons shows its selected tab.
-
-```html
-<button type="button" data-tes-variant="primary">Run</button>
-<button type="button" data-tes-variant="destructive">Delete</button>
-<button type="button" data-tes-variant="ghost" aria-label="Close">×</button>
-<button type="submit" data-tes-variant="outline">Run with this collection</button>
-
-<span data-tes-variant="success">granted</span>
-<span data-tes-variant="outline">not granted</span>
-<span data-tes-variant="secondary">1.0.0</span>
-
-<textarea data-tes-variant="code" aria-label="Mosaic file"></textarea>
-```
-
-Any other value leaves the element's plain look, and so does an unprefixed `data-variant`, which shadcn/ui and other libraries use for their own components.
+An empty `role="status"` or `role="alert"` element draws nothing, so a live region can wait for its text without showing an empty box. Any other `data-tes-variant` value leaves the element's plain look, and so does an unprefixed `data-variant`, which shadcn/ui and other libraries use for their own components.
 
 **Rendered tile bodies.** A tile body the engine renders (see [Tile bodies](../engine/README.md#tile-bodies)) is plain HTML, styled like any other, plus two elements of its own, which the stylesheet selects by attribute, and the diagrams the tile body element draws:
 
 - A player placeholder, `button[data-tes-player]`, is a slot of fixed size, the same whatever its title: at most 20rem wide (never wider than its container) and three lines high. Its `<span>` is the visible box, with the outline button's look: a play mark, then the player's title (its first inner `<span>`) on two lines, cut with "…" when it is longer, the second line left empty for a short title, then the player's site (its last inner `<span>`) on one line in `muted-foreground`. On hover and keyboard focus, the box takes the accent colors and a shadow and grows to show the whole title, over the content below, so the page does not move; the focus ring goes around the box.
-- An alert, `aside[data-tes-alert]`, has a left border and a bold title, its first `<p>`, both in its kind's color: `note` in `primary`, `tip` in `success`, `important` in `secondary`, `warning` in `warning` and `caution` in `destructive`.
+- An alert, `aside[data-tes-alert]`, has a left border and a bold title, its first `<p>`, both in its kind's color: `note` in `primary`, `tip` in `success`, `important` in `link`, `warning` in `warning` and `caution` in `destructive`.
 
 ```html
 <button type="button" class="tes-player" data-tes-player="https://www.youtube.com/embed/aqz-KE-bpKQ"><span class="tes-player-box"><span class="tes-player-title">Big Buck Bunny</span><span class="tes-player-host">youtube.com</span></span></button>
@@ -216,7 +223,7 @@ Highlighted code (see [Highlighted code](../tile_bodies/README.md#highlighted-co
 | `hljs-keyword`, `hljs-built_in`, `hljs-literal` | `primary` |
 | `hljs-string`, `hljs-regexp`, `hljs-addition` | `success` |
 | `hljs-number` | `warning` |
-| `hljs-title`, `hljs-function`, `hljs-class` | `secondary` |
+| `hljs-title`, `hljs-function`, `hljs-class` | `link` |
 | `hljs-comment`, `hljs-quote` | `muted-foreground`, italic |
 | `hljs-deletion` | `destructive` |
 
@@ -231,6 +238,16 @@ article {
   background: none;
 }
 ```
+
+### Parity with the app
+
+Each base-stylesheet element that mirrors an app component has the component's computed background color, text color, border color and width, radius and box shadow, in both color schemes. The app's side of each pair is a project component in `src/main/` that wraps the vendored shadcn one and carries the overrides that make it match: `Button` (with `buttonVariants` in `button_variants.ts`, for a link drawn as a button), `Card` and `Input`. The lint makes project code import those three from the wrappers only. The app's other fields (`Checkbox`, `Switch`, `NativeSelect`) take `shadow-none` where they are used, since fields have no shadow.
+
+An e2e test, `e2e/theme_parity.spec.ts`, compares each pair checked in the vocabulary table, between a component gallery that only the e2e builds have (`#/settings/component-gallery`, `src/test/gallery/`) and a test mod that shows the plain elements with no styles of its own (`e2e/test_mods/gallery/`). A change to one side of a pair updates the other in the same change (see `docs/code_conventions.md`, "Docs").
+
+The named exceptions, which the check leaves out:
+
+- **The focus ring.** The mods' ring is a solid 3px `--tes-ring` outline, because shadcn's translucent ring would need a color literal.
 
 ### The layer: your CSS always wins
 
@@ -359,7 +376,7 @@ Example:
 import { buildTheme, buildThemeTokenStyles } from "./lib/core/theme/index.ts";
 
 const theme = buildTheme("dark");
-// theme.tokens["--tes-background"] is "#1c1917"
+// theme.tokens["--tes-background"] is "#0f141d"
 
 const style = document.createElement("style");
 style.textContent = buildThemeTokenStyles();

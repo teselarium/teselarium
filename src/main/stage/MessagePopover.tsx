@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type { MessageSnapshot } from "../../lib/core/stage/index.ts";
 import {
   describeDroppedMessages,

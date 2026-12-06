@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type { ActionAnswer } from "../../lib/core/engine/index.ts";
 import type {
   StoredVersion,

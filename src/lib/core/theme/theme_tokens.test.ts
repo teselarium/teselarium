@@ -14,6 +14,7 @@ const COLOR_TOKEN_NAMES = [
   "--tes-primary-foreground",
   "--tes-secondary",
   "--tes-secondary-foreground",
+  "--tes-link",
   "--tes-muted",
   "--tes-muted-foreground",
   "--tes-accent",
@@ -42,6 +43,7 @@ const TOKEN_NAMES = [
   "--tes-space-6",
   "--tes-radius",
   "--tes-shadow",
+  "--tes-shadow-sm",
   "--tes-content-width",
   "--tes-reading-width",
 ];
@@ -54,7 +56,7 @@ const TEXT_ROLE_NAMES = [
   "--tes-foreground",
   "--tes-muted-foreground",
   "--tes-primary",
-  "--tes-secondary",
+  "--tes-link",
   "--tes-destructive",
   "--tes-warning",
   "--tes-success",
@@ -142,6 +144,23 @@ function listLowForegroundContrasts(tokens: ThemeTokens): string[] {
   return lowContrasts;
 }
 
+/** The relative luminances of the page and of the quiet surfaces on it. */
+interface SurfaceLuminances {
+  background: number;
+  muted: number;
+  secondary: number;
+}
+
+function readSurfaceLuminances(colorScheme: ColorScheme): SurfaceLuminances {
+  const tokens = buildTheme(colorScheme).tokens;
+  const luminances: SurfaceLuminances = {
+    background: readRelativeLuminance(tokens["--tes-background"]),
+    muted: readRelativeLuminance(tokens["--tes-muted"]),
+    secondary: readRelativeLuminance(tokens["--tes-secondary"]),
+  };
+  return luminances;
+}
+
 describe("theme tokens", function describeThemeTokens(): void {
   it("Token names", function listsTokenNames(): void {
     expect(readTokenNames()).toEqual(TOKEN_NAMES);
@@ -151,7 +170,7 @@ describe("theme tokens", function describeThemeTokens(): void {
     const light = buildTheme("light").tokens;
     const dark = buildTheme("dark").tokens;
 
-    expect(COLOR_TOKEN_NAMES).toHaveLength(23);
+    expect(COLOR_TOKEN_NAMES).toHaveLength(24);
     for (const tokenName of TOKEN_NAMES) {
       if (COLOR_TOKEN_NAMES.includes(tokenName)) {
         expect(dark[tokenName]).not.toBe(light[tokenName]);
@@ -197,7 +216,7 @@ describe("theme tokens", function describeThemeTokens(): void {
   });
 
   it("uses the light and dark values of the table", function readsTable(): void {
-    expect(buildTheme("light").tokens["--tes-background"]).toBe("#f6f1e7");
+    expect(buildTheme("light").tokens["--tes-background"]).toBe("#fdf9f0");
     expect(buildTheme("dark").tokens["--tes-background"]).toBe("#0f141d");
   });
 
@@ -224,5 +243,19 @@ describe("theme tokens", function describeThemeTokens(): void {
 
       expect(listLowForegroundContrasts(tokens)).toEqual([]);
     }
+  });
+
+  it("Light surfaces", function checksLightSurfaces(): void {
+    const luminances = readSurfaceLuminances("light");
+
+    expect(luminances.muted).toBeLessThan(luminances.background);
+    expect(luminances.secondary).toBeLessThan(luminances.muted);
+  });
+
+  it("Dark surfaces", function checksDarkSurfaces(): void {
+    const luminances = readSurfaceLuminances("dark");
+
+    expect(luminances.muted).toBeGreaterThan(luminances.background);
+    expect(luminances.secondary).toBeGreaterThan(luminances.muted);
   });
 });

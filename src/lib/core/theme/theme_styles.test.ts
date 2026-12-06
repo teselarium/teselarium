@@ -17,6 +17,7 @@ const BUTTON_VARIANTS = [
   "outline",
   "ghost",
   "destructive",
+  "link",
 ];
 const BADGE_VARIANTS = [
   "primary",
@@ -25,10 +26,14 @@ const BADGE_VARIANTS = [
   "destructive",
   "success",
   "warning",
+  "tag",
 ];
 
 /** The variants of a `<textarea>`. */
 const TEXTAREA_VARIANTS = ["code"];
+
+/** The variants of a `<dl>`. */
+const DESCRIPTION_LIST_VARIANTS = ["data-list"];
 
 const LIGHT_SELECTOR = ':root,\n  [data-tes-color-scheme="light"] {';
 const DARK_SELECTOR = '[data-tes-color-scheme="dark"] {';
@@ -141,7 +146,10 @@ describe("base stylesheet", function describeBaseStylesheet(): void {
 
     expect(preludes.length).toBeGreaterThan(20);
     for (const prelude of preludes) {
-      expect(prelude).not.toMatch(/[.#]/);
+      // At-rules are not selectors: a media query may hold a decimal length.
+      if (!prelude.startsWith("@")) {
+        expect(prelude).not.toMatch(/[.#]/);
+      }
     }
   });
 
@@ -208,7 +216,12 @@ describe("base stylesheet", function describeBaseStylesheet(): void {
       "details",
       "summary",
       '[aria-busy="true"]',
+      '[role="tablist"]',
       '[role="tab"][aria-selected="true"]',
+      "fieldset",
+      "legend",
+      "button svg",
+      'dl[data-tes-variant="data-list"]',
       'textarea[data-tes-variant="code"]',
       "button[data-tes-player]",
       'aside[data-tes-alert="note"]',
@@ -255,6 +268,7 @@ describe("base stylesheet", function describeBaseStylesheet(): void {
       ...BUTTON_VARIANTS,
       ...BADGE_VARIANTS,
       ...TEXTAREA_VARIANTS,
+      ...DESCRIPTION_LIST_VARIANTS,
     ]);
 
     const attributes = [...css.matchAll(/\[data-tes-variant([^\]]*)\]/g)];
@@ -278,6 +292,8 @@ describe("base stylesheet", function describeBaseStylesheet(): void {
         expect(BUTTON_VARIANTS).toContain(value);
       } else if (element.endsWith("textarea")) {
         expect(TEXTAREA_VARIANTS).toContain(value);
+      } else if (element.endsWith("dl")) {
+        expect(DESCRIPTION_LIST_VARIANTS).toContain(value);
       } else {
         expect(element).toMatch(/span$/);
         expect(BADGE_VARIANTS).toContain(value);

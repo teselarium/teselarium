@@ -24,7 +24,7 @@ Mods use configuration files called mod_conf.yaml for defining mod metadata and 
 mod:
   title: "Country Map"
   version: "1.0.1"
-  api: "^0.2.0"
+  api: "^0.3.0"
   description: "Shows any collection on a world map, with a marker per country, a list of its tiles and a card for each one."
   entrypoint: "./main.js"
   type_path: "./country_tile_type.md"
@@ -313,7 +313,7 @@ The sample country map mod, `public/samples/mods/country_map/`, is the complete 
 mod:
   title: "Country Map"
   version: "1.0.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:
@@ -353,7 +353,7 @@ The same mod with its own copy of the files, next to `mod_conf.yaml`:
 mod:
   title: "country_map"
   version: "0.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:

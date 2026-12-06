@@ -111,7 +111,8 @@ function warnLargeChunks(): Plugin {
 /**
  * The base of every e2e build: the instance catalog lists the test-owned
  * entries of `/test-mods/` in place of the vanilla catalog, so no test of
- * the default run can depend on what the vanilla catalog lists.
+ * the default run can depend on what the vanilla catalog lists, and the page
+ * view also shows the component gallery of the parity check.
  */
 const E2E_BASE_ALIASES: Alias[] = [
   {
@@ -119,6 +120,10 @@ const E2E_BASE_ALIASES: Alias[] = [
     replacement: resolveRepoPath(
       "./src/test/registries/test_instance_catalog.ts",
     ),
+  },
+  {
+    find: /^\.\/main\/pages\/PageView\.tsx$/,
+    replacement: resolveRepoPath("./src/test/registries/gallery_page_view.tsx"),
   },
 ];
 

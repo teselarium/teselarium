@@ -53,7 +53,7 @@ export async function drawsOpenAsPrimary(context: CaseContext): Promise<void> {
       getComputedStyle(findButton(context, "View Listed mosaic"))
         .backgroundColor,
     )
-    .toBe(readTokenAs("--tes-background", "color"));
+    .toBe(readTokenAs("--tes-muted", "color"));
 }
 
 /**

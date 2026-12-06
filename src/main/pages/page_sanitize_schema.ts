@@ -9,6 +9,7 @@ const BADGE_VARIANTS = [
   "destructive",
   "success",
   "warning",
+  "tag",
 ];
 
 const SECTIONING_ELEMENTS = ["article", "section", "header", "footer", "aside"];

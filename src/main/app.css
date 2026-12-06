@@ -27,6 +27,7 @@
   --primary-foreground: var(--tes-primary-foreground);
   --secondary: var(--tes-secondary);
   --secondary-foreground: var(--tes-secondary-foreground);
+  --link: var(--tes-link);
   --muted: var(--tes-muted);
   --muted-foreground: var(--tes-muted-foreground);
   --accent: var(--tes-accent);
@@ -68,6 +69,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-link: var(--link);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -95,11 +97,22 @@
   --font-mono: var(--tes-font-mono);
   --shadow-lg: var(--tes-shadow);
   /*
-   * The panels' shadow (sidebar, stage bar, frame): 2px down and right, without blur.
-   * A blurred shadow beside a running mod's frame slows the mod down in
-   * WebKit; this one costs nothing to draw. App-only: mods do not get it.
+   * The panels' and controls' shadow (sidebar, stage bar, frame, and the
+   * shadcn components' `shadow-xs` and `shadow-sm`): the theme's small
+   * shadow, 2px down and right, without blur. A blurred shadow beside a
+   * running mod's frame slows the mod down in WebKit; this one costs nothing
+   * to draw.
    */
-  --shadow-panel: 2px 2px 0 rgb(0 0 0 / 0.06);
+  --shadow-xs: var(--tes-shadow-sm);
+  --shadow-sm: var(--tes-shadow-sm);
+  --shadow-panel: var(--tes-shadow-sm);
+  /*
+   * The app's page titles: the size and line height of the base stylesheet's
+   * `h1` (src/lib/core/theme/base_stylesheet.css), so they match a mod's and
+   * a page's level 1 heading.
+   */
+  --text-page-title: 2rem;
+  --text-page-title--line-height: 1.25;
   /* `p-4` is 4 × `--tes-space-1`, which is `--tes-space-4`. */
   --spacing: var(--tes-space-1);
 }
@@ -214,7 +227,7 @@
 
 /*
  * The mosaic icon's shapes (catalog_icons.ts): the theme's primary,
- * secondary, destructive and warning colors, deep in light and pastel in
+ * link, destructive and warning colors, deep in light and pastel in
  * dark, made 20% more saturated where the browser supports relative colors.
  */
 .mosaic-shape-1 {
@@ -222,7 +235,7 @@
 }
 
 .mosaic-shape-2 {
-  --mosaic-shape: var(--tes-secondary);
+  --mosaic-shape: var(--tes-link);
 }
 
 .mosaic-shape-3 {

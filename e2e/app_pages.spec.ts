@@ -506,7 +506,7 @@ test.describe("Tinted images in pages", function describeTintedImages(): void {
       expect(await mark.evaluate(readBackgroundColor)).toBe(textColor);
       // Inside its link, the mark's text is the link's, in this scheme.
       expect(textColor).toBe(
-        await page.evaluate(readTokenAs, ["--tes-secondary", "color"]),
+        await page.evaluate(readTokenAs, ["--tes-link", "color"]),
       );
     });
   }

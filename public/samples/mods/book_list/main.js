@@ -5,7 +5,7 @@
  *
  * It is also an example of getting the app's look without classes: each book
  * is a plain button, `<small>` mutes the authors, `<dialog>` is the card,
- * `<dl>` holds the details, `<span data-tes-variant="secondary">` makes the
+ * `<dl>` holds the details, `<span data-tes-variant="tag">` makes the
  * genre badges, `<tes-tile-body>` renders the body, and `role="status"` shows
  * the empty list as a notice. This mod's own CSS sets layout, and the books'
  * corner shape and shadow, from the theme's `--tes-radius` and `--tes-shadow`.
@@ -401,7 +401,7 @@ function buildGenreBadges(tile) {
   const badges = document.createElement("p");
   for (const genre of readBookGenres(tile)) {
     const badge = document.createElement("span");
-    badge.dataset.tesVariant = "secondary";
+    badge.dataset.tesVariant = "tag";
     badge.textContent = genre;
     badges.append(badge);
   }

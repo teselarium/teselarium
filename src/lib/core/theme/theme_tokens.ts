@@ -33,8 +33,9 @@ function defineSharedToken(name: string, value: string): Readonly<ThemeToken> {
 
 /**
  * The only source of the app's and the mods' colors, fonts and spacing. The
- * color tokens are shadcn/ui's role names under `--tes-`, plus `highlight`
- * (the secondary badge's fill), `warning` and `success`. Gaudí's trencadís:
+ * color tokens are shadcn/ui's role names under `--tes-`, plus `link` (the
+ * teal of links), `highlight` (the tag badge's fill), `warning` and
+ * `success`. Gaudí's trencadís:
  * cobalt and turquoise glazes, saffron and leaf-green shards, on stone and
  * white ceramic by day and on night blue by night. Every text role has a
  * contrast of at least 4.5:1 on the background, the card and the muted
@@ -42,7 +43,7 @@ function defineSharedToken(name: string, value: string): Readonly<ThemeToken> {
  * contrast").
  */
 export const THEME_TOKENS: readonly Readonly<ThemeToken>[] = Object.freeze([
-  defineColorToken("--tes-background", "#f6f1e7", "#0f141d"),
+  defineColorToken("--tes-background", "#fdf9f0", "#0f141d"),
   defineColorToken("--tes-foreground", "#1d2433", "#f2ede3"),
   defineColorToken("--tes-card", "#ffffff", "#18202c"),
   defineColorToken("--tes-card-foreground", "#1d2433", "#f2ede3"),
@@ -50,9 +51,10 @@ export const THEME_TOKENS: readonly Readonly<ThemeToken>[] = Object.freeze([
   defineColorToken("--tes-popover-foreground", "#1d2433", "#f2ede3"),
   defineColorToken("--tes-primary", "#1f4e9c", "#78a6f2"),
   defineColorToken("--tes-primary-foreground", "#ffffff", "#0f141d"),
-  defineColorToken("--tes-secondary", "#0b6f6c", "#4fc3bb"),
-  defineColorToken("--tes-secondary-foreground", "#ffffff", "#0f141d"),
-  defineColorToken("--tes-muted", "#f9f5ee", "#141a25"),
+  defineColorToken("--tes-secondary", "#ece4d4", "#222b3a"),
+  defineColorToken("--tes-secondary-foreground", "#1d2433", "#f2ede3"),
+  defineColorToken("--tes-link", "#0b6f6c", "#4fc3bb"),
+  defineColorToken("--tes-muted", "#f6f1e7", "#141a25"),
   defineColorToken("--tes-muted-foreground", "#5b6170", "#a4abb9"),
   defineColorToken("--tes-accent", "#f2c14e", "#e9b949"),
   defineColorToken("--tes-accent-foreground", "#1d2433", "#0f141d"),
@@ -85,6 +87,7 @@ export const THEME_TOKENS: readonly Readonly<ThemeToken>[] = Object.freeze([
     "--tes-shadow",
     "0 10px 15px -3px rgb(0 0 0 / 0.12), 0 4px 6px -4px rgb(0 0 0 / 0.12)",
   ),
+  defineSharedToken("--tes-shadow-sm", "2px 2px 0 rgb(0 0 0 / 0.06)"),
   defineSharedToken("--tes-content-width", "65rem"),
   defineSharedToken("--tes-reading-width", "55rem"),
 ]);

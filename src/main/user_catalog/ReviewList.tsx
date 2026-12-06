@@ -132,7 +132,7 @@ function ReviewRow({
     <li className="flex gap-3 py-2" data-review-row={row.status}>
       {/* 32px on a phone, as touch needs; the app's usual size from `sm`. */}
       <Checkbox
-        className="mt-0.5 size-8 sm:size-5"
+        className="mt-0.5 size-8 shadow-none sm:size-5"
         aria-label={describeCheckbox(row)}
         checked={isCheckable && isChecked}
         disabled={!isCheckable || isDisabled}

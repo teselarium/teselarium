@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
 import {

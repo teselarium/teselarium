@@ -38,7 +38,7 @@ The mod's own CSS sets layout only. The frame has no `allow-forms`, so its forms
 mod:
   title: "Mod Viewer"
   version: "0.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   description: "Shows a mod's metadata and runs it with or without tiles."
   entrypoint: "./main.js"
   test_path: "./test.js"

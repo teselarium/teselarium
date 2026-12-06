@@ -16,7 +16,7 @@ export interface TokenColor {
  * the module loads its stylesheet through Vite.
  */
 export const LIGHT_COLORS = {
-  background: { value: "#f6f1e7", computed: "rgb(246, 241, 231)" },
+  background: { value: "#fdf9f0", computed: "rgb(253, 249, 240)" },
   foreground: { value: "#1d2433", computed: "rgb(29, 36, 51)" },
   primary: { value: "#1f4e9c", computed: "rgb(31, 78, 156)" },
   popover: { value: "#ffffff", computed: "rgb(255, 255, 255)" },
@@ -147,6 +147,19 @@ export function readOutlineColor(selector: string): string {
     throw new Error(`No element matches "${selector}"`);
   }
   return getComputedStyle(element).outlineColor;
+}
+
+/**
+ * Runs in a frame: the computed value of `property` on the first element
+ * matching `selector`, given as `[selector, property]`.
+ */
+export function readComputedValue(selectorAndProperty: string[]): string {
+  const [selector, property] = selectorAndProperty;
+  const element = document.querySelector(selector);
+  if (element === null) {
+    throw new Error(`No element matches "${selector}" to read its ${property}`);
+  }
+  return getComputedStyle(element).getPropertyValue(property);
 }
 
 /** Runs on an element: its computed `box-shadow`, `none` when it has none. */

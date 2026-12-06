@@ -66,7 +66,7 @@ Its TypeScript source, in `default_mods/mosaic_viewer/src/`, gets the app's look
 - the mod's and the collection's titles are buttons with `data-tes-variant="ghost"`, "Open mosaic" a `<button type="submit">`, drawn as the primary button, and "Check mosaic" and "Download" plain `<button>`s, drawn as outline buttons, so the page has one primary action;
 - errors and notices are `role="alert"` and `role="status"` elements.
 
-In edit mode, the selected tab gets the pressed button's outline (`aria-selected="true"`) and `data-tes-variant="secondary"`, the other `ghost`, the YAML is a `<textarea data-tes-variant="code">`, and the problems' levels are badges.
+In edit mode, the tabs are the base stylesheet's tabs: the selected one (`aria-selected="true"`) is filled with `--tes-card` and has the small shadow, and keeps `data-tes-variant="secondary"`, the other `ghost`, the YAML is a `<textarea data-tes-variant="code">`, and the problems' levels are badges.
 
 The mod's own CSS sets layout only. The frame has no `allow-forms`, so its form is never submitted: "Open mosaic" handles its click and calls `preventDefault()`. See "Write HTML, get the app's look" in the [theme module](../../lib/core/theme/README.md).
 
@@ -78,7 +78,7 @@ The mod's own CSS sets layout only. The frame has no `allow-forms`, so its form 
 mod:
   title: "Mosaic Viewer"
   version: "0.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   description: "Shows a mosaic's mod, collection, config, aliases and permissions, opens it and checks it."
   entrypoint: "./main.js"
   test_path: "./test.js"

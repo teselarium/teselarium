@@ -50,7 +50,7 @@ The mod's own CSS sets layout only: the metadata's two columns are a grid, and i
 mod:
   title: "Tile Viewer"
   version: "0.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   description: "Shows a tile's metadata and body and, when it is opened from a collection, its place in it, with the previous and next tiles."
   entrypoint: "./main.js"
   test_path: "./test.js"

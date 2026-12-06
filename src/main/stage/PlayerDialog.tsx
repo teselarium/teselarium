@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { Checkbox } from "@/vendor/shadcn/ui/checkbox.tsx";
 import { Label } from "@/vendor/shadcn/ui/label.tsx";
 import type { ActionMod, PlayerAction } from "../../lib/core/stage/index.ts";
@@ -229,6 +229,7 @@ export function PlayerDialog({
           </p>
           <div className="mt-4 flex items-center gap-2">
             <Checkbox
+              className="shadow-none"
               id={alwaysId}
               checked={alwaysPlays}
               onCheckedChange={handleAlwaysChange}

@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { Label } from "@/vendor/shadcn/ui/label.tsx";
 import { Checkbox } from "@/vendor/shadcn/ui/checkbox.tsx";
 import { describePermissionLine } from "../../lib/core/permissions/index.ts";
@@ -169,6 +169,7 @@ function ConsentLineRow({
     <li className="flex flex-col gap-1">
       <div className="flex items-start gap-2">
         <Checkbox
+          className="shadow-none"
           id={checkboxId}
           checked={isChecked}
           onCheckedChange={handleCheckedChange}
@@ -321,6 +322,7 @@ export function SiteConsentDialog({
       </p>
       <div className="mt-4 flex items-center gap-2">
         <Checkbox
+          className="shadow-none"
           id={rememberId}
           checked={remembers}
           onCheckedChange={handleRememberChange}

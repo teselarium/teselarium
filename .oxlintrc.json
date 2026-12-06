@@ -27,6 +27,41 @@
   },
   "overrides": [
     {
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@/vendor/shadcn/ui/button.tsx",
+                "message": "Project code imports shadcn's Button from its wrapper, src/main/Button.tsx or src/main/button_variants.ts, which matches the mods' base stylesheet (docs/modules/lib/core/theme/README.md)."
+              },
+              {
+                "name": "@/vendor/shadcn/ui/card.tsx",
+                "message": "Project code imports shadcn's Card from its wrapper, src/main/Card.tsx, which matches the mods' base stylesheet (docs/modules/lib/core/theme/README.md)."
+              },
+              {
+                "name": "@/vendor/shadcn/ui/input.tsx",
+                "message": "Project code imports shadcn's Input from its wrapper, src/main/Input.tsx, which matches the mods' base stylesheet (docs/modules/lib/core/theme/README.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/main/Button.tsx",
+        "src/main/button_variants.ts",
+        "src/main/Card.tsx",
+        "src/main/Input.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
       "files": ["src/vendor/**"],
       "rules": {
         "react/only-export-components": "off",

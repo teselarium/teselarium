@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Alert, AlertDescription } from "@/vendor/shadcn/ui/alert.tsx";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
 import { StageDialog } from "../stage/StageDialog.tsx";
 

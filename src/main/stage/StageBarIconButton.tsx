@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { HoverTooltip } from "../HoverTooltip.tsx";
 
 type StageBarIconButtonProps = Omit<
