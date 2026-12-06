@@ -5,9 +5,9 @@
 The app's interface repeats its patterns as copied class strings instead of naming them. An audit of `src/main/` (60 components, about 300 class names) found:
 
 - `[overflow-wrap:anywhere]` written 39 times, though Tailwind has the `wrap-anywhere` utility;
-- the same muted description text 20 times (`m-0 text-sm text-muted-foreground`, `text-xs text-muted-foreground`);
-- the Settings rows' layout 6 times, the dialog titles' and footers' classes 4 times each, and `min-h-8` button constants in three files;
-- `<CardTitle role="heading" aria-level={2}>` 5 times, patching a shadcn `div` into a heading at each call site.
+- the same muted description text 24 times (`m-0 text-sm text-muted-foreground`, `text-xs text-muted-foreground`);
+- the Settings rows' layout 6 times, the dialog titles' and footers' classes 4 times each, and `min-h-8` button constants in four files;
+- `<CardTitle role="heading" aria-level={2}>` 6 times, patching a shadcn `div` into a heading at each call site.
 
 The app also has two badge components with overlapping variants (shadcn's `Badge` and the project's `StatusBadge`), and its alerts differ from the mods' (no red border on errors, no small shadow). Since `unify-app-and-mod-look`, the parity check catches such differences, but it only covers buttons, the card and the input so far.
 
@@ -31,7 +31,7 @@ None.
 
 ## Impact
 
-- **Code**: `src/main/` components (stage dialogs, Settings, user catalog, stage bar lists), new project wrappers `Badge` and `Alert`, new vendored shadcn components (`item`, `field`, `empty`) in `src/vendor/shadcn/ui/` with the README's component table, the lint rule from `unify-app-and-mod-look` extended to badge and alert imports, `e2e/theme_parity.spec.ts` and its gallery.
+- **Code**: `src/main/` components (stage dialogs, Settings, user catalog, stage bar lists), new project wrappers `Badge` and `Alert`, new vendored shadcn components (`item`, `field`, `empty`) in `src/vendor/shadcn/ui/` with the README's component table, the lint rule from `unify-app-and-mod-look` extended to badge and alert imports, `e2e/theme_parity.spec.ts`, the component gallery (`src/test/gallery/`) and the gallery test mod (`e2e/test_mods/gallery/`).
 - **Docs**: `docs/code_conventions.md`, the vendored README, and the theme README's vocabulary table (the app's component for each part).
 - **Visible changes**: the app's error alerts get a red border and every alert the small shadow; message badges from mods (the stage bar's "Mod" badge, `secondary`) are already a quiet fill since `unify-app-and-mod-look`; spacing may even out where rows move to `Item`. Everything else looks the same.
 - **Phones and color schemes**: the badge and alert parity runs in light and in dark. Rows moved to `Item` keep their current layout at 360×740, checked by the existing Settings and dialog e2e tests at phone viewports.

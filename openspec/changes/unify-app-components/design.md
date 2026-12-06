@@ -31,12 +31,14 @@ They match three repeated patterns: list rows, form rows with a description, and
 |---|---|---|
 | dialog title classes ×4 | `StageDialogTitle` | next to `StageDialog`, used by `CatalogDialogFrame`, `ApiMismatchDialog`, `ActionDialog`, `PlayerDialog` |
 | dialog footer classes ×4 | `StageDialogFooter` | same |
-| muted description text ×20 | `StageDialogDescription`, `FieldDescription`, `CardDescription`, `ItemDescription` | by context |
-| `<CardTitle role="heading" aria-level={2}>` ×5 | `SettingsSection` (Card wrapper + a real `<h2>` inside `CardTitle`) | `src/main/settings/` |
+| muted description text ×24 | `StageDialogDescription`, `FieldDescription`, `CardDescription`, `ItemDescription` | by context |
+| `<CardTitle role="heading" aria-level={2}>` ×6 | `SettingsSection` (Card wrapper + a real `<h2>` inside `CardTitle`) | `src/main/settings/` |
 | Settings rows ×6, `UserCatalogRow`, `RecentlyUsedRow` | `Item` and its parts | Settings, user catalog |
 | empty-list paragraphs | `Empty` | Settings lists, user catalog |
 | `[overflow-wrap:anywhere]` ×39 | `wrap-anywhere` | everywhere |
-| `min-h-8` button constants ×3 | one size of the project `Button` | after checking why `min-h` (a height that grows for wrapped labels) was used instead of `h-8` |
+| `min-h-8` button constants ×4 (`CatalogDialogFrame`, `UserCatalogRow`, `FilePickers`, and `HistoryDialog` with `min-w-8` for icon buttons) | one size of the project `Button` | after checking why `min-h` was used instead of `h-8`: most likely 32px touch targets that can grow for wrapped labels |
+
+Two other `min-h-8` uses aren't buttons: a checkbox label row in `ReviewList` and an input in `AddMosaicDialog`. They're touch targets of their own and stay as they are.
 
 The dialog parts stay native-dialog parts: the stage dialogs are a native `<dialog>` on purpose, so they don't use shadcn's `DialogTitle`.
 
@@ -60,7 +62,7 @@ The lint rule from `unify-app-and-mod-look` is extended to `badge.tsx` and `aler
 
 ### Parity
 
-The gallery gains every badge variant and both alerts on the app side, and the test mod gains the matching `<span data-tes-variant>`, `role="alert"` and `role="status"` elements. The pairs are added to the check's data, with no new exception expected.
+The app side of the check is the component gallery, `src/test/gallery/ComponentGallery.tsx`, which e2e builds show at `#/settings/component-gallery`; the mod side is the gallery test mod, `e2e/test_mods/gallery/`. The gallery gains every badge variant and both alerts, and the test mod gains the matching `<span data-tes-variant>`, `role="alert"` and `role="status"` elements. Each pair is a `buildPair` entry in `PARITY_PAIRS` of `e2e/theme_parity.spec.ts`, with no new entry in `PARITY_EXCEPTIONS` expected.
 
 ### Conventions
 

@@ -8,7 +8,7 @@
 
 - [ ] 2.1 Add the project `Badge` with the variants of design.md's table, move `StatusBadge`'s and every direct badge import's users to it, remove `StatusBadge`, and extend the lint rule to `badge.tsx`. Verify with unit tests of each variant's classes, and that `npm run lint` fails on a direct badge import.
 - [ ] 2.2 Add the project `Alert` (small shadow on both variants, `border-destructive` on destructive), move every alert import to it, and extend the lint rule to `alert.tsx`. Verify with unit tests, and that the load-error e2e tests still pass.
-- [ ] 2.3 Add every badge variant and both alerts to the parity gallery and the test mod, and their pairs to `e2e/theme_parity.spec.ts`. Verify that the cases "Status badges in both color schemes" and "Error alert" pass in light and dark, and that the check fails when one override is removed.
+- [ ] 2.3 Add every badge variant and both alerts to the component gallery (`src/test/gallery/ComponentGallery.tsx`) and the gallery test mod (`e2e/test_mods/gallery/`), and their pairs as `buildPair` entries in `PARITY_PAIRS` of `e2e/theme_parity.spec.ts`. Verify that the cases "Status badges in both color schemes" and "Error alert" pass in light and dark, and that the check fails when one override is removed.
 
 ## 3. Dialogs
 
@@ -22,7 +22,7 @@
 ## 5. Utilities
 
 - [ ] 5.1 Replace every `[overflow-wrap:anywhere]` with `wrap-anywhere`. Verify with `grep -rn 'overflow-wrap:anywhere' src/main` returning nothing, and that the long-word e2e tests pass.
-- [ ] 5.2 Check why the `min-h-8` button constants use a minimum height, and replace the three constants with one size of the project `Button`. Verify with `grep -rn 'min-h-8' src/main` returning only the `Button` wrapper, and that the affected dialogs' e2e tests pass at 360×740.
+- [ ] 5.2 Check why the four `min-h-8` button constants (`CatalogDialogFrame`, `UserCatalogRow`, `FilePickers`, `HistoryDialog`) use a minimum height, and replace them with one size of the project `Button`, leaving the non-button uses in `ReviewList` and `AddMosaicDialog` as they are. Verify with `grep -rn 'min-h-8' src/main` returning only the `Button` wrapper, `ReviewList.tsx` and `AddMosaicDialog.tsx`, and that the affected dialogs' e2e tests pass at 360×740.
 
 ## 6. Conventions and docs
 
