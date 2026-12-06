@@ -180,14 +180,37 @@ describe("bundleDefaultMod", function describeBundleDefaultMod(): void {
     await expect(bundling).rejects.toThrow(fixtureModLabel("outside_import"));
     await expect(bundling).rejects.toThrow("../outside_module.ts");
     await expect(bundling).rejects.toThrow("outside the mod folder");
+    await expect(bundling).rejects.toThrow(
+      "its own files, the shared interface in src/test/fixtures/default_mods/ui/ and npm packages",
+    );
+  });
+
+  it("bundles an import from the shared interface folder", async function bundlesInterfaceImport(): Promise<void> {
+    const servedFiles = await bundleDefaultMod(
+      fixtureModFolder("interface_import"),
+    );
+    const mainText = readServedText(servedFiles, "main.js");
+
+    expect(mainText).toContain("shared_interface_label:");
+    expect(mainText).not.toMatch(LEFT_IMPORT_PATTERN);
+  });
+
+  it("fails on an import from another mod, naming both", async function failsOnOtherModImport(): Promise<void> {
+    const bundling = bundleDefaultMod(fixtureModFolder("other_mod_import"));
+
+    await expect(bundling).rejects.toThrow(fixtureModLabel("other_mod_import"));
+    await expect(bundling).rejects.toThrow("split_mod/src/cards.ts");
+    await expect(bundling).rejects.toThrow("outside the mod folder");
   });
 });
 
 describe("listDefaultModNames", function describeListDefaultModNames(): void {
-  it("lists the subfolders, not the root files", function listsSubfolders(): void {
+  it("lists the subfolders, not the root files nor the shared interface folder", function listsSubfolders(): void {
     expect(listDefaultModNames(FIXTURE_MODS_FOLDER)).toEqual([
+      "interface_import",
       "main_conflict",
       "missing_import",
+      "other_mod_import",
       "outside_import",
       "plain_mod",
       "split_mod",

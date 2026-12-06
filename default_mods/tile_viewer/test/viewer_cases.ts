@@ -20,7 +20,7 @@ function hasBodyText(context: CaseContext, text: string): boolean {
 function listTopLevelKeys(context: CaseContext): (string | null)[] {
   const keys: (string | null)[] = [];
   for (const term of context.root.querySelectorAll(
-    'section[aria-label="Metadata"] > dl > div > dt',
+    'section[aria-label="Metadata"] > dl > dt',
   )) {
     keys.push(term.textContent);
   }
@@ -125,12 +125,8 @@ export async function showsNestedMetadata(context: CaseContext): Promise<void> {
   context.expect(findMetadataValue(context, "pages").textContent).toBe("156");
   context.expect(findMetadataValue(context, "read").textContent).toBe("true");
   const edition = findMetadataValue(context, "edition");
-  context
-    .expect(edition.querySelector("dl > div > dt")?.textContent)
-    .toBe("year");
-  context
-    .expect(edition.querySelector("dl > div > dd")?.textContent)
-    .toBe("1940");
+  context.expect(edition.querySelector("dl > dt")?.textContent).toBe("year");
+  context.expect(edition.querySelector("dl > dd")?.textContent).toBe("1940");
 }
 
 export async function linksWebAddresses(context: CaseContext): Promise<void> {

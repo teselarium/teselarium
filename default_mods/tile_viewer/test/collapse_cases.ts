@@ -32,17 +32,21 @@ function isShown(element: Element): boolean {
   return getComputedStyle(element).display !== "none";
 }
 
-/** The field of a key, its `<div>`. */
-function findField(context: CaseContext, key: string): HTMLElement {
-  return findMetadataValue(context, key).parentElement as HTMLElement;
+/** Whether a key's field is hidden: its term and its value both. */
+function isFieldHidden(context: CaseContext, key: string): boolean {
+  const value = findMetadataValue(context, key);
+  const term = value.previousElementSibling as HTMLElement;
+  const isHidden = term.hidden === true && value.hidden === true;
+  return isHidden;
 }
 
 function listShownKeys(context: CaseContext): (string | null)[] {
   const keys: (string | null)[] = [];
-  const selector = 'section[aria-label="Metadata"] > dl > div';
-  for (const field of context.root.querySelectorAll(selector)) {
-    if (isShown(field)) {
-      keys.push(field.querySelector("dt")?.textContent ?? null);
+  const selector = 'section[aria-label="Metadata"] > dl > dt';
+  for (const term of context.root.querySelectorAll(selector)) {
+    const value = term.nextElementSibling;
+    if (isShown(term) && value !== null && isShown(value)) {
+      keys.push(term.textContent);
     }
   }
   return keys;
@@ -84,7 +88,7 @@ export async function collapsesLongMetadata(
   const moreLine = findMoreLine(context, "genres");
   context.expect(moreLine.textContent).toBe("and 4 more");
   context.expect(isShown(moreLine)).toBe(true);
-  context.expect(findField(context, "source").hidden).toBe(true);
+  context.expect(isFieldHidden(context, "source")).toBe(true);
   const header = findElement(
     context,
     'section[aria-label="Metadata"] > header',

@@ -26,8 +26,9 @@ export async function showsTargetMetadata(context: CaseContext): Promise<void> {
   context
     .expect(readBadge(context.root.querySelector("header span")))
     .toEqual({ text: "1.0.0", variant: "secondary" });
+  const header = findElement(context, 'article[data-tes-part="page-header"]');
   context
-    .expect(readDefinition(context, "Description").textContent)
+    .expect(header.querySelector(":scope > p")?.textContent)
     .toBe("A fixture mod that the viewer's tests show.");
   context.expect(findTerm(context, "Name")).toBe(null);
   context
@@ -37,9 +38,10 @@ export async function showsTargetMetadata(context: CaseContext): Promise<void> {
       ),
     )
     .toBe(true);
+  const tileType = readDefinition(context, "Tile type");
   context
-    .expect(readDefinition(context, "Tile type").textContent)
-    .toBe("(none)");
+    .expect(tileType.querySelector('[data-tes-part="empty"]')?.textContent)
+    .toBe("No tile type");
   context
     .expect(
       readDefinition(context, "Default mosaic").textContent?.endsWith(

@@ -9,12 +9,9 @@ import { renderForm } from "./edit_form.ts";
 import { hasUnsavedChanges, VALIDATION_DELAY_MS } from "./edit_view.ts";
 import type { EditNodes, EditStart, EditView } from "./edit_view.ts";
 import { describeError } from "./error_messages.ts";
-import {
-  buildBadge,
-  buildButton,
-  buildErrorAlert,
-  buildStatusMessage,
-} from "./page_elements.ts";
+import { buildActionButton } from "../../ui/actions.ts";
+import { buildErrorAlert, buildStatusMessage } from "../../ui/alerts.ts";
+import { buildBadge } from "../../ui/badges.ts";
 
 /** A default mod name, which `mods.inspect` resolves itself. */
 const DEFAULT_MOD_NAME = /^[a-z][a-z0-9_]*$/;
@@ -385,10 +382,10 @@ function buildActions(view: EditView): HTMLElement {
     "click",
     handleSaveClick.bind(undefined, view),
   );
-  const cancelButton = buildButton(
-    "Cancel",
-    cancelEditing.bind(undefined, view),
-  );
+  const cancelButton = buildActionButton({
+    label: "Cancel",
+    handleClick: cancelEditing.bind(undefined, view),
+  });
   form.append(view.nodes.saveButton, cancelButton);
   return form;
 }
@@ -413,16 +410,16 @@ async function offerKeptDraft(view: EditView): Promise<void> {
   const notice = buildStatusMessage(
     "A draft of this mosaic was kept from your last visit.",
   );
-  const restoreButton = buildButton(
-    "Restore draft",
-    restoreDraft.bind(undefined, view, kept),
-  );
-  restoreButton.dataset.tesVariant = "outline";
-  const discardButton = buildButton(
-    "Discard",
-    discardKeptDraft.bind(undefined, view),
-  );
-  discardButton.dataset.tesVariant = "outline";
+  const restoreButton = buildActionButton({
+    label: "Restore draft",
+    handleClick: restoreDraft.bind(undefined, view, kept),
+    variant: "outline",
+  });
+  const discardButton = buildActionButton({
+    label: "Discard",
+    handleClick: discardKeptDraft.bind(undefined, view),
+    variant: "outline",
+  });
   const form = document.createElement("form");
   form.setAttribute("aria-label", "Kept draft");
   form.append(restoreButton, discardButton);

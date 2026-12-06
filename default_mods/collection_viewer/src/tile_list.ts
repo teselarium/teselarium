@@ -1,4 +1,6 @@
 import type { CollectionInspection } from "../../mod_api.d.ts";
+import { buildLinkButton } from "../../ui/actions.ts";
+import { buildStackingTable, buildTableRow } from "../../ui/stacking_table.ts";
 import { filterTileIndexes } from "./tile_filter.ts";
 import { labelTiles } from "./tile_labels.ts";
 import { openTile } from "./viewer_view.ts";
@@ -20,25 +22,8 @@ function describeCount(shown: number, total: number): string {
 }
 
 /**
- * The explicit role of each cell. Tables that stack their rows in a narrow
- * frame change their parts' `display`, and some browsers then drop the
- * implicit table semantics. Explicit roles keep them.
- */
-const CELL_ROLES: Record<"td" | "th", string> = {
-  td: "cell",
-  th: "columnheader",
-};
-
-function buildCell(tagName: "td" | "th", content: string | Node): HTMLElement {
-  const cell = document.createElement(tagName);
-  cell.setAttribute("role", CELL_ROLES[tagName]);
-  cell.append(content);
-  return cell;
-}
-
-/**
- * A tile: its label, as a button named after it that opens the tile in the
- * tile viewer, then its full address in muted text.
+ * A tile: its label, as a link button named after it that opens the tile in
+ * the tile viewer, then its full address in muted text.
  */
 function buildTileRow(
   view: ViewerView,
@@ -46,19 +31,13 @@ function buildTileRow(
   label: string,
   address: string,
 ): HTMLElement {
-  const row = document.createElement("tr");
-  row.setAttribute("role", "row");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.dataset.tesVariant = "ghost";
-  button.textContent = label;
-  button.addEventListener(
-    "click",
+  const button = buildLinkButton(
+    label,
     openTile.bind(undefined, view, collectionSource, address),
   );
   const addressElement = document.createElement("small");
   addressElement.textContent = address;
-  row.append(buildCell("td", button), buildCell("td", addressElement));
+  const row = buildTableRow([button, addressElement]);
   return row;
 }
 
@@ -92,27 +71,12 @@ function buildFilterField(tileList: TileList): HTMLElement {
 }
 
 /**
- * The tiles as a plain `<table>` in an `<article>`: the theme draws the
+ * The tiles as a stacking table in an `<article>`: the theme draws the
  * article as a card, and gives the rows separators and a hover highlight.
- * Its parts carry explicit table roles (see `CELL_ROLES`).
  */
 function buildTileCard(rows: HTMLElement[]): HTMLElement {
-  const header = document.createElement("tr");
-  header.setAttribute("role", "row");
-  for (const column of TILE_COLUMNS) {
-    header.append(buildCell("th", column));
-  }
-  const head = document.createElement("thead");
-  head.setAttribute("role", "rowgroup");
-  head.append(header);
-  const body = document.createElement("tbody");
-  body.setAttribute("role", "rowgroup");
-  body.append(...rows);
-  const table = document.createElement("table");
-  table.setAttribute("role", "table");
-  table.append(head, body);
   const card = document.createElement("article");
-  card.append(table);
+  card.append(buildStackingTable(TILE_COLUMNS, rows));
   return card;
 }
 

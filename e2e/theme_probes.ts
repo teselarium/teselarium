@@ -551,6 +551,63 @@ export function listOwnLookDeclarations(): string[] {
   return found;
 }
 
+/**
+ * Runs in a frame: the look declarations of the default mods' shared parts
+ * (the `<style data-tes-part-styles>`, default_mods/ui/part_styles.ts) whose
+ * value is not a theme token, as `selector { property: value }`. Empty for a
+ * mod that uses no styled part. Self-contained, since it runs in a frame.
+ */
+export function listPartStyleLiterals(): string[] {
+  const lookPattern = /^(background|border|font)|color$|shadow$/;
+  const tokenPattern = /^var\(--tes-[a-z0-9-]+\)$/;
+  const styleElement = document.querySelector<HTMLStyleElement>(
+    "style[data-tes-part-styles]",
+  );
+  const literals: string[] = [];
+  const sheet = styleElement?.sheet ?? null;
+  if (sheet === null) {
+    return literals;
+  }
+  const rules: CSSRule[] = [...sheet.cssRules];
+  while (rules.length > 0) {
+    const rule = rules.shift() as CSSRule;
+    if (rule instanceof CSSGroupingRule) {
+      rules.push(...rule.cssRules);
+    }
+    if (!(rule instanceof CSSStyleRule)) {
+      continue;
+    }
+    for (const property of rule.style) {
+      const value = rule.style.getPropertyValue(property).trim();
+      if (lookPattern.test(property) && !tokenPattern.test(value)) {
+        literals.push(`${rule.selectorText} { ${property}: ${value} }`);
+      }
+    }
+  }
+  return literals;
+}
+
+/**
+ * Runs in a frame: whether the first element matching the selector computes
+ * the property to the token's value, read on a temporary element. The args
+ * are `[selector, property, token]`. Self-contained, since it runs in a frame.
+ */
+export function matchesTokenValue(selectorPropertyAndToken: string[]): boolean {
+  const [selector, property, token] = selectorPropertyAndToken;
+  const element = document.querySelector(selector);
+  if (element === null) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.setProperty(property, `var(${token})`);
+  document.body.append(probe);
+  const tokenValue = getComputedStyle(probe).getPropertyValue(property);
+  probe.remove();
+  const matches =
+    getComputedStyle(element).getPropertyValue(property) === tokenValue;
+  return matches;
+}
+
 /** WCAG's minimum contrast ratio for normal text. */
 export const MINIMUM_TEXT_CONTRAST = 4.5;
 

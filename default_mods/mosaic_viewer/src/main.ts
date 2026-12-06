@@ -6,12 +6,10 @@
  * `mosaics.inspect`, then its mod with `mods.inspect` and its collection
  * with `collections.inspect`, in parallel, so no tile is requested.
  *
- * Like the mod viewer, it gets the app's look without classes: the theme's
- * base stylesheet styles semantic HTML like the app's components (a submit
- * button is the primary button, an `<article>` a card, `role="alert"` an
- * alert), `data-tes-variant` picks the variants that have no semantic HTML
- * (badges, ghost buttons), and this mod's own CSS sets layout only. See
- * "Write HTML, get the app's look" in docs/modules/lib/core/theme/README.md.
+ Like the other default mods, it is built from the default mods' shared
+ * interface (default_mods/ui/): a header card with the actions, then cards
+ * of data lists. Its look comes from the theme and those parts, and its own
+ * CSS sets layout only.
  */
 
 import type {
@@ -27,13 +25,10 @@ import {
   startViewerEditing,
 } from "./edit_start.ts";
 import { describeError } from "./error_messages.ts";
-import { buildErrorAlert, buildStatusMessage } from "./page_elements.ts";
+import { buildErrorAlert, buildStatusMessage } from "../../ui/alerts.ts";
+import { renderMessagePage } from "../../ui/page_header.ts";
 import { showProvenance } from "./provenance_section.ts";
-import {
-  addViewerStyle,
-  renderInspection,
-  renderMessage,
-} from "./viewer_page.ts";
+import { addViewerStyle, renderInspection } from "./viewer_page.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
 /** The viewers the titles open when the config names none. */
@@ -133,7 +128,7 @@ export default async function mount(
   if (mode === "new") {
     const mod = context.params.draft_mod;
     if (mod === undefined || mod === "") {
-      renderMessage(
+      renderMessagePage(
         context.mod.title,
         buildErrorAlert("A new mosaic needs the draft_mod parameter."),
       );
@@ -148,7 +143,7 @@ export default async function mount(
   }
   const target = context.params.target;
   if (typeof target !== "string" || target === "") {
-    renderMessage(
+    renderMessagePage(
       context.mod.title,
       buildStatusMessage("No mosaic was given."),
     );
@@ -159,7 +154,7 @@ export default async function mount(
     inspection = await engine.request("mosaics.inspect", { mosaic: target });
   } catch (error) {
     dropGoneDraft(engine, target);
-    renderMessage(context.mod.title, buildErrorAlert(describeError(error)));
+    renderMessagePage(context.mod.title, buildErrorAlert(describeError(error)));
     return;
   }
   const view = buildViewerView(engine, context, inspection);

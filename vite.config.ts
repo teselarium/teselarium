@@ -219,6 +219,15 @@ export default defineConfig(function buildConfig({ mode }): ViteUserConfig {
         {
           extends: true,
           test: {
+            // The default mods' shared interface (default_mods/README.md).
+            name: "default-mods-ui",
+            include: ["default_mods/ui/**/*.test.ts"],
+            environment: "jsdom",
+          },
+        },
+        {
+          extends: true,
+          test: {
             name: "instance-content",
             include: [INSTANCE_CONTENT_TESTS],
             environment: "node",

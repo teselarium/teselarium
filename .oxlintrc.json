@@ -148,11 +148,11 @@
             "patterns": [
               {
                 "regex": "^(\\.\\./)+(src|e2e|build)(/|$)",
-                "message": "Default mods import no app code: only their own files, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+                "message": "Default mods import no app code: only their own files, the shared interface default_mods/ui/, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
               },
               {
                 "regex": "^@/",
-                "message": "Default mods import no app code: only their own files, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+                "message": "Default mods import no app code: only their own files, the shared interface default_mods/ui/, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
               }
             ]
           }
@@ -168,11 +168,11 @@
             "patterns": [
               {
                 "regex": "^(\\.\\./){2,}(src|e2e|build)(/|$)",
-                "message": "Default mods import no app code: only their own files, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+                "message": "Default mods import no app code: only their own files, the shared interface default_mods/ui/, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
               },
               {
                 "regex": "^@/",
-                "message": "Default mods import no app code: only their own files, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+                "message": "Default mods import no app code: only their own files, the shared interface default_mods/ui/, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
               }
             ]
           }
@@ -188,11 +188,31 @@
             "patterns": [
               {
                 "regex": "^(\\.\\./){3,}(src|e2e|build)(/|$)",
-                "message": "Default mods import no app code: only their own files, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+                "message": "Default mods import no app code: only their own files, the shared interface default_mods/ui/, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
               },
               {
                 "regex": "^@/",
-                "message": "Default mods import no app code: only their own files, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+                "message": "Default mods import no app code: only their own files, the shared interface default_mods/ui/, npm packages and default_mods/mod_api.d.ts (default_mods/README.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["default_mods/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^\\.\\./[^/]+/",
+                "message": "The default mods' shared interface imports only its own files, npm packages and default_mods/mod_api.d.ts, never a mod or app code (default_mods/README.md)."
+              },
+              {
+                "regex": "^@/",
+                "message": "The default mods' shared interface imports only its own files, npm packages and default_mods/mod_api.d.ts, never a mod or app code (default_mods/README.md)."
               }
             ]
           }

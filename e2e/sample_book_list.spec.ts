@@ -967,7 +967,7 @@ test.describe(
         viewer
           .getByRole("heading", { name: "Permissions" })
           .locator("xpath=following-sibling::*[1]"),
-      ).toHaveText("(none)");
+      ).toHaveText("No permissions");
     });
 
     test("Sample matches the app's API", async function startsWithoutAsking({

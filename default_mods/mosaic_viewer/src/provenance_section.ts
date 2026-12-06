@@ -1,11 +1,14 @@
-import type { Catalog, CatalogMosaicEntry } from "../../mod_api.d.ts";
-import {
-  addDefinition,
-  buildBadge,
-  buildButton,
-  buildStatusMessage,
-  buildTitledSection,
-} from "./page_elements.ts";
+import type {
+  Catalog,
+  CatalogMosaicEntry,
+  CatalogProvenance,
+} from "../../mod_api.d.ts";
+import { buildActionButton, buildActionRow } from "../../ui/actions.ts";
+import { buildStatusMessage } from "../../ui/alerts.ts";
+import { buildBadge } from "../../ui/badges.ts";
+import { buildCardSection } from "../../ui/card_section.ts";
+import { buildDataList } from "../../ui/data_list.ts";
+import type { DataListEntry } from "../../ui/data_list.ts";
 import { showError } from "./viewer_view.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
@@ -36,31 +39,40 @@ function buildTime(iso: string): HTMLElement {
   return time;
 }
 
-function buildStoredDetails(entry: CatalogMosaicEntry): HTMLElement[] {
-  const provenance = entry.provenance;
-  const details = document.createElement("dl");
-  if (provenance === null) {
-    return [details];
-  }
+function listStoredEntries(provenance: CatalogProvenance): DataListEntry[] {
+  const entries: DataListEntry[] = [];
   if (provenance.folder !== null) {
-    addDefinition(details, "Folder", provenance.folder);
+    entries.push({ term: "Folder", value: provenance.folder });
   }
-  addDefinition(
-    details,
-    provenance.folder === null ? "File" : "Path",
-    provenance.path ?? "",
-  );
-  addDefinition(details, "Imported", buildTime(provenance.addedAt));
-  addDefinition(
-    details,
-    "Updated",
-    provenance.updatedAt === null ? "Never" : buildTime(provenance.updatedAt),
+  entries.push(
+    {
+      term: provenance.folder === null ? "File" : "Path",
+      value: provenance.path ?? "",
+    },
+    { term: "Imported", value: buildTime(provenance.addedAt) },
+    {
+      term: "Updated",
+      value:
+        provenance.updatedAt === null
+          ? "Never"
+          : buildTime(provenance.updatedAt),
+    },
   );
   if (provenance.copiedFrom !== null) {
     const copiedFrom = document.createElement("code");
     copiedFrom.textContent = provenance.copiedFrom;
-    addDefinition(details, "Copied from", copiedFrom);
+    entries.push({ term: "Copied from", value: copiedFrom });
   }
+  return entries;
+}
+
+function buildStoredDetails(entry: CatalogMosaicEntry): HTMLElement[] {
+  const provenance = entry.provenance;
+  if (provenance === null) {
+    const noDetails = [buildDataList([])];
+    return noDetails;
+  }
+  const details = buildDataList(listStoredEntries(provenance));
   const note = document.createElement("p");
   note.textContent =
     "It is kept only in this browser. Export it to keep a copy as a backup.";
@@ -88,7 +100,7 @@ function showRemoved(view: ViewerView, isRemoved: boolean): void {
     return;
   }
   view.messages.replaceChildren(buildStatusMessage(REMOVED_MESSAGE));
-  view.provenance.querySelector("form")?.remove();
+  view.provenance.querySelector('[data-tes-part="actions"]')?.remove();
 }
 
 function removeMosaic(view: ViewerView): void {
@@ -126,15 +138,6 @@ function exportFolder(view: ViewerView, folder: string): void {
     .catch(showError.bind(undefined, view));
 }
 
-function buildOutlineButton(
-  label: string,
-  handleClick: (event: MouseEvent) => void,
-): HTMLButtonElement {
-  const button = buildButton(label, handleClick);
-  button.dataset.tesVariant = "outline";
-  return button;
-}
-
 function updateMosaic(view: ViewerView): void {
   view.messages.replaceChildren();
   view.engine
@@ -152,34 +155,44 @@ function buildProvenanceActions(
   view: ViewerView,
   entry: CatalogMosaicEntry,
 ): HTMLElement {
-  const form = document.createElement("form");
-  form.setAttribute("aria-label", "Your mosaic");
+  const buttons: HTMLElement[] = [];
   if (entry.place === "browser") {
-    form.append(
-      buildOutlineButton(
-        "Update from file…",
-        updateMosaic.bind(undefined, view),
-      ),
-      buildOutlineButton("Export", exportMosaic.bind(undefined, view)),
-      buildOutlineButton("History…", showHistory.bind(undefined, view)),
+    buttons.push(
+      buildActionButton({
+        label: "Update from file…",
+        handleClick: updateMosaic.bind(undefined, view),
+        variant: "outline",
+      }),
+      buildActionButton({
+        label: "Export",
+        handleClick: exportMosaic.bind(undefined, view),
+        variant: "outline",
+      }),
+      buildActionButton({
+        label: "History…",
+        handleClick: showHistory.bind(undefined, view),
+        variant: "outline",
+      }),
     );
     const folder = entry.provenance?.folder ?? null;
     if (folder !== null) {
-      form.append(
-        buildOutlineButton(
-          "Export folder",
-          exportFolder.bind(undefined, view, folder),
-        ),
+      buttons.push(
+        buildActionButton({
+          label: "Export folder",
+          handleClick: exportFolder.bind(undefined, view, folder),
+          variant: "outline",
+        }),
       );
     }
   }
-  const removeButton = buildButton(
-    "Remove",
-    removeMosaic.bind(undefined, view),
+  buttons.push(
+    buildActionButton({
+      label: "Remove",
+      handleClick: removeMosaic.bind(undefined, view),
+      variant: "destructive",
+    }),
   );
-  removeButton.dataset.tesVariant = "destructive";
-  form.append(removeButton);
-  return form;
+  return buildActionRow(buttons);
 }
 
 /** "Where it comes from" of a user mosaic: its provenance and its actions. */
@@ -187,12 +200,14 @@ function buildProvenanceSection(
   view: ViewerView,
   entry: CatalogMosaicEntry,
 ): HTMLElement {
-  const section = buildTitledSection("Where it comes from");
   const details =
     entry.place === "browser"
       ? buildStoredDetails(entry)
       : buildRemoteDetails(entry);
-  section.append(...details, buildProvenanceActions(view, entry));
+  const section = buildCardSection("Where it comes from", [
+    ...details,
+    buildProvenanceActions(view, entry),
+  ]);
   return section;
 }
 

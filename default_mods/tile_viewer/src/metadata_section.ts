@@ -6,9 +6,15 @@ import { buildMetadataList } from "./metadata_list.ts";
 /** The id of the metadata list, which the button controls. */
 const METADATA_LIST_ID = "tile-metadata";
 
+/** A field of the metadata list: its key's term and its value. */
+interface MetadataField {
+  term: HTMLElement;
+  value: HTMLElement;
+}
+
 /** What the button switches: each field with its collapsed preview, and the `and <n> more` lines. */
 interface MetadataPreview {
-  fields: HTMLElement[];
+  fields: MetadataField[];
   previews: FieldPreview[];
   moreLines: HTMLElement[];
   button: HTMLButtonElement;
@@ -21,9 +27,9 @@ function describeShowAll(fieldCount: number): string {
 }
 
 /** The items of a field's list, when its value is a list. */
-function listFieldItems(field: HTMLElement): HTMLElement[] {
+function listFieldItems(field: MetadataField): HTMLElement[] {
   const items: HTMLElement[] = [];
-  const list = field.querySelector(":scope > dd > ul");
+  const list = field.value.querySelector(":scope > ul");
   if (list === null) {
     return items;
   }
@@ -35,11 +41,13 @@ function listFieldItems(field: HTMLElement): HTMLElement[] {
 
 /** Shows a field as its preview says, or whole when `isExpanded`. */
 function showField(
-  field: HTMLElement,
+  field: MetadataField,
   preview: FieldPreview,
   isExpanded: boolean,
 ): void {
-  field.hidden = !isExpanded && preview.kind === "hidden";
+  const isHidden = !isExpanded && preview.kind === "hidden";
+  field.term.hidden = isHidden;
+  field.value.hidden = isHidden;
   const shownItems =
     !isExpanded && preview.kind === "cut" ? preview.shownItems : Infinity;
   for (const [index, item] of listFieldItems(field).entries()) {
@@ -69,7 +77,7 @@ function toggleMetadata(preview: MetadataPreview): void {
 
 /** Adds the muted `and <n> more` line after each cut list, and gives them. */
 function addMoreLines(
-  fields: HTMLElement[],
+  fields: MetadataField[],
   previews: FieldPreview[],
 ): HTMLElement[] {
   const moreLines: HTMLElement[] = [];
@@ -77,11 +85,24 @@ function addMoreLines(
     if (preview.kind === "cut") {
       const moreLine = document.createElement("small");
       moreLine.textContent = `and ${preview.moreItems} more`;
-      fields[index].querySelector(":scope > dd")?.append(moreLine);
+      fields[index].value.append(moreLine);
       moreLines.push(moreLine);
     }
   }
   return moreLines;
+}
+
+/** The fields of the metadata list: its children, a term and then its value each. */
+function listFields(list: HTMLElement): MetadataField[] {
+  const fields: MetadataField[] = [];
+  const children = list.children;
+  for (let index = 0; index + 1 < children.length; index += 2) {
+    fields.push({
+      term: children[index] as HTMLElement,
+      value: children[index + 1] as HTMLElement,
+    });
+  }
+  return fields;
 }
 
 /**
@@ -108,10 +129,7 @@ function collapseMetadata(
   if (!isPreviewCollapsed(previews)) {
     return null;
   }
-  const fields: HTMLElement[] = [];
-  for (const field of list.children) {
-    fields.push(field as HTMLElement);
-  }
+  const fields = listFields(list);
   const preview: MetadataPreview = {
     fields,
     previews,

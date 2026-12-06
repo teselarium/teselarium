@@ -1,4 +1,9 @@
 import type { CatalogMosaicEntry, MosaicInspection } from "../../mod_api.d.ts";
+import { buildActionButton } from "../../ui/actions.ts";
+import type { ActionVariant } from "../../ui/actions.ts";
+import { buildFailureAlert } from "../../ui/alerts.ts";
+import { buildBadge } from "../../ui/badges.ts";
+import { buildGridCard, buildGridCell } from "../../ui/card_grid.ts";
 import type { MosaicEntry } from "./mosaic_entries.ts";
 import {
   downloadMosaic,
@@ -17,12 +22,14 @@ function buildCardButton(
   label: string,
   title: string,
   handleClick: () => void,
+  variant?: ActionVariant,
 ): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = label;
-  button.ariaLabel = `${label} ${title}`;
-  button.addEventListener("click", handleClick);
+  const button = buildActionButton({
+    label,
+    handleClick,
+    variant,
+    accessibleName: `${label} ${title}`,
+  });
   return button;
 }
 
@@ -35,22 +42,22 @@ function buildCardActions(
   view: ExplorerView,
   inspection: MosaicInspection,
   catalogEntry: CatalogMosaicEntry,
-): HTMLElement {
-  const actions = document.createElement("p");
+): HTMLElement[] {
   const openButton = buildCardButton(
     "Open",
     inspection.title,
     openMosaic.bind(undefined, view, inspection),
+    "primary",
   );
-  openButton.dataset.tesVariant = "primary";
   const viewButton = buildCardButton(
     "View",
     inspection.title,
     openViewer.bind(undefined, view, inspection),
   );
-  actions.append(openButton, viewButton);
   const isStored = catalogEntry.place === "browser";
-  actions.append(
+  const actions = [
+    openButton,
+    viewButton,
     buildCardButton(
       isStored ? "Export" : "Download",
       inspection.title,
@@ -60,7 +67,7 @@ function buildCardActions(
         inspection,
       ),
     ),
-  );
+  ];
   return actions;
 }
 
@@ -90,75 +97,57 @@ function buildListedByMark(text: string): HTMLElement {
  * badge, for a file stored in this browser, or "Remote", an outline badge.
  */
 function buildPlaceBadge(catalogEntry: CatalogMosaicEntry): HTMLElement {
-  const badge = document.createElement("span");
   const isStored = catalogEntry.place === "browser";
-  badge.textContent = isStored ? "Browser" : "Remote";
-  badge.dataset.tesVariant = isStored ? "secondary" : "outline";
+  const badge = isStored
+    ? buildBadge("Browser", "secondary")
+    : buildBadge("Remote", "outline");
   return badge;
 }
 
 /** "Unexported changes", a warning badge, for a stored mosaic whose text no exported or imported file holds (`changedSinceExport`). */
 function buildChangedBadge(): HTMLElement {
-  const badge = document.createElement("span");
-  badge.textContent = "Unexported changes";
-  badge.dataset.tesVariant = "warning";
-  return badge;
+  return buildBadge("Unexported changes", "warning");
 }
 
-/**
- * A mosaic as a card: an `<article>` with its title and where its file
- * lives, the mark of who listed it and whether it has unexported changes, its
- * description and its actions.
- */
+/** The items of the card's header after its title: where its file lives, the mark of who listed it and whether it has unexported changes. */
+function buildHeaderItems(catalogEntry: CatalogMosaicEntry): HTMLElement[] {
+  const items = [buildPlaceBadge(catalogEntry)];
+  const listedBy = describeListedBy(catalogEntry);
+  if (listedBy !== null) {
+    items.push(buildListedByMark(listedBy));
+  }
+  if (catalogEntry.provenance?.changedSinceExport === true) {
+    items.push(buildChangedBadge());
+  }
+  return items;
+}
+
+/** A mosaic as a card: its title and header items, its description and its actions. */
 function buildMosaicCard(
   view: ExplorerView,
   inspection: MosaicInspection,
   catalogEntry: CatalogMosaicEntry,
 ): HTMLElement {
-  const card = document.createElement("article");
-  const heading = document.createElement("header");
-  const title = document.createElement("h2");
-  title.textContent = inspection.title;
-  heading.append(title, buildPlaceBadge(catalogEntry));
-  const listedBy = describeListedBy(catalogEntry);
-  if (listedBy !== null) {
-    heading.append(buildListedByMark(listedBy));
-  }
-  if (catalogEntry.provenance?.changedSinceExport === true) {
-    heading.append(buildChangedBadge());
-  }
   const description = document.createElement("p");
   description.textContent = inspection.description;
-  card.append(
-    heading,
-    description,
-    buildCardActions(view, inspection, catalogEntry),
-  );
+  const card = buildGridCard({
+    title: inspection.title,
+    badges: buildHeaderItems(catalogEntry),
+    content: [description],
+    actions: buildCardActions(view, inspection, catalogEntry),
+  });
   return card;
 }
 
-/** A mosaic that cannot be inspected: `role="alert"` gives it the app's destructive alert look. */
-function buildFailureAlert(source: string, error: string): HTMLElement {
-  const failure = document.createElement("div");
-  failure.setAttribute("role", "alert");
-  const sourceCode = document.createElement("code");
-  sourceCode.textContent = source;
-  const message = document.createElement("p");
-  message.textContent = error;
-  failure.append(sourceCode, message);
-  return failure;
-}
-
-/** A list item of the explorer: the mosaic's card, or the alert of a mosaic that cannot be inspected. */
-export function buildMosaicItem(
+/** A cell of the explorer's grid: the mosaic's card, or the alert of a mosaic that cannot be inspected. */
+export function buildMosaicCell(
   view: ExplorerView,
   entry: MosaicEntry,
 ): HTMLElement {
-  const item = document.createElement("li");
-  if (entry.inspection === null) {
-    item.append(buildFailureAlert(entry.catalogEntry.source, entry.error));
-    return item;
-  }
-  item.append(buildMosaicCard(view, entry.inspection, entry.catalogEntry));
-  return item;
+  const content =
+    entry.inspection === null
+      ? buildFailureAlert(entry.catalogEntry.source, entry.error)
+      : buildMosaicCard(view, entry.inspection, entry.catalogEntry);
+  const cell = buildGridCell(content);
+  return cell;
 }

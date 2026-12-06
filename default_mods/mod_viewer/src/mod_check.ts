@@ -1,6 +1,6 @@
 import type { ModCheckParams, ModCheckReport } from "../../mod_api.d.ts";
-import { buildCheckReport } from "./check_report.ts";
-import { buildStatusMessage } from "./page_elements.ts";
+import { buildStatusMessage } from "../../ui/alerts.ts";
+import { buildCheckReport } from "../../ui/check_report.ts";
 import { readTypedCollection, showError } from "./viewer_view.ts";
 import type { ViewerView } from "./viewer_view.ts";
 

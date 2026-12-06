@@ -1,13 +1,13 @@
-// A copy of the mod viewer's report rendering (mod_viewer/src/check_report.ts)
-// without its tests list, since a mosaic check reports no tests of its own
-// here and a default mod cannot import another mod's files (design.md of
-// add-mosaic-explorer, D4). Keep both copies alike.
-
-import type { ModCheckFinding, ModCheckReport } from "../../mod_api.d.ts";
-import { buildBadge } from "./page_elements.ts";
+import type {
+  ModCheckFinding,
+  ModCheckReport,
+  ModTestResult,
+} from "../mod_api.d.ts";
+import { buildBadge } from "./badges.ts";
+import type { BadgeVariant } from "./badges.ts";
 
 /** The badge variant of each check status. */
-const CHECK_STATUS_VARIANTS: Record<ModCheckReport["status"], string> = {
+const CHECK_STATUS_VARIANTS: Record<ModCheckReport["status"], BadgeVariant> = {
   pass: "success",
   warn: "warning",
   fail: "destructive",
@@ -48,6 +48,26 @@ function buildFindingList(findings: ModCheckFinding[]): HTMLElement {
   return list;
 }
 
+/** A test case: its status as a badge, its name and, for a failed case, its message. */
+function buildTestItem(test: ModTestResult): HTMLElement {
+  const item = document.createElement("li");
+  const variant = test.status === "pass" ? "success" : "destructive";
+  item.append(buildBadge(test.status, variant), ` ${test.name}`);
+  if (test.message !== null) {
+    item.append(`: ${test.message}`);
+  }
+  return item;
+}
+
+function buildTestList(tests: ModTestResult[]): HTMLElement {
+  const list = document.createElement("ul");
+  list.setAttribute("aria-label", "Tests");
+  for (const test of tests) {
+    list.append(buildTestItem(test));
+  }
+  return list;
+}
+
 function buildReportHeading(report: ModCheckReport): HTMLElement {
   const heading = document.createElement("h2");
   heading.append(
@@ -61,7 +81,10 @@ function buildReportHeading(report: ModCheckReport): HTMLElement {
   return heading;
 }
 
-/** The report of `mosaics.check`: its status as a badge, then its findings. */
+/**
+ * The report of `mods.check` or `mosaics.check`: its status as a badge, then
+ * its test cases, if any ran (a mosaic check runs none), and its findings.
+ */
 export function buildCheckReport(report: ModCheckReport): HTMLElement {
   const section = document.createElement("section");
   section.setAttribute("aria-label", "Check report");
@@ -70,6 +93,9 @@ export function buildCheckReport(report: ModCheckReport): HTMLElement {
     const notice = document.createElement("p");
     notice.textContent = "The mod was not mounted: its files have errors.";
     section.append(notice);
+  }
+  if (report.tests.length > 0) {
+    section.append(buildTestList(report.tests));
   }
   section.append(buildFindingList(report.findings));
   return section;

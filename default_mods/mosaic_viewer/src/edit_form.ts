@@ -2,7 +2,8 @@ import type {
   MosaicDraftFields,
   MosaicDraftValidation,
 } from "../../mod_api.d.ts";
-import { buildConfigText } from "./config_text.ts";
+import { buildActionButton } from "../../ui/actions.ts";
+import { buildConfigText } from "../../ui/config_text.ts";
 import {
   buildAliasesEdit,
   buildShowEdit,
@@ -10,7 +11,6 @@ import {
 } from "./draft_edits.ts";
 import type { ShowRowValues } from "./draft_edits.ts";
 import type { EditView } from "./edit_view.ts";
-import { buildButton, buildTitledSection } from "./page_elements.ts";
 
 /** The id of the list of the collection's field names, which the alias rows suggest. */
 const COLLECTION_FIELDS_LIST_ID = "collection-fields";
@@ -204,11 +204,11 @@ function buildShowRow(
   host.addEventListener("change", sendShowEdit.bind(undefined, view));
   const reason = buildInput("reason", values.reason);
   reason.addEventListener("change", sendShowEdit.bind(undefined, view));
-  const removeButton = buildButton(
-    "Remove",
-    removeShowRow.bind(undefined, view, row),
-  );
-  removeButton.dataset.tesVariant = "outline";
+  const removeButton = buildActionButton({
+    label: "Remove",
+    handleClick: removeShowRow.bind(undefined, view, row),
+    variant: "outline",
+  });
   removeButton.setAttribute("aria-label", `Remove site ${position}`);
   row.append(
     buildField(`Host of site ${position}`, host),
@@ -239,8 +239,11 @@ function buildShowSection(
   for (const [index, line] of draft.show.entries()) {
     rows.append(buildShowRow(view, line, index + 1));
   }
-  const addButton = buildButton("Add", addShowRow.bind(undefined, view, rows));
-  addButton.dataset.tesVariant = "outline";
+  const addButton = buildActionButton({
+    label: "Add",
+    handleClick: addShowRow.bind(undefined, view, rows),
+    variant: "outline",
+  });
   addButton.setAttribute("aria-label", "Add a site");
   fieldset.append(legend, hint, rows, addButton);
   return fieldset;
@@ -260,6 +263,16 @@ function buildDefaultConfig(view: EditView): HTMLElement {
     return failed;
   }
   return buildConfigText(defaults.config);
+}
+
+/** A titled part of the form: a `<section>` named by its `<h2>`. */
+function buildTitledSection(title: string): HTMLElement {
+  const section = document.createElement("section");
+  section.setAttribute("aria-label", title);
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  section.append(heading);
+  return section;
 }
 
 function buildConfigSection(

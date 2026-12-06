@@ -1,4 +1,5 @@
-import type { ModYamlMapping, ModYamlValue } from "../../mod_api.d.ts";
+import type { ModYamlMapping, ModYamlValue } from "../mod_api.d.ts";
+import { buildEmptyState } from "./empty_state.ts";
 
 function formatScalar(value: ModYamlValue): string {
   if (typeof value === "string") {
@@ -42,11 +43,14 @@ function addConfigLines(
   }
 }
 
-/** The config as a `<pre>` of indented `key: value` lines, or "(none)". */
+/** The config as a `<pre>` of indented `key: value` lines, or the empty state "No config" when it has no entry. */
 export function buildConfigText(config: ModYamlMapping): HTMLElement {
   const lines: string[] = [];
   addConfigLines(lines, config, "");
+  if (lines.length === 0) {
+    return buildEmptyState("No config");
+  }
   const preformatted = document.createElement("pre");
-  preformatted.textContent = lines.length === 0 ? "(none)" : lines.join("\n");
+  preformatted.textContent = lines.join("\n");
   return preformatted;
 }

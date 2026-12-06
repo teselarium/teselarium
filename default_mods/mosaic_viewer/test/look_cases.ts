@@ -27,7 +27,7 @@ export async function drawsOpenAsPrimary(context: CaseContext): Promise<void> {
     .toBe(readTokenAs("--tes-muted", "color"));
   context
     .expect(findButton(context, "Fixture Mod")?.dataset.tesVariant)
-    .toBe("ghost");
+    .toBe("link");
 }
 
 export async function drawsMosaicCard(context: CaseContext): Promise<void> {
