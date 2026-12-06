@@ -23,21 +23,30 @@ const VIEWER_STYLE = `
     .card-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   dd code, td code { overflow-wrap: anywhere; }
-  /* Edit mode: one column of fields, each label above its field. */
+  /* Edit mode: the groups of the form, each field's label above it, then the save bar. */
   form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tes-space-2); margin-top: var(--tes-space-4); }
+  [data-tes-part="action-bar"] > form { margin: 0 0 0 auto; }
   section { margin-top: var(--tes-space-4); }
   section[aria-labelledby] { margin-top: 0; }
-  [role="tablist"] { display: flex; flex-wrap: wrap; gap: var(--tes-space-2); margin-top: var(--tes-space-4); }
-  [role="tabpanel"] { margin-top: var(--tes-space-2); }
-  fieldset { min-width: 0; margin: var(--tes-space-4) 0 0; }
-  pre { margin: 0; }
-  .edit-field { display: flex; flex-direction: column; gap: var(--tes-space-1); margin-top: var(--tes-space-2); min-width: 0; }
-  .edit-field > :is(input, textarea), textarea[name="content"] { box-sizing: border-box; width: 100%; max-width: 100%; }
-  .edit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; gap: var(--tes-space-2); }
-  .edit-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--tes-space-4); }
+  [role="tablist"] { margin-top: var(--tes-space-4); }
+  [role="tabpanel"] { margin-top: var(--tes-space-4); }
+  fieldset { display: grid; gap: var(--tes-space-3); }
+  fieldset > p, pre { margin: 0; }
+  fieldset h3 { margin: 0 0 var(--tes-space-2); }
+  textarea[name="content"] { box-sizing: border-box; width: 100%; max-width: 100%; }
+  /* The alias fields and the config's two parts: as many columns at least 14rem wide as fit. */
+  .edit-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--tes-space-3) var(--tes-space-4); }
+  /* The site rows share the header row's columns: each row's host, reason and "Remove" are cells of one grid. */
+  .site-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; gap: var(--tes-space-2); }
+  .site-rows > div { display: contents; }
+  .site-rows:not(:has([data-show-row])) { display: none; }
   ul[aria-label="Problems"] { padding-left: 0; list-style: none; }
+  /* Below 30rem, each site row is a block: its host above its reason, then "Remove", without the header row. */
   @media (max-width: 29.99rem) {
-    .edit-row { grid-template-columns: minmax(0, 1fr); }
+    .site-rows { grid-template-columns: minmax(0, 1fr); gap: var(--tes-space-4); }
+    .site-rows > [aria-hidden="true"] { display: none; }
+    .site-rows > [data-show-row] { display: grid; gap: var(--tes-space-2); }
+    .site-rows > [data-show-row] > button { justify-self: start; }
   }
 `;
 

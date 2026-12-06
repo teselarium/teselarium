@@ -12,6 +12,7 @@ import type { ModFiles } from "./mod_routes.ts";
 import {
   APP_ORIGIN_MOD_PATH,
   buildMissingEntrypointFiles,
+  buildModConf,
   buildSlowMountFiles,
   buildTestedProbeFiles,
   coverPermissionRow,
@@ -83,6 +84,7 @@ import {
 import { buildStoredSeedEntry, seedUserCatalog } from "./user_catalog_seeds.ts";
 import type { UserCatalogSeed } from "./user_catalog_seeds.ts";
 import {
+  canFrameScroll,
   canFrameScrollSideways,
   listOwnLookDeclarations,
   listPartStyleLiterals,
@@ -91,6 +93,7 @@ import {
   readContrastRatio,
   readRowSeparators,
   readTokenAs,
+  waitForFrameColorScheme,
 } from "./theme_probes.ts";
 import type { RowSeparators } from "./theme_probes.ts";
 import {
@@ -738,6 +741,7 @@ const MOSAIC_VIEWER_CASES = [
   "titles a new mosaic without a collection after its mod",
   "keeps a new mosaic untitled when a title cannot be read",
   "shows the hints of a draft",
+  "groups the form's fields",
   "adds an alias from a suggestion",
   "shows broken YAML and disables the form",
   "ignores a stale validation answer",
@@ -3425,6 +3429,367 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
     await expect
       .poll(readChangedBadgeContrast.bind(undefined, page))
       .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+  });
+});
+
+/** `./test-mods/mosaics/six_fields.yaml`: a mosaic of a mod whose tile type declares six fields, `title` and `place` required. */
+const SIX_FIELDS_MOSAIC_REFERENCE = `.${APP_ORIGIN_MOD_PATH}mosaics/six_fields.yaml`;
+
+/** The six-field mod and its mosaic on Three items, served with the test catalog. */
+function buildSixFieldsFiles(): ModFiles {
+  const files: ModFiles = {
+    "six_fields/mod_conf.yaml": buildModConf("Six fields", [
+      '  type_path: "./six_fields_type.md"',
+    ]),
+    "six_fields/main.js": "export default function mount() {}\n",
+    "six_fields/six_fields_type.md": [
+      "---",
+      "schema:",
+      "  definitions:",
+      "    place:",
+      "      properties:",
+      "        title: { type: string }",
+      "        place: { type: string }",
+      "      optionalProperties:",
+      "        year: { type: string }",
+      "        country: { type: string }",
+      "        image: { type: string }",
+      "        summary: { type: string }",
+      "  ref: place",
+      "---",
+      "",
+      "# Place",
+      "",
+    ].join("\n"),
+    "mosaics/six_fields.yaml": [
+      "mosaic:",
+      '  title: "Six fields"',
+      '  mod: "../six_fields/"',
+      '  collection: "../tiles/item_collection.yaml"',
+      "",
+    ].join("\n"),
+  };
+  return files;
+}
+
+/** Opens the mosaic viewer in edit mode for a copy of the six-field mosaic, and waits for its alias fields. */
+async function openSixFieldsCopy(page: Page): Promise<FrameLocator> {
+  await serveTestCatalog(page, buildSixFieldsFiles());
+  await page.goto(
+    `/#/run?mod=mosaic_viewer&target=${encodeURIComponent(SIX_FIELDS_MOSAIC_REFERENCE)}&mode=copy`,
+  );
+  const viewer = mosaicViewerFrame(page);
+  await expect(viewer.locator('input[name^="alias-"]')).toHaveCount(6);
+  return viewer;
+}
+
+/** The left edges of the alias fields, once each: one per column. */
+async function readAliasColumns(viewer: FrameLocator): Promise<number[]> {
+  const lefts = new Set<number>();
+  for (const input of await viewer.locator('input[name^="alias-"]').all()) {
+    const box = await input.evaluate(readElementBox);
+    lefts.add(Math.round(box.left));
+  }
+  const columns = [...lefts];
+  return columns;
+}
+
+/** Runs in a frame: the color and the style of each form group's top border, and of the token `--tes-border`. */
+function readGroupBorders(): string[] {
+  const probe = document.createElement("div");
+  probe.style.borderTopColor = "var(--tes-border)";
+  document.body.append(probe);
+  const token = getComputedStyle(probe).borderTopColor;
+  probe.remove();
+  const borders: string[] = [];
+  for (const group of document.querySelectorAll("#draft-form > fieldset")) {
+    const style = getComputedStyle(group);
+    const color =
+      style.borderTopColor === token ? "--tes-border" : style.borderTopColor;
+    borders.push(`${color} ${style.borderTopStyle}`);
+  }
+  return borders;
+}
+
+/** Runs in a frame: the save bar's background and top border color, named after the tokens they match. */
+function readSaveBarLook(): string[] {
+  const bar = document.querySelector('[data-tes-part="action-bar"]');
+  if (bar === null) {
+    throw new Error("The mosaic viewer draws no save bar.");
+  }
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = "var(--tes-background)";
+  probe.style.borderTopColor = "var(--tes-border)";
+  document.body.append(probe);
+  const tokens = getComputedStyle(probe);
+  const style = getComputedStyle(bar);
+  const look = [
+    style.backgroundColor === tokens.backgroundColor
+      ? "--tes-background"
+      : style.backgroundColor,
+    style.borderTopColor === tokens.borderTopColor
+      ? "--tes-border"
+      : style.borderTopColor,
+  ];
+  probe.remove();
+  return look;
+}
+
+/** Runs in a frame: scrolls its page to the end. */
+function scrollFrameToEnd(): void {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+}
+
+/** Runs in a frame: the frame's viewport height. */
+function readFrameHeight(): number {
+  return window.innerHeight;
+}
+
+/** Expects the element inside the frame's viewport, which is `frameHeight` tall. */
+async function expectInFrame(
+  element: Locator,
+  frameHeight: number,
+): Promise<ElementBox> {
+  const box = await element.evaluate(readElementBox);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(frameHeight);
+  return box;
+}
+
+/** Expects the save bar's tile count, "Save" and "Cancel" in view, the bar at the bottom of the frame. */
+async function expectSaveBarInView(
+  page: Page,
+  viewer: FrameLocator,
+): Promise<ElementBox[]> {
+  const frame = await findModFrame(page, "Mosaic Viewer");
+  const frameHeight = await frame.evaluate(readFrameHeight);
+  const bar = viewer.locator('[data-tes-part="action-bar"]');
+  await expect(bar.locator("output")).toHaveText(/tiles match/);
+  const barBox = await expectInFrame(bar, frameHeight);
+  expect(barBox.bottom).toBeGreaterThan(frameHeight - 1);
+  const boxes: ElementBox[] = [];
+  for (const name of ["Save", "Cancel"]) {
+    const button = bar.getByRole("button", { name, exact: true });
+    boxes.push(await expectInFrame(button, frameHeight));
+  }
+  await expectInFrame(bar.locator("output"), frameHeight);
+  return boxes;
+}
+
+test.describe("The mosaic editor's layout", function describeEditorLayout(): void {
+  test("Groups of the form", async function groupsForm({
+    page,
+  }): Promise<void> {
+    const viewer = await openPinnedCopy(page);
+    const form = viewer.getByRole("tabpanel", { name: "Form" });
+
+    await expect(form.getByRole("group")).toHaveCount(4);
+    for (const [index, name] of [
+      "General",
+      "Aliases",
+      "Sites",
+      "Config",
+    ].entries()) {
+      await expect(form.getByRole("group").nth(index)).toHaveAccessibleName(
+        name,
+      );
+    }
+    await expect(
+      form.getByRole("group", { name: "Aliases" }),
+    ).toHaveAccessibleDescription(
+      "For each field of the mod's tile type, the names the collection uses for it, separated by commas.",
+    );
+  });
+
+  test("Groups in both color schemes", async function drawsGroups({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    const expected = Array<string>(4).fill("--tes-border solid");
+
+    await waitForFrameColorScheme(frame, "light");
+    expect(await frame.evaluate(readGroupBorders)).toEqual(expected);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await waitForFrameColorScheme(frame, "dark");
+    expect(await frame.evaluate(readGroupBorders)).toEqual(expected);
+  });
+
+  test("Selected Form tab", async function drawsSelectedTab({
+    page,
+  }): Promise<void> {
+    const viewer = await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    for (const name of ["Form", "YAML"]) {
+      await expect(viewer.getByRole("tab", { name })).not.toHaveAttribute(
+        "data-tes-variant",
+      );
+    }
+    await expect(viewer.getByRole("tab", { name: "Form" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      await frame.evaluate(matchesTokenValue, [
+        "#draft-form-tab",
+        "background-color",
+        "--tes-card",
+      ]),
+    ).toBe(true);
+  });
+
+  test("Aliases on a wide frame", async function laysOutAliasesWide({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openSixFieldsCopy(page);
+
+    expect((await readAliasColumns(viewer)).length).toBeGreaterThanOrEqual(2);
+    const title = viewer.getByRole("combobox", { name: "title required" });
+    await expect(title).toHaveAttribute("name", "alias-title");
+    const badge = viewer
+      .locator("label", { has: title })
+      .locator("span > span");
+    await expect(badge).toHaveText("required");
+    await expect(
+      viewer.getByRole("combobox", { name: "year", exact: true }),
+    ).toHaveAttribute("name", "alias-year");
+  });
+
+  test("Aliases on a phone", async function laysOutAliasesOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openSixFieldsCopy(page);
+
+    expect(await readAliasColumns(viewer)).toHaveLength(1);
+    for (const input of await viewer.locator('input[name^="alias-"]').all()) {
+      const box = await input.evaluate(readElementBox);
+      expect(box.right).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+    }
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+
+  test("Sites on a wide frame", async function laysOutSitesWide({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const sites = viewer.getByRole("group", { name: "Sites" });
+
+    for (const heading of ["Host", "Reason"]) {
+      await expect(sites.getByText(heading, { exact: true })).toHaveCount(1);
+    }
+    const hostHeading = await sites
+      .getByText("Host", { exact: true })
+      .evaluate(readElementBox);
+    const reasonHeading = await sites
+      .getByText("Reason", { exact: true })
+      .evaluate(readElementBox);
+    for (const position of [1, 2]) {
+      const host = await sites
+        .getByRole("textbox", { name: `Host of site ${position}`, exact: true })
+        .evaluate(readElementBox);
+      const reason = await sites
+        .getByRole("textbox", {
+          name: `Reason of site ${position}`,
+          exact: true,
+        })
+        .evaluate(readElementBox);
+      expect(Math.round(host.top)).toBe(Math.round(reason.top));
+      expect(Math.round(host.left)).toBe(Math.round(hostHeading.left));
+      expect(Math.round(reason.left)).toBe(Math.round(reasonHeading.left));
+      expect(host.top).toBeGreaterThanOrEqual(hostHeading.bottom);
+    }
+    for (const label of await sites.getByText(/^(Host|Reason) of site/).all()) {
+      const box = await label.evaluate(readElementBox);
+      expect(box.width).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("Sites on a phone", async function laysOutSitesOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const sites = viewer.getByRole("group", { name: "Sites" });
+
+    await expect(sites.getByText("Host", { exact: true })).toBeHidden();
+    await expect(sites.getByText("Reason", { exact: true })).toBeHidden();
+    for (const position of [1, 2]) {
+      const host = await sites
+        .getByRole("textbox", { name: `Host of site ${position}`, exact: true })
+        .evaluate(readElementBox);
+      const reason = await sites
+        .getByRole("textbox", {
+          name: `Reason of site ${position}`,
+          exact: true,
+        })
+        .evaluate(readElementBox);
+      expect(host.bottom).toBeLessThanOrEqual(reason.top);
+      expect(host.right).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+      expect(reason.right).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+    }
+  });
+
+  test("Save without scrolling", async function keepsSaveInView({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    expect(await frame.evaluate(canFrameScroll)).toBe(true);
+    await expectSaveBarInView(page, viewer);
+  });
+
+  test("Last field not covered", async function leavesRoomForBar({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    await frame.evaluate(scrollFrameToEnd);
+
+    const config = await viewer
+      .getByRole("group", { name: "Config" })
+      .evaluate(readElementBox);
+    const bar = await viewer
+      .locator('[data-tes-part="action-bar"]')
+      .evaluate(readElementBox);
+    expect(config.bottom).toBeLessThanOrEqual(bar.top);
+  });
+
+  test("Save bar in both color schemes", async function drawsSaveBar({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    const expected = ["--tes-background", "--tes-border"];
+
+    await waitForFrameColorScheme(frame, "light");
+    expect(await frame.evaluate(readSaveBarLook)).toEqual(expected);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await waitForFrameColorScheme(frame, "dark");
+    expect(await frame.evaluate(readSaveBarLook)).toEqual(expected);
+  });
+
+  test("Save bar on a phone", async function keepsSaveInViewOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+
+    const buttons = await expectSaveBarInView(page, viewer);
+
+    for (const box of buttons) {
+      expect(box.height).toBeGreaterThanOrEqual(32);
+    }
   });
 });
 

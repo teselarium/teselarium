@@ -1,32 +1,44 @@
 import { afterEach, describe, expect, it } from "vitest";
+import * as actionBar from "./action_bar.ts";
 import * as actions from "./actions.ts";
 import * as alerts from "./alerts.ts";
 import * as cardGrid from "./card_grid.ts";
 import * as cardSection from "./card_section.ts";
 import * as dataList from "./data_list.ts";
 import * as emptyState from "./empty_state.ts";
+import * as field from "./field.ts";
 import * as pageHeader from "./page_header.ts";
 import { addPartStyle, writeLayeredCss } from "./part_styles.ts";
 import type { PartStyle } from "./part_styles.ts";
 import * as permissionTable from "./permission_table.ts";
 import * as stackingTable from "./stacking_table.ts";
+import * as visuallyHidden from "./visually_hidden.ts";
 import { clearDocument, readPartStylesText } from "./test_document.ts";
 
 /** Every module of the shared interface that exports part styles. */
 const PART_MODULES: Record<string, unknown>[] = [
+  actionBar,
   actions,
   alerts,
   cardGrid,
   cardSection,
   dataList,
   emptyState,
+  field,
   pageHeader,
   permissionTable,
   stackingTable,
+  visuallyHidden,
 ];
 
-/** The look properties: colors, backgrounds, borders, radii, fonts and shadows. */
-const LOOK_PROPERTY_PATTERN = /^(background|border|font)|color$|shadow$/;
+/**
+ * The look properties: colors, including border colors, backgrounds, radii,
+ * fonts and shadows. A border's width and style are not. A border shorthand
+ * counts, since it would hide a literal color: a part writes its borders as
+ * longhands.
+ */
+const LOOK_PROPERTY_PATTERN =
+  /^(background|font)|^border(-(top|right|bottom|left))?$|color$|radius$|shadow$/;
 
 /** A theme token reference, the only value a look property may have. */
 const TOKEN_VALUE_PATTERN = /^var\(--tes-[a-z0-9-]+\)$/;
@@ -125,10 +137,24 @@ describe("the parts' CSS", function describePartsCss(): void {
     expect(new Set(parts).size).toBe(parts.length);
   });
 
-  it("takes every color, background, border, font, radius and shadow from a token", function takesLookFromTokens(): void {
+  it("takes every color, background, border color, font, radius and shadow from a token", function takesLookFromTokens(): void {
     const declarations = listLookDeclarations(listPartStyles());
 
     expect(declarations.length).toBeGreaterThan(0);
     expect(declarations.filter(isLiteralLook)).toEqual([]);
+  });
+
+  it("counts a border's color and shorthand, not its width and style", function countsBorderColors(): void {
+    const borders: PartStyle = {
+      part: "borders",
+      css: "a { border-top-width: 1px; border-top-style: solid; border-top-color: red; border: 1px solid red; }",
+    };
+
+    const literals = listLookDeclarations([borders]).filter(isLiteralLook);
+
+    expect(literals).toEqual([
+      { part: "borders", property: "border-top-color", value: "red" },
+      { part: "borders", property: "border", value: "1px solid red" },
+    ]);
   });
 });

@@ -554,11 +554,13 @@ export function listOwnLookDeclarations(): string[] {
 /**
  * Runs in a frame: the look declarations of the default mods' shared parts
  * (the `<style data-tes-part-styles>`, default_mods/ui/part_styles.ts) whose
- * value is not a theme token, as `selector { property: value }`. Empty for a
- * mod that uses no styled part. Self-contained, since it runs in a frame.
+ * value is not a theme token, as `selector { property: value }`. The look is
+ * the colors, including border colors, backgrounds, fonts, radii and
+ * shadows: a border's width and style are not. Empty for a mod that uses no
+ * styled part. Self-contained, since it runs in a frame.
  */
 export function listPartStyleLiterals(): string[] {
-  const lookPattern = /^(background|border|font)|color$|shadow$/;
+  const lookPattern = /^(background|font)|color$|radius$|shadow$/;
   const tokenPattern = /^var\(--tes-[a-z0-9-]+\)$/;
   const styleElement = document.querySelector<HTMLStyleElement>(
     "style[data-tes-part-styles]",

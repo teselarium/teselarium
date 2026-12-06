@@ -21,6 +21,7 @@ import {
   aliasesFromSuggestion,
   asksBeforeCancel,
   editsCopyOfMosaic,
+  groupsForm,
   ignoresStaleValidation,
   keepsUntitledWithoutTitles,
   keepsEditModeWhenNotSaved,
@@ -134,6 +135,7 @@ export default function registerViewerTests(t: ModTestRegistration): void {
     keepsUntitledWithoutTitles,
   );
   t.test("shows the hints of a draft", showsHints);
+  t.test("groups the form's fields", groupsForm);
   t.test("adds an alias from a suggestion", aliasesFromSuggestion);
   t.test("shows broken YAML and disables the form", showsBrokenYaml);
   t.test("ignores a stale validation answer", ignoresStaleValidation);

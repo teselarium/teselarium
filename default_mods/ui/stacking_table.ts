@@ -1,5 +1,6 @@
 import { addPartStyle } from "./part_styles.ts";
 import type { PartStyle } from "./part_styles.ts";
+import { VISUALLY_HIDDEN_DECLARATIONS } from "./visually_hidden.ts";
 
 /** The hook of the stacking table, on its `<table>`. */
 const STACKING_TABLE_SELECTOR = 'table[data-tes-part="stacking-table"]';
@@ -7,9 +8,10 @@ const STACKING_TABLE_SELECTOR = 'table[data-tes-part="stacking-table"]';
 /**
  * A narrow frame, such as a phone's, below the data list's breakpoint: each
  * row is a block, its cells one under the other. The header row is hidden
- * visually but stays for screen readers, and the explicit roles of the
- * table's parts keep its semantics. A hidden row stays hidden: the rule that
- * sets `display` skips it.
+ * visually, with the visually hidden part's declarations, but stays for
+ * screen readers, and the explicit roles of the table's parts keep its
+ * semantics. A hidden row stays hidden: the rule that sets `display` skips
+ * it.
  */
 export const STACKING_TABLE_STYLE: PartStyle = {
   part: "stacking-table",
@@ -18,7 +20,7 @@ export const STACKING_TABLE_STYLE: PartStyle = {
     ${STACKING_TABLE_SELECTOR} td { overflow-wrap: anywhere; }
     @media (max-width: 29.99rem) {
       ${STACKING_TABLE_SELECTOR}, ${STACKING_TABLE_SELECTOR} > tbody { display: block; }
-      ${STACKING_TABLE_SELECTOR} > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      ${STACKING_TABLE_SELECTOR} > thead { ${VISUALLY_HIDDEN_DECLARATIONS} }
       ${STACKING_TABLE_SELECTOR} > tbody > tr:not([hidden]) { display: block; }
       ${STACKING_TABLE_SELECTOR} > tbody > tr > td { display: block; }
     }
