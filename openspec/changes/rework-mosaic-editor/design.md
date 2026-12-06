@@ -2,7 +2,7 @@
 
 ## Context
 
-The edit mode is built by `default_mods/mosaic_viewer/src/edit_page.ts` (tabs, panels, the YAML textarea, problems, notices, the Save/Cancel form, Ctrl+S) and `edit_form.ts` (the form's fields, alias rows, site rows, config columns). Its layout CSS lives in the viewer's style string, with layout classes `.edit-field`, `.edit-row` and `.edit-columns`. Since `add-default-mods-ui`, the default mods share parts in `default_mods/ui/`, added when a mod first uses them. Since `unify-app-and-mod-look`, the base stylesheet draws `<fieldset>`/`<legend>` and `role="tablist"`/`role="tab"`.
+The edit mode is built by `default_mods/mosaic_viewer/src/edit_page.ts` (tabs, panels, the YAML textarea, problems, notices, the Save/Cancel form, Ctrl+S) and `edit_form.ts` (the form's fields, alias rows, site rows, config columns). Its layout CSS lives in the viewer's style string, with layout classes `.edit-field`, `.edit-row` and `.edit-columns`. Since `add-default-mods-ui`, the default mods share parts in `default_mods/ui/`, added when a mod first uses them. The edit mode already uses some of them: action buttons with icons (`ui/actions.ts`, so "Remove" and "Add" already show `Trash2` and `Plus`), alerts and statuses, badges, and the config text (`ui/config_text.ts`). Since `unify-app-and-mod-look`, the base stylesheet draws `<fieldset>`/`<legend>` and `role="tablist"`/`role="tab"`.
 
 The editor's behavior (draft, `mosaics.edit`, validation, hints, saving, the kept draft) is specified in `default-mods` and `mosaic-editing`, and doesn't change.
 
@@ -55,6 +55,8 @@ Each alias field is a field part. The required badge is a `<span data-tes-varian
 ### Tabs
 
 The tab buttons lose their `data-tes-variant` (`secondary`/`ghost`). The base stylesheet draws `role="tablist"` and the selected tab. Under `unify-app-and-mod-look`'s new `secondary` meaning, those variants would otherwise fight the tab styles.
+
+The mosaic viewer's own `[role="tablist"]` rule (`display: flex; flex-wrap: wrap; gap; margin-top`) goes too, except for its `margin-top`. It's unlayered, so it beats the base stylesheet, and its `gap` would split the segmented control into separate pills.
 
 ## Risks / Trade-offs
 

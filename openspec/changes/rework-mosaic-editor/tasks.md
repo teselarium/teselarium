@@ -8,8 +8,8 @@
 
 - [ ] 2.1 Build the "Form" tab as the four groups "General", "Aliases", "Sites" and "Config", with their explanations as `aria-describedby` descriptions, on the field part, replacing `.edit-field`. Verify with the mosaic viewer's mod test cases and e2e cases "Groups of the form" and "Groups in both color schemes" (light and dark).
 - [ ] 2.2 Lay out the alias fields in the auto-fit grid, with the "required" badge inside the label. Verify with e2e cases "Aliases on a wide frame" (1280×800) and "Aliases on a phone" (360×740), and that the existing "Alias from a suggestion" case passes.
-- [ ] 2.3 Rebuild the site rows with one header row, visually hidden "Host of site N" / "Reason of site N" labels, and icons on "Remove" and "Add a site". Verify with e2e cases "Sites on a wide frame" (1280×800) and "Sites on a phone" (360×740).
-- [ ] 2.4 Remove the tab buttons' `data-tes-variant`. Verify with the e2e case "Selected Form tab" and that the existing "Broken YAML" case still passes.
+- [ ] 2.3 Rebuild the site rows with one header row and visually hidden "Host of site N" / "Reason of site N" labels, keeping the action buttons' icons on "Remove" and "Add a site" (already there since `add-default-mods-ui`). Verify with e2e cases "Sites on a wide frame" (1280×800) and "Sites on a phone" (360×740).
+- [ ] 2.4 Remove the tab buttons' `data-tes-variant`, and reduce the mosaic viewer's own `[role="tablist"]` rule to its `margin-top`, so the base stylesheet's segmented control applies. Verify with the e2e case "Selected Form tab" and that the existing "Broken YAML" case still passes.
 
 ## 3. Save bar
 
