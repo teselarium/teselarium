@@ -85,7 +85,7 @@ Behaviors the unit tests prove aren't re-tested per mod.
 | Add, Add by URL | `Plus` | — |
 | Remove | `Trash2` | — |
 
-Each icon gets `aria-hidden="true"`, so the button's accessible name doesn't change. `lucide` is pinned to `lucide-react`'s exact version, 1.61.0, and `default_mods/README.md` says the two are updated together.
+Each icon gets `aria-hidden="true"`, so the button's accessible name doesn't change. `lucide` and `lucide-react` are both declared with the exact version `1.61.0`, without a caret: `lucide-react` was `^1.61.0`, so `npm update` could have moved it alone. `default_mods/README.md` says the two are updated together.
 
 ### Page layouts
 
@@ -99,7 +99,7 @@ Each icon gets `aria-hidden="true"`, so the button's accessible name doesn't cha
 - **[Each mod bundles its own copy of the parts]** A few KB repeated across seven bundles. → Accepted: bundles stay self-contained, so a default mod can still be replaced alone.
 - **[The default mods stop being plain-HTML examples]** → The book list sample stays one, and the theme README points to it.
 - **[Phase-two lock-in]** If the parts are offered to other mods later, their names become API. → They're internal now, and renaming is free until then. The hooks already follow the naming rule.
-- **[`lucide` and `lucide-react` drift]** → Pinned to the same version. The task that updates one updates the other.
+- **[`lucide` and `lucide-react` drift]** → Both are pinned to the same exact version, so neither moves without an edit to `package.json`, and the edit that updates one updates the other.
 
 ## Migration Plan
 

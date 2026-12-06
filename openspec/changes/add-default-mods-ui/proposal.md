@@ -30,7 +30,7 @@ None.
 ## Impact
 
 - **Code**: new `default_mods/ui/`; every default mod's `src/` (viewers, explorers, their tests and look cases); `build/default_mod_build.ts` and the default mods Vite plugin (skip `ui/`, allow its imports, rebuild the mods in dev when it changes); `.oxlintrc.json` (allow imports from `default_mods/ui/`); `vite.config.ts` (a Vitest project for `default_mods/ui/**/*.test.ts`); `tsconfig.default_mods.json` if it needs the new folder.
-- **Dependencies**: adds `lucide` (ISC), pinned to the same version as `lucide-react` (1.61.0) and updated together with it. Each default mod bundles only the icons it imports.
+- **Dependencies**: adds `lucide` (ISC). It and `lucide-react` are both pinned to the exact version `1.61.0` (`lucide-react` was `^1.61.0`) and updated together. Each default mod bundles only the icons it imports.
 - **Docs**: `default_mods/README.md` (the `ui/` folder and the import rule), the default mods' component docs under `docs/modules/`, and the theme README, which no longer calls the default mods short examples of plain HTML and points to the book list sample instead.
 - **Phones and color schemes**: every layout requirement has a scenario at 360×740 or 412×915: the header card's actions wrap, the mosaic viewer's cards stack, data lists stack, and no viewer scrolls sideways. Colors come only from tokens, so both color schemes follow. The look cases check the parts in light and in dark.
 - **Mod API**: no change. `default_mods/ui/` is internal to the default mods, and the mods use only the engine API as before.

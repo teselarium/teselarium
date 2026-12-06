@@ -6,7 +6,7 @@
 - [ ] 1.2 Make the default mods Vite plugin rebuild every default mod when a file of `default_mods/ui/` changes. Verify with a build unit test for "Changed part".
 - [ ] 1.3 Allow imports of `default_mods/ui/` in the `default_mods/**` lint override, and confirm `tsconfig.default_mods.json` type-checks `ui/`. Verify that `npm run lint` and `npm run build` pass with a mod importing `ui/`, and that lint still fails on an import of `src/`.
 - [ ] 1.4 Add the Vitest project `default-mods-ui` (jsdom, `default_mods/ui/**/*.test.ts`) to `npm run test`. Verify that `npm run test` runs a placeholder test in it.
-- [ ] 1.5 Add `lucide` at exactly `lucide-react`'s version (1.61.0). Verify that `npm ci` installs it and that `npm ls lucide lucide-react` shows the same version.
+- [ ] 1.5 Declare `lucide` and `lucide-react` in `package.json` with the same exact version, `1.61.0` (no caret, so `npm update` can't move one without the other). Verify that `npm ci` installs both and that `npm ls lucide lucide-react` shows the same version.
 
 ## 2. Parts
 
