@@ -1,4 +1,8 @@
 import type { ReactElement } from "react";
+import { Alert, AlertDescription } from "../../main/Alert.tsx";
+import { Badge } from "../../main/Badge.tsx";
+import { BADGE_VARIANTS } from "../../main/badge_variants.ts";
+import type { BadgeVariant } from "../../main/badge_variants.ts";
 import { Button } from "../../main/Button.tsx";
 import type { ButtonVariant } from "../../main/button_variants.ts";
 import { Card, CardContent } from "../../main/Card.tsx";
@@ -31,6 +35,18 @@ function renderButton(variant: ButtonVariant): ReactElement {
   );
 }
 
+function renderBadge(variant: BadgeVariant): ReactElement {
+  return (
+    <Badge
+      key={variant}
+      variant={variant}
+      data-gallery-item={`badge-${variant}`}
+    >
+      {variant}
+    </Badge>
+  );
+}
+
 /**
  * The app's side of the parity check (e2e/theme_parity.spec.ts): each
  * wrapped component the base stylesheet mirrors, marked with
@@ -42,6 +58,10 @@ export function ComponentGallery(): ReactElement {
   for (const variant of BUTTON_VARIANTS) {
     buttons.push(renderButton(variant));
   }
+  const badges: ReactElement[] = [];
+  for (const variant of BADGE_VARIANTS) {
+    badges.push(renderBadge(variant));
+  }
   return (
     <div className="flex flex-col gap-6 p-6">
       <h1 className="text-page-title font-semibold tracking-tight">
@@ -52,6 +72,13 @@ export function ComponentGallery(): ReactElement {
         <CardContent>Card</CardContent>
       </Card>
       <Input aria-label="Field" data-gallery-item="input" />
+      <div className="flex flex-wrap gap-2">{badges}</div>
+      <Alert variant="destructive" data-gallery-item="alert-destructive">
+        <AlertDescription>Alert</AlertDescription>
+      </Alert>
+      <Alert data-gallery-item="alert-default">
+        <AlertDescription>Status</AlertDescription>
+      </Alert>
     </div>
   );
 }

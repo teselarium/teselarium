@@ -385,7 +385,7 @@ function renderFailedRow(row: CombinationRow): ReactElement {
     <li key={row.id} className="flex items-center gap-2 px-2 py-1.5 text-sm">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-muted-foreground">{row.title}</span>
-        <span className="text-xs [overflow-wrap:anywhere] text-destructive">
+        <span className="text-xs wrap-anywhere text-destructive">
           {row.failure}
         </span>
       </div>

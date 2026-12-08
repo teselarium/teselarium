@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
-import { Badge } from "@/vendor/shadcn/ui/badge.tsx";
+import { Badge } from "../Badge.tsx";
 import { Button } from "../Button.tsx";
 import type {
   MessageProducer,
@@ -84,7 +84,7 @@ export function MessageItem({
       <span className="shrink-0 pt-0.5">
         {renderProducer(message.producer)}
       </span>
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <div className="min-w-0 flex-1 wrap-anywhere">
         <code className="block text-xs text-muted-foreground">
           {message.source}
         </code>

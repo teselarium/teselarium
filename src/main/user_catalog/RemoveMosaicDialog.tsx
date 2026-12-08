@@ -134,7 +134,7 @@ export function RemoveMosaicDialog({
       onCancel={handleCancel}
     >
       {entry === null ? null : (
-        <p className="m-0 [overflow-wrap:anywhere]" data-remove-message="">
+        <p className="m-0 wrap-anywhere" data-remove-message="">
           {describeRemoval(entry, title)}
         </p>
       )}

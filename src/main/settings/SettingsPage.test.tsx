@@ -437,6 +437,29 @@ describe("SettingsPage", function describeSettingsPage(): void {
     ).toEqual([]);
   });
 
+  it("Rows stay list items", async function keepsListItems(): Promise<void> {
+    const storage = buildDecisionsStorage([
+      buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
+      buildProbeDecision(PROBE_CONNECT_PERMISSION, false),
+    ]);
+    storage.setItem(PLAYER_SITES_KEY, '["www.youtube-nocookie.com"]');
+    renderApp(await startTestApp("#/settings", { storage }));
+
+    expandGroup("Probe");
+
+    expect(within(sectionRows()).getAllByRole("listitem")).toHaveLength(7);
+    expect(
+      within(
+        screen.getByRole("list", { name: "Decisions of Probe" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(2);
+    expect(
+      within(
+        screen.getByRole("list", { name: "Sites always played from" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(1);
+  });
+
   it("lists a mod's decisions by category and host once expanded", async function sortsDecisions(): Promise<void> {
     const storage = buildDecisionsStorage([
       buildProbeDecision(BOOK_LIST_COVERS_PERMISSION, true),
@@ -709,6 +732,16 @@ describe("SettingsPage", function describeSettingsPage(): void {
       Teselarium: PACKAGE_VERSION,
       "Mod API": MOD_API_VERSION,
     });
+  });
+
+  it("Each section's heading is an h2 element", async function usesHeadingElements(): Promise<void> {
+    renderApp(await startTestApp("#/settings"));
+
+    const tagNames: string[] = [];
+    for (const heading of screen.getAllByRole("heading", { level: 2 })) {
+      tagNames.push(heading.tagName);
+    }
+    expect(tagNames).toEqual(["H2", "H2", "H2", "H2", "H2", "H2"]);
   });
 
   it("Version follows the build: shows the version of package.json", async function followsBuild(): Promise<void> {

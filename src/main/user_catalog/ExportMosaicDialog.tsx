@@ -24,6 +24,7 @@ import {
   waitForUserCatalogStart,
 } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
+import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** The type of an exported mosaic file. */
 const MOSAIC_FILE_TYPE = "application/yaml";
@@ -137,9 +138,7 @@ export function ExportMosaicDialog({
       onCancel={handleCancel}
     >
       {state.kind === "reading" ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Reading the file…
-        </p>
+        <StageDialogStatus>Reading the file…</StageDialogStatus>
       ) : null}
     </CatalogDialogFrame>
   );

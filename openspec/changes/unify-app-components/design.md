@@ -32,12 +32,12 @@ They match three repeated meanings: list rows, form rows with a description, and
 | Repeated today | Becomes | Where |
 |---|---|---|
 | dialog title classes ×4 | `StageDialogTitle` | next to `StageDialog`, used by `CatalogDialogFrame`, `ApiMismatchDialog`, `ActionDialog`, `PlayerDialog` |
-| dialog footer classes ×4 | `StageDialogFooter` | same |
+| dialog footer classes ×4, and `CatalogDialogFrame`'s footer, spaced by its column's gap instead | `StageDialogFooter` | same, and `SiteConsentDialog`, whose footer has the same classes |
 | `<CardTitle role="heading" aria-level={2}>` ×6 | `SettingsSection` (Card wrapper + a real `<h2>` inside `CardTitle`) | `src/main/settings/` |
 | Settings rows ×6, `UserCatalogRow`, `RecentlyUsedRow` | `Item` and its parts | Settings, user catalog |
 | empty-list paragraphs | `Empty` | Settings lists, user catalog |
 | `[overflow-wrap:anywhere]` ×39 | `wrap-anywhere` | everywhere |
-| `min-h-8` button constants ×4 (`CatalogDialogFrame`, `UserCatalogRow`, `FilePickers`, and `HistoryDialog` with `min-w-8` for icon buttons) | one size of the project `Button` | after checking why `min-h` was used instead of `h-8`: most likely 32px touch targets that can grow for wrapped labels |
+| `min-h-8` button constants ×4 (`CatalogDialogFrame`, `UserCatalogRow`, `FilePickers`, and `HistoryDialog` with `min-w-8` for icon buttons) | the project `Button`'s own sizes | checked while applying: the constants restated the 32px touch-target rule of `add-user-catalog`, but had no effect, since these buttons are shadcn's `default` (36px) or `sm` (32px) size and their labels never wrap (`whitespace-nowrap`). So the constants are removed and the `Button` wrapper gets no `min-h-8`, which would also change the stage bar's `xs` buttons |
 
 Two other `min-h-8` uses aren't buttons: a checkbox label row in `ReviewList` and an input in `AddMosaicDialog`. They're touch targets of their own and stay as they are.
 
@@ -50,7 +50,7 @@ The 24 uses of `m-0 text-sm text-muted-foreground` and `text-xs text-muted-foreg
 | Meaning | Uses | Becomes |
 |---|---|---|
 | A catalog dialog's progress or result message, `<p role="status">` | 7: `SaveMosaicDialog`, `ExportFolderDialog`, `HistoryDialog`, `UpdateDialog`, `ExportMosaicDialog`, `AddMosaicDialog`, `ImportDialog` | `StageDialogStatus`, which renders the `role="status"` paragraph |
-| An explanation under a dialog's title or one of its sections | 5: `CatalogDialogFrame`, `SaveMosaicDialog`, `ReviewList` ×3 | `StageDialogDescription` |
+| An explanation under a dialog's title or one of its sections | 5: `CatalogDialogFrame`, `SaveMosaicDialog`, `ReviewList` ×3; and the mod's source under the title of `ActionDialog`, `ApiMismatchDialog` and `PlayerDialog` (a `<code>` in `text-sm text-muted-foreground`), which says where the dialog comes from as `CatalogDialogFrame`'s "Asked by" does | `StageDialogDescription` |
 | A hint under a field | 1: `AddMosaicDialog` | `FieldDescription` |
 | A Settings row's secondary text | 4: "Always shown" in `SettingsPage`, `PlayerSiteList`, `SiteDecisionList` ×2 | the `Item` part that fits: `ItemDescription` under the title, `ItemActions` for a trailing state |
 | The "Coming soon" mark of a section not yet available | 2: `SidebarItem`, `SettingsPage` | `ComingSoonLabel`, which also holds the text once (today `COMING_SOON` in the sidebar and a literal in Settings) |
@@ -64,6 +64,7 @@ If applying the change shows that two uses grouped here mean different things, t
 - **`StageDialogTitle`** renders an `<h2>` and takes the `id` that the dialog's `labelledBy` points to, as each dialog's title does today, so every dialog keeps its accessible name.
 - **`Item`** renders a `<div>` by default. Rows that are `<li>` today (`PlayerSiteList`, `SiteDecisionList`, `SettingsPage`'s list rows) stay `<li>`, through `Item`'s `asChild` or an `<li>` around it, so their lists keep their items.
 - **`SettingsSection`** puts a real `<h2>` inside `CardTitle`, replacing the `role="heading"` patches.
+- **`Item`** has a project wrapper, `src/main/Item.tsx`, found while applying: shadcn's `Item` pads rows on the sides, so rows sat 16px in from their card's title and short rows wrapped at 360px. The wrapper drops the side padding, so rows line up with the text around them, and the lint routes item imports through it. The rows have no dividers: shadcn's `Item` has a transparent border of its own, which hides `divide-y`'s lines, and its `ItemSeparator` cannot go inside a `<ul>`. Rows are separated by their top and bottom padding.
 
 ### One Badge, one Alert
 
@@ -102,6 +103,7 @@ A unit test, `src/test/class_patterns.test.ts`, scans the project's components t
 - It fails when the same pattern of four or more utilities appears in more than one file, unless `CLASS_PATTERN_ALLOWANCES` lists it with the reason it's a coincidence. Below four utilities, patterns such as `flex items-center gap-2` are layout vocabulary, not meanings.
 - It fails on an arbitrary value that has a built-in utility, from a short list that starts with `[overflow-wrap:anywhere]` → `wrap-anywhere`.
 - Each failure names the pattern and the files, and says to extract a part or to add an allowance with a reason.
+- Found while applying: an allowance that matches no copy any more fails the test, so the list stays true. The list holds one coincidence, `flex flex-wrap items-center gap-2`, a wrapping row of controls in `ReviewList` and in the permission group's header of task 4.3, which share a layout, not a meaning. The coincidences of the muted-text table (the site line's details, `text-xs text-muted-foreground`, and the message's source, `block text-xs text-muted-foreground`) are below four utilities, so the guard leaves them without an allowance; its comment names them. The one copy the guard found after groups 2 to 5, `mt-4 flex items-center gap-2` in `PlayerDialog` and `SiteConsentDialog`, was a meaning: the "remember my answer" checkbox with its label. Both became a horizontal `Field`.
 
 *Alternative:* a lint plugin. Rejected: the project's lint has no rule for this, and a scan test is how the project already guards its own code.
 

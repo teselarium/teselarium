@@ -21,6 +21,17 @@ const GALLERY_HTML = `
 </p>
 <article data-gallery-item="card"><p>Card</p></article>
 <input type="text" aria-label="Field" data-gallery-item="input">
+<p>
+  <span data-tes-variant="primary" data-gallery-item="badge-primary">primary</span>
+  <span data-tes-variant="secondary" data-gallery-item="badge-secondary">secondary</span>
+  <span data-tes-variant="outline" data-gallery-item="badge-outline">outline</span>
+  <span data-tes-variant="destructive" data-gallery-item="badge-destructive">destructive</span>
+  <span data-tes-variant="success" data-gallery-item="badge-success">success</span>
+  <span data-tes-variant="warning" data-gallery-item="badge-warning">warning</span>
+  <span data-tes-variant="tag" data-gallery-item="badge-tag">tag</span>
+</p>
+<div role="alert" data-gallery-item="alert-destructive">Alert</div>
+<div role="status" data-gallery-item="alert-default">Status</div>
 `;
 
 /** Entry point called by the frame loader with the engine API object and the mount context. */

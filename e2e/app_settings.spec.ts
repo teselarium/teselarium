@@ -599,25 +599,30 @@ test.describe("Your mosaics in Settings", function describeUserMosaics(): void {
     expect(await isFrameMarked(explorer)).toBe(true);
   });
 
-  test("On a phone", async function laysOutOnPhone({ page }): Promise<void> {
-    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
-    await page.goto("/#/settings");
-    await seedUserCatalog(page, buildSettingsSeed(page));
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`On a phone (${colorScheme})`, async function laysOutOnPhone({
+      page,
+    }): Promise<void> {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+      await page.goto("/#/settings");
+      await seedUserCatalog(page, buildSettingsSeed(page));
 
-    const row = userMosaicsRow(page);
-    await expect(row).toContainText("You added 2 mosaics");
-    const rowBox = await row.boundingBox();
-    const textBox = await row.locator("p").first().boundingBox();
-    const removeBox = await row
-      .getByRole("button", { name: "Remove all" })
-      .boundingBox();
-    expect(rowBox).not.toBeNull();
-    expect((textBox?.x ?? 0) + (textBox?.width ?? 0)).toBeLessThanOrEqual(
-      (rowBox?.x ?? 0) + (rowBox?.width ?? 0) + 1,
-    );
-    expect(removeBox?.height).toBeGreaterThanOrEqual(32);
-    expect(await page.evaluate(readSidewaysOverflow)).toBeLessThanOrEqual(0);
-  });
+      const row = userMosaicsRow(page);
+      await expect(row).toContainText("You added 2 mosaics");
+      const rowBox = await row.boundingBox();
+      const textBox = await row.locator("p").first().boundingBox();
+      const removeBox = await row
+        .getByRole("button", { name: "Remove all" })
+        .boundingBox();
+      expect(rowBox).not.toBeNull();
+      expect((textBox?.x ?? 0) + (textBox?.width ?? 0)).toBeLessThanOrEqual(
+        (rowBox?.x ?? 0) + (rowBox?.width ?? 0) + 1,
+      );
+      expect(removeBox?.height).toBeGreaterThanOrEqual(32);
+      expect(await page.evaluate(readSidewaysOverflow)).toBeLessThanOrEqual(0);
+    });
+  }
 });
 
 /** Runs in the page: how far the page scrolls sideways. */
@@ -751,4 +756,63 @@ test.describe("Section switches are remembered", function describeRemembered(): 
       expect(answer).toEqual({ result: null });
     }
   });
+});
+
+const SITE_DECISIONS_KEY = "teselarium.site-decisions";
+
+/** Two remembered decisions of a mod titled "Probe", as the app stores them. */
+const PROBE_DECISIONS = JSON.stringify([
+  {
+    mod: `${FOREIGN_HOST}/probe/mod_conf.yaml`,
+    title: "Probe",
+    category: "show",
+    host: COVER_HOST,
+    allowed: true,
+  },
+  {
+    mod: `${FOREIGN_HOST}/probe/mod_conf.yaml`,
+    title: "Probe",
+    category: "connect",
+    host: MEDIA_HOST,
+    allowed: false,
+  },
+]);
+
+/** Runs before the app: stores the decisions under their key. */
+function storeDecisions(entry: { key: string; value: string }): void {
+  localStorage.setItem(entry.key, entry.value);
+}
+
+/** Runs in the page: on how many lines the element's text is drawn. */
+function countTextLines(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const tops = new Set<number>();
+  for (const rect of range.getClientRects()) {
+    tops.add(Math.round(rect.top));
+  }
+  return tops.size;
+}
+
+test.describe("Mod permissions on a phone", function describePhonePermissions(): void {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`A group's title stays whole (${colorScheme})`, async function keepsTitleWhole({
+      page,
+    }): Promise<void> {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+      await page.addInitScript(storeDecisions, {
+        key: SITE_DECISIONS_KEY,
+        value: PROBE_DECISIONS,
+      });
+      await page.goto("/#/settings");
+
+      const title = modGroupToggle(page, "Probe").getByText("Probe", {
+        exact: true,
+      });
+      await expect(title).toBeVisible();
+      expect(await title.evaluate(countTextLines)).toBe(1);
+      expect(await page.evaluate(readSidewaysOverflow)).toBeLessThanOrEqual(0);
+    });
+  }
 });

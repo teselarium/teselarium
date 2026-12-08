@@ -1,13 +1,13 @@
 import { Maximize, Pencil, RectangleHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { Badge } from "@/vendor/shadcn/ui/badge.tsx";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/vendor/shadcn/ui/popover.tsx";
 import { Separator } from "@/vendor/shadcn/ui/separator.tsx";
+import { Badge } from "../Badge.tsx";
 import {
   clearNotifications,
   closeSandbox,

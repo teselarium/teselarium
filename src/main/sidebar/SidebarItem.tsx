@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactElement } from "react";
 import { HoverTooltip } from "../HoverTooltip.tsx";
+import { COMING_SOON, ComingSoonLabel } from "../sections/ComingSoonLabel.tsx";
 import type { SectionDefinition } from "../sections/section_registry.ts";
 import { SectionIcon } from "./SectionIcon.tsx";
 import { readSidebarRowClass } from "./sidebar_rows.ts";
@@ -14,8 +15,6 @@ interface SidebarItemProps {
   isExpanded: boolean;
   onActivate: (sectionId: string) => void;
 }
-
-const COMING_SOON = "Coming soon";
 
 /** A plain left click gets tab-bar navigation; a modified click opens the address as the browser does. */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -51,9 +50,7 @@ function renderLabel(
   return (
     <>
       <span className="min-w-0 flex-1 truncate">{section.label}</span>
-      {section.comingSoon ? (
-        <span className="text-xs text-muted-foreground">{COMING_SOON}</span>
-      ) : null}
+      {section.comingSoon ? <ComingSoonLabel /> : null}
     </>
   );
 }

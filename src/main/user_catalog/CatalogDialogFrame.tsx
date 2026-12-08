@@ -1,12 +1,14 @@
 import { useId, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { Alert, AlertDescription } from "@/vendor/shadcn/ui/alert.tsx";
+import { Alert, AlertDescription } from "../Alert.tsx";
 import { Button } from "../Button.tsx";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
 import { StageDialog } from "../stage/StageDialog.tsx";
-
-/** Touch-friendly buttons: at least 32px tall, as on a phone. */
-const BUTTON_CLASSES = "min-h-8";
+import {
+  StageDialogDescription,
+  StageDialogFooter,
+  StageDialogTitle,
+} from "../stage/StageDialogParts.tsx";
 
 interface CatalogDialogFrameProps {
   /** The stage's id of the shown action. */
@@ -60,31 +62,22 @@ export function CatalogDialogFrame({
         data-user-catalog-dialog=""
       >
         <div>
-          <h2
-            id={titleId}
-            className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"
-          >
-            {title}
-          </h2>
-          <p className="m-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          <StageDialogTitle id={titleId}>{title}</StageDialogTitle>
+          <StageDialogDescription>
             Asked by {mod.title} <code>{mod.source}</code>
-          </p>
+          </StageDialogDescription>
         </div>
         {children}
         {error === null ? null : (
-          <Alert
-            variant="destructive"
-            className="border-destructive [overflow-wrap:anywhere]"
-          >
+          <Alert variant="destructive" className="wrap-anywhere">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <StageDialogFooter className="mt-0">
           <Button
             ref={cancelRef}
             type="button"
             variant="outline"
-            className={BUTTON_CLASSES}
             onClick={onCancel}
           >
             {cancelLabel}
@@ -93,14 +86,13 @@ export function CatalogDialogFrame({
             <Button
               type="button"
               variant={isAcceptDestructive ? "destructive" : "default"}
-              className={BUTTON_CLASSES}
               disabled={isAcceptDisabled}
               onClick={onAccept}
             >
               {acceptLabel}
             </Button>
           )}
-        </div>
+        </StageDialogFooter>
       </div>
     </StageDialog>
   );

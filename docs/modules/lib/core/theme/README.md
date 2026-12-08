@@ -159,15 +159,22 @@ A mod can keep long text at a reading width with `--tes-reading-width` (55rem), 
 | card | `Card`, checked | `<article>` |
 | input | `Input`, checked | `<input>`, `<select>`, `<textarea>`; `<textarea data-tes-variant="code">` for code, in `--tes-font-mono` |
 | invalid field | `aria-invalid` on a field | `aria-invalid="true"`: a destructive border and ring |
-| alert | `Alert variant="destructive"` | `role="alert"` |
-| status | `Alert` | `role="status"` |
-| badge | `Badge` | a `<span>` with `data-tes-variant`: `primary` (filled), `secondary` (a quiet fill), `tag` (filled with `highlight`, for tags such as genres), and `outline`, `destructive`, `success`, `warning` (outlines in their role) |
+| alert | `Alert variant="destructive"`, checked | `role="alert"` |
+| status | `Alert`, checked | `role="status"` |
+| badge | `Badge`, each variant checked | a `<span>` with `data-tes-variant`: `primary` (filled), `secondary` (a quiet fill), `tag` (filled with `highlight`, for tags such as genres), and `outline`, `destructive`, `success`, `warning` (outlines in their role) |
 | switch | `Switch` | `<input type="checkbox" role="switch">` |
 | field group | shadcn's field set | `<fieldset>` and `<legend>` |
+| item | `Item` (`src/main/Item.tsx`) with `ItemContent`, `ItemDescription` and `ItemActions`, a row of a list or a card | none |
+| field | `Field` with `FieldLabel` and `FieldDescription` | none |
+| empty | `Empty` with `EmptyDescription`, a list with nothing in it | none |
 | tabs | shadcn's tabs | `role="tablist"` holding `role="tab"` elements, the selected one with `aria-selected="true"` |
 | data list | none (a consensus name) | `<dl data-tes-variant="data-list">`: terms in `muted-foreground` and their values in two columns, stacked when the frame is narrower than 30rem |
 | accordion | shadcn's accordion | `<details>` and `<summary>` |
 | dialog | `Dialog` | `<dialog>` |
+| dialog title, description, status and footer | `StageDialogTitle` (an `<h2>`), `StageDialogDescription`, `StageDialogStatus` (`role="status"`) and `StageDialogFooter`, in the app's stage dialogs | in a `<dialog>`: an `<h2>`, a `<p>` and a `role="status"` element |
+| popover description | `StagePopoverDescription`, in the stage bar's popovers | none |
+| settings section | `SettingsSection`: a `Card` whose title is an `<h2>` | `<article>` with an `<h2>` |
+| coming soon | `ComingSoonLabel`, after the name of a section not yet available | none |
 | keyboard key | shadcn's kbd | `<kbd>` |
 | loading | none | `aria-busy="true"`: a slow pulse |
 
@@ -241,9 +248,9 @@ article {
 
 ### Parity with the app
 
-Each base-stylesheet element that mirrors an app component has the component's computed background color, text color, border color and width, radius and box shadow, in both color schemes. The app's side of each pair is a project component in `src/main/` that wraps the vendored shadcn one and carries the overrides that make it match: `Button` (with `buttonVariants` in `button_variants.ts`, for a link drawn as a button), `Card` and `Input`. The lint makes project code import those three from the wrappers only. The app's other fields (`Checkbox`, `Switch`, `NativeSelect`) take `shadow-none` where they are used, since fields have no shadow.
+Each base-stylesheet element that mirrors an app component has the component's computed background color, text color, border color and width, radius and box shadow, in both color schemes. The app's side of each pair is a project component in `src/main/` that wraps the vendored shadcn one and carries the overrides that make it match: `Button` (with `buttonVariants` in `button_variants.ts`, for a link drawn as a button), `Card`, `Input`, `Badge` (its variants in `badge_variants.ts`) and `Alert`, which also gives the default alert the role `status`, since shadcn's alert is always `role="alert"`. The lint makes project code import those five from the wrappers only. The app's other fields (`Checkbox`, `Switch`, `NativeSelect`) take `shadow-none` where they are used, since fields have no shadow.
 
-An e2e test, `e2e/theme_parity.spec.ts`, compares each pair checked in the vocabulary table, between a component gallery that only the e2e builds have (`#/settings/component-gallery`, `src/test/gallery/`) and a test mod that shows the plain elements with no styles of its own (`e2e/test_mods/gallery/`). A change to one side of a pair updates the other in the same change (see `docs/code_conventions.md`, "Docs").
+An e2e test, `e2e/theme_parity.spec.ts`, compares each pair checked in the vocabulary table, between a component gallery that only the e2e builds have (`#/settings/component-gallery`, `src/test/gallery/`) and a test mod that shows the plain elements with no styles of its own (`e2e/test_mods/gallery/`). A change to one side of a pair updates the other in the same change (see `docs/code_conventions.md`, "Docs"). The check reads any radius of 9999px or more as fully rounded: the base stylesheet writes `9999px`, and Tailwind's `rounded-full` a value each browser computes to its own large number, though both draw the same pill.
 
 The named exceptions, which the check leaves out:
 

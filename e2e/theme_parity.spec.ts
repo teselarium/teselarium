@@ -47,6 +47,15 @@ const PARITY_PAIRS: readonly ParityPair[] = [
   buildPair("link buttons", "button-link"),
   buildPair("article and card", "card"),
   buildPair("text input and input", "input"),
+  buildPair("primary badges", "badge-primary"),
+  buildPair("secondary badges", "badge-secondary"),
+  buildPair("outline badges", "badge-outline"),
+  buildPair("destructive badges", "badge-destructive"),
+  buildPair("success badges", "badge-success"),
+  buildPair("warning badges", "badge-warning"),
+  buildPair("tag badges", "badge-tag"),
+  buildPair("role=alert and destructive alert", "alert-destructive"),
+  buildPair("role=status and default alert", "alert-default"),
 ];
 
 /** A difference the theme README names, with its reason, which the check leaves out. */
@@ -164,13 +173,27 @@ function normalizeBorderColor(look: ParityLook): string {
   return normalizeColors(look.borderColor);
 }
 
+/**
+ * A radius of 9999px or more rounds any badge or button into a pill: the base
+ * stylesheet writes `9999px`, Tailwind's `rounded-full` `calc(infinity * 1px)`,
+ * which each browser computes to its own large number.
+ */
+const FULLY_ROUNDED = "fully rounded";
+
+function normalizeBorderRadius(radius: string): string {
+  if (parseFloat(radius) >= 9999) {
+    return FULLY_ROUNDED;
+  }
+  return radius;
+}
+
 function normalizeLook(look: ParityLook): ParityLook {
   const normalized: ParityLook = {
     background: normalizeColors(look.background),
     color: normalizeColors(look.color),
     borderColor: normalizeBorderColor(look),
     borderWidth: look.borderWidth,
-    borderRadius: look.borderRadius,
+    borderRadius: normalizeBorderRadius(look.borderRadius),
     boxShadow: normalizeBoxShadow(look.boxShadow),
   };
   return normalized;

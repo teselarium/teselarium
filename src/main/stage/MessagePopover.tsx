@@ -9,6 +9,7 @@ import type { MessageLevelView } from "./message_level_views.ts";
 import { MessageItem } from "./MessageItem.tsx";
 import { isMarkedUnread } from "./unread_marks.ts";
 import type { UnreadMarks } from "./unread_marks.ts";
+import { StagePopoverDescription } from "./StagePopoverDescription.tsx";
 
 interface MessagePopoverProps {
   view: MessageLevelView;
@@ -85,9 +86,9 @@ export function MessagePopover({
         </ul>
       )}
       {droppedCount > 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <StagePopoverDescription>
           {describeDroppedMessages(droppedCount)}
-        </p>
+        </StagePopoverDescription>
       ) : null}
     </div>
   );

@@ -38,6 +38,18 @@
                 "message": "Project code imports shadcn's Button from its wrapper, src/main/Button.tsx or src/main/button_variants.ts, which matches the mods' base stylesheet (docs/modules/lib/core/theme/README.md)."
               },
               {
+                "name": "@/vendor/shadcn/ui/item.tsx",
+                "message": "Project code imports shadcn's Item from its wrapper, src/main/Item.tsx, which lines rows up with the text around them."
+              },
+              {
+                "name": "@/vendor/shadcn/ui/alert.tsx",
+                "message": "Project code imports shadcn's Alert from its wrapper, src/main/Alert.tsx, which matches the mods' base stylesheet and gives each alert the role of its urgency (docs/modules/lib/core/theme/README.md)."
+              },
+              {
+                "name": "@/vendor/shadcn/ui/badge.tsx",
+                "message": "Project code imports shadcn's Badge from its wrapper, src/main/Badge.tsx, which matches the mods' base stylesheet (docs/modules/lib/core/theme/README.md)."
+              },
+              {
                 "name": "@/vendor/shadcn/ui/card.tsx",
                 "message": "Project code imports shadcn's Card from its wrapper, src/main/Card.tsx, which matches the mods' base stylesheet (docs/modules/lib/core/theme/README.md)."
               },
@@ -54,7 +66,10 @@
       "files": [
         "src/main/Button.tsx",
         "src/main/button_variants.ts",
+        "src/main/Alert.tsx",
+        "src/main/Badge.tsx",
         "src/main/Card.tsx",
+        "src/main/Item.tsx",
         "src/main/Input.tsx"
       ],
       "rules": {
