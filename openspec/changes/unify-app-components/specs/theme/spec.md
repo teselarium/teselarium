@@ -16,3 +16,14 @@ The app's badges and alerts SHALL have the same computed background color, text 
 #### Scenario: Error alert
 - **WHEN** a mod that adds no styles shows a `<div role="alert">` with text, and the app shows its destructive alert, in the light and in the dark color scheme
 - **THEN** in each color scheme, both have the computed border color and text color of `--tes-destructive`, and the same box shadow
+
+### Requirement: App alerts announce by urgency
+The app's destructive alert SHALL have the role `alert`, so assistive technology interrupts the user for it. The app's default alert SHALL have the role `status`, so it is announced without interrupting, as a mod's `role="status"` element is.
+
+#### Scenario: Default alert
+- **WHEN** the app shows its default alert with text
+- **THEN** the alert's role is `status`, and it has no element with the role `alert`
+
+#### Scenario: Destructive alert
+- **WHEN** the app shows its destructive alert with text
+- **THEN** the alert's role is `alert`
