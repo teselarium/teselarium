@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { rolldown } from "rolldown";
 import type { RolldownBuild } from "rolldown";
@@ -38,6 +38,13 @@ const NOT_SHIPPED_FOLDERS = ["src", "test"];
 
 /** The files at a mod folder's root that are not served. */
 const NOT_SHIPPED_FILES = ["README.md", "tsconfig.json"];
+
+/**
+ * The subfolder of the default mods folder that holds the default mods'
+ * shared interface: not a mod, not served, and importable by every default
+ * mod, which bundles what it imports from it (default_mods/README.md).
+ */
+export const SHARED_INTERFACE_FOLDER = "ui";
 
 /** The browsers the bundles run in: the app's own target (tsconfig.app.json). */
 const BUNDLE_TARGET = "es2023";
@@ -83,7 +90,10 @@ export function readDefaultModFileAddress(
   return fileAddress;
 }
 
-/** The mod names of a default mods folder: its direct subfolders, sorted. Files at its root are not mods. */
+/**
+ * The mod names of a default mods folder: its direct subfolders, sorted,
+ * except the shared interface folder. Files at its root are not mods.
+ */
 export function listDefaultModNames(modsFolder: string): string[] {
   if (!existsSync(modsFolder)) {
     const noModNames: string[] = [];
@@ -91,7 +101,7 @@ export function listDefaultModNames(modsFolder: string): string[] {
   }
   const modNames: string[] = [];
   for (const entry of readdirSync(modsFolder, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
+    if (entry.isDirectory() && entry.name !== SHARED_INTERFACE_FOLDER) {
       modNames.push(entry.name);
     }
   }
@@ -195,23 +205,34 @@ function isNodeModulePath(filePath: string): boolean {
   return isNodeModule;
 }
 
-/** The first file a bundle loaded from outside the mod folder and `node_modules/`, or `null`. */
+/** The shared interface folder next to a mod folder: `default_mods/ui/` for `default_mods/mod_viewer/`. */
+function readSharedInterfaceFolder(modFolder: string): string {
+  const interfaceFolder = join(dirname(modFolder), SHARED_INTERFACE_FOLDER);
+  return interfaceFolder;
+}
+
+function isAllowedImport(modFolder: string, loadedFile: string): boolean {
+  const isAllowed =
+    isInsideFolder(loadedFile, modFolder) ||
+    isInsideFolder(loadedFile, readSharedInterfaceFolder(modFolder)) ||
+    isNodeModulePath(loadedFile);
+  return isAllowed;
+}
+
+/** The first file a bundle loaded from outside the mod folder, the shared interface folder and `node_modules/`, or `null`. */
 function findOutsideFile(
   modFolder: string,
   loadedFiles: string[],
 ): string | null {
   for (const loadedFile of loadedFiles) {
-    if (
-      !isInsideFolder(loadedFile, modFolder) &&
-      !isNodeModulePath(loadedFile)
-    ) {
+    if (!isAllowedImport(modFolder, loadedFile)) {
       return loadedFile;
     }
   }
   return null;
 }
 
-/** Throws when a bundle loaded a file outside the mod folder and `node_modules/`, so a mod never bundles app code. */
+/** Throws when a bundle loaded a file it may not import, so a mod never bundles app code or another mod's code. */
 async function checkModBoundary(
   modFolder: string,
   bundle: RolldownBuild,
@@ -219,7 +240,7 @@ async function checkModBoundary(
   const outsideFile = findOutsideFile(modFolder, await bundle.watchFiles);
   if (outsideFile !== null) {
     throw new Error(
-      `It imports ${toPosixPath(relative(modFolder, outsideFile))}, which is outside the mod folder. A default mod imports only its own files and npm packages.`,
+      `It imports ${toPosixPath(relative(modFolder, outsideFile))}, which is outside the mod folder. A default mod imports only its own files, the shared interface in ${describeModFolder(readSharedInterfaceFolder(modFolder))} and npm packages.`,
     );
   }
 }

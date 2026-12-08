@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type {
   ActionMod,
   ConfirmAction,
@@ -13,9 +13,14 @@ import {
   openLinkInNewTab,
 } from "./action_effects.ts";
 import { StageDialog } from "./StageDialog.tsx";
+import {
+  StageDialogDescription,
+  StageDialogFooter,
+  StageDialogTitle,
+} from "./StageDialogParts.tsx";
 
 /** The box of the action's detail: the address, the file or the message. */
-const DETAIL_CLASSES = "m-0 rounded-md bg-muted p-2 [overflow-wrap:anywhere]";
+const DETAIL_CLASSES = "m-0 rounded-md bg-muted p-2 wrap-anywhere";
 
 /** The actions this dialog asks about: every action but a player, which has its own dialog. */
 export type QuestionAction = LinkAction | SaveFileAction | ConfirmAction;
@@ -139,19 +144,14 @@ export function ActionDialog({
       cancelRef={cancelRef}
       onCancel={handleCancelClick}
     >
-      <h2
-        id={titleId}
-        className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"
-      >
-        {shown.mod.title}
-      </h2>
+      <StageDialogTitle id={titleId}>{shown.mod.title}</StageDialogTitle>
       {/* Under the title, so a mod that borrows another title still shows where it comes from. */}
-      <code className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        {shown.mod.source}
-      </code>
+      <StageDialogDescription>
+        <code>{shown.mod.source}</code>
+      </StageDialogDescription>
       <p className="mt-4 mb-1">{texts.lead}</p>
       {texts.detail}
-      <div className="mt-4 flex justify-end gap-2">
+      <StageDialogFooter>
         <Button
           ref={cancelRef}
           type="button"
@@ -163,7 +163,7 @@ export function ActionDialog({
         <Button type="button" onClick={handleAcceptClick}>
           {texts.acceptLabel}
         </Button>
-      </div>
+      </StageDialogFooter>
     </StageDialog>
   );
 }

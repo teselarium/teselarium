@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
+import { Item, ItemActions, ItemContent, ItemFooter } from "../Item.tsx";
 import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
 import {
@@ -14,9 +15,6 @@ import type {
   UserCatalogSnapshot,
   UserCatalogStore,
 } from "../user_catalog/user_catalog_store.ts";
-
-/** Touch-friendly buttons: at least 32px tall, as on a phone. */
-const BUTTON_CLASSES = "min-h-8";
 
 interface UserCatalogRowProps {
   userCatalog: UserCatalogStore;
@@ -115,41 +113,41 @@ export function UserCatalogRow({
 
   const hasMosaics = snapshot.entries.length > 0;
   return (
-    <div className="flex flex-col gap-2 py-2" data-user-mosaics="">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="m-0 min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
+    <Item size="sm" data-user-mosaics="">
+      <ItemContent>
+        <p className="wrap-anywhere">
           {describeUserMosaics(snapshot)}
           {snapshot.isAvailable ? null : ` ${STORE_REFUSED_MESSAGE}`}
           {snapshot.notice === null
             ? null
             : ` ${USER_CATALOG_NOTICE_MESSAGES[snapshot.notice]}`}
         </p>
-        {hasMosaics && !isConfirming ? (
+      </ItemContent>
+      {hasMosaics && !isConfirming ? (
+        <ItemActions>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className={BUTTON_CLASSES}
             onClick={handleRemoveAllClick}
           >
             Remove all
           </Button>
-        ) : null}
-      </div>
+        </ItemActions>
+      ) : null}
       {hasMosaics && isConfirming ? (
-        <div
+        <ItemFooter
           role="group"
           aria-label="Remove all your mosaics"
-          className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2"
+          className="flex-wrap justify-start rounded-md bg-muted p-2"
         >
-          <p className="m-0 min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
+          <p className="m-0 min-w-0 flex-1 wrap-anywhere">
             {describeRemoval(snapshot)}
           </p>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className={BUTTON_CLASSES}
             onClick={handleCancelClick}
           >
             Cancel
@@ -158,18 +156,19 @@ export function UserCatalogRow({
             type="button"
             variant="destructive"
             size="sm"
-            className={BUTTON_CLASSES}
             onClick={handleConfirmClick}
           >
             Remove {describeMosaics(snapshot.entries.length)}
           </Button>
-        </div>
+        </ItemFooter>
       ) : null}
       {error === null ? null : (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {error}
-        </p>
+        <ItemFooter>
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        </ItemFooter>
       )}
-    </div>
+    </Item>
   );
 }

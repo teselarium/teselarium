@@ -7,18 +7,18 @@
  * the neighbouring tile. Links to tiles, in the metadata or the body, open in
  * a new viewer.
  *
- * It is also an example of getting the app's look without classes: the
- * theme's base stylesheet styles semantic HTML like the app's components (an
- * `<article>` is a card, a `<dl>` a list of details), `data-tes-variant`
- * picks the button variants, and this mod's own CSS sets layout only. See
- * "Write HTML, get the app's look" in docs/modules/lib/core/theme/README.md.
+ * It keeps its single card: the theme's base stylesheet draws an `<article>`
+ * as a card and a `<dl>` as a list of details, and its messages come from
+ * the default mods' shared interface (default_mods/ui/). Its own CSS sets
+ * layout only.
  */
 
 import type { ModContext, ModEngine, ModYamlMapping } from "../../mod_api.d.ts";
 import { readCollectionPlace } from "./collection_place.ts";
-import { buildErrorRegion, buildStatusMessage } from "./page_elements.ts";
+import { buildMessageRegion, buildStatusMessage } from "../../ui/alerts.ts";
+import { renderMessagePage } from "../../ui/page_header.ts";
 import { watchTileLinks } from "./tile_links.ts";
-import { addViewerStyle, renderMessage, renderTile } from "./viewer_page.ts";
+import { addViewerStyle, renderTile } from "./viewer_page.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
 /** The mod a linked or a neighbouring tile opens in when the config names none. */
@@ -62,7 +62,10 @@ export default async function mount(
   addViewerStyle();
   const tile = context.tiles[0];
   if (tile === undefined) {
-    renderMessage(context.mod.title, buildStatusMessage("No tile was given."));
+    renderMessagePage(
+      context.mod.title,
+      buildStatusMessage("No tile was given."),
+    );
     return;
   }
   const view: ViewerView = {
@@ -80,7 +83,7 @@ export default async function mount(
     tile,
     collection: readViewerCollection(context),
     collectionTiles: [],
-    errors: buildErrorRegion(),
+    errors: buildMessageRegion(),
   };
   const card = renderTile(view);
   watchTileLinks(view);

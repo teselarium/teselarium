@@ -9,12 +9,10 @@ import { renderForm } from "./edit_form.ts";
 import { hasUnsavedChanges, VALIDATION_DELAY_MS } from "./edit_view.ts";
 import type { EditNodes, EditStart, EditView } from "./edit_view.ts";
 import { describeError } from "./error_messages.ts";
-import {
-  buildBadge,
-  buildButton,
-  buildErrorAlert,
-  buildStatusMessage,
-} from "./page_elements.ts";
+import { buildActionBar } from "../../ui/action_bar.ts";
+import { buildActionButton } from "../../ui/actions.ts";
+import { buildErrorAlert, buildStatusMessage } from "../../ui/alerts.ts";
+import { buildBadge } from "../../ui/badges.ts";
 
 /** A default mod name, which `mods.inspect` resolves itself. */
 const DEFAULT_MOD_NAME = /^[a-z][a-z0-9_]*$/;
@@ -136,8 +134,6 @@ function selectTab(view: EditView, tab: EditTab): void {
   const isForm = tab === "form";
   view.nodes.formTab.setAttribute("aria-selected", String(isForm));
   view.nodes.yamlTab.setAttribute("aria-selected", String(!isForm));
-  view.nodes.formTab.dataset.tesVariant = isForm ? "secondary" : "ghost";
-  view.nodes.yamlTab.dataset.tesVariant = isForm ? "ghost" : "secondary";
   view.nodes.formPanel.hidden = !isForm;
   view.nodes.yamlPanel.hidden = isForm;
   if (isForm) {
@@ -175,9 +171,7 @@ function showValidation(
 ): void {
   view.validation = validation;
   renderProblems(view, validation);
-  view.nodes.hints.replaceChildren(
-    buildStatusMessage(describeTileCount(validation)),
-  );
+  view.nodes.hints.textContent = describeTileCount(validation);
   followReadability(view, validation);
   followDefaultConfig(view);
   refreshForm(view);
@@ -280,6 +274,15 @@ function buildTextarea(): HTMLTextAreaElement {
   return textarea;
 }
 
+/**
+ * The tile count: an `<output>`, whose implicit `status` role announces each
+ * new count, without the boxed look the base stylesheet gives `role="status"`.
+ */
+function buildTileCount(): HTMLElement {
+  const count = document.createElement("output");
+  return count;
+}
+
 function buildNodes(): EditNodes {
   const problems = document.createElement("ul");
   problems.setAttribute("aria-label", "Problems");
@@ -296,7 +299,7 @@ function buildNodes(): EditNodes {
     yamlPanel: buildPanel("draft-yaml"),
     textarea: buildTextarea(),
     problems,
-    hints: document.createElement("div"),
+    hints: buildTileCount(),
     saveButton,
     messages: document.createElement("div"),
   };
@@ -378,19 +381,21 @@ async function cancelEditing(view: EditView): Promise<void> {
   await leaveEditMode(view);
 }
 
-function buildActions(view: EditView): HTMLElement {
+/** The save bar: the tile count, then "Save" and "Cancel", at the bottom of the frame while the form scrolls. */
+function buildSaveBar(view: EditView): HTMLElement {
   const form = document.createElement("form");
   form.setAttribute("aria-label", "Draft");
   view.nodes.saveButton.addEventListener(
     "click",
     handleSaveClick.bind(undefined, view),
   );
-  const cancelButton = buildButton(
-    "Cancel",
-    cancelEditing.bind(undefined, view),
-  );
+  const cancelButton = buildActionButton({
+    label: "Cancel",
+    handleClick: cancelEditing.bind(undefined, view),
+  });
   form.append(view.nodes.saveButton, cancelButton);
-  return form;
+  const bar = buildActionBar([view.nodes.hints, form]);
+  return bar;
 }
 
 function restoreDraft(view: EditView, kept: string): void {
@@ -413,16 +418,16 @@ async function offerKeptDraft(view: EditView): Promise<void> {
   const notice = buildStatusMessage(
     "A draft of this mosaic was kept from your last visit.",
   );
-  const restoreButton = buildButton(
-    "Restore draft",
-    restoreDraft.bind(undefined, view, kept),
-  );
-  restoreButton.dataset.tesVariant = "outline";
-  const discardButton = buildButton(
-    "Discard",
-    discardKeptDraft.bind(undefined, view),
-  );
-  discardButton.dataset.tesVariant = "outline";
+  const restoreButton = buildActionButton({
+    label: "Restore draft",
+    handleClick: restoreDraft.bind(undefined, view, kept),
+    variant: "outline",
+  });
+  const discardButton = buildActionButton({
+    label: "Discard",
+    handleClick: discardKeptDraft.bind(undefined, view),
+    variant: "outline",
+  });
   const form = document.createElement("form");
   form.setAttribute("aria-label", "Kept draft");
   form.append(restoreButton, discardButton);
@@ -477,8 +482,9 @@ function buildTabList(view: EditView): HTMLElement {
 
 /**
  * Edit mode: the heading, a kept draft's notice, the "Form" and "YAML" tabs,
- * the problems and the tile count of the latest validation, "Save" (the
- * page's one primary action) and "Cancel", and the messages. The YAML text is
+ * the problems of the latest validation and the messages, then the save bar,
+ * the page's last element: the tile count, "Save" (the page's one primary
+ * action) and "Cancel". The YAML text is
  * the draft: the form sends its changes with `mosaics.edit` and shows the
  * fields `mosaics.validate` reads.
  */
@@ -504,9 +510,8 @@ export async function showEditMode(
     view.nodes.formPanel,
     view.nodes.yamlPanel,
     view.nodes.problems,
-    view.nodes.hints,
-    buildActions(view),
     view.nodes.messages,
+    buildSaveBar(view),
   );
   selectTab(view, "form");
   document.addEventListener("keydown", view.keyHandler);

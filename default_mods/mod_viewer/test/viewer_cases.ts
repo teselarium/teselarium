@@ -26,8 +26,9 @@ export async function showsTargetMetadata(context: CaseContext): Promise<void> {
   context
     .expect(readBadge(context.root.querySelector("header span")))
     .toEqual({ text: "1.0.0", variant: "secondary" });
+  const header = findElement(context, 'article[data-tes-part="page-header"]');
   context
-    .expect(readDefinition(context, "Description").textContent)
+    .expect(header.querySelector(":scope > p")?.textContent)
     .toBe("A fixture mod that the viewer's tests show.");
   context.expect(findTerm(context, "Name")).toBe(null);
   context
@@ -37,9 +38,10 @@ export async function showsTargetMetadata(context: CaseContext): Promise<void> {
       ),
     )
     .toBe(true);
+  const tileType = readDefinition(context, "Tile type");
   context
-    .expect(readDefinition(context, "Tile type").textContent)
-    .toBe("(none)");
+    .expect(tileType.querySelector('[data-tes-part="empty"]')?.textContent)
+    .toBe("No tile type");
   context
     .expect(
       readDefinition(context, "Default mosaic").textContent?.endsWith(
@@ -58,7 +60,7 @@ export async function marksMatchingApiRange(
   await mountWithTarget(context, FIXTURE_REFERENCES.listedMod);
 
   const apiRange = readDefinition(context, "API range");
-  context.expect(apiRange.querySelector("code")?.textContent).toBe("^0.2.0");
+  context.expect(apiRange.querySelector("code")?.textContent).toBe("^0.3.0");
   context
     .expect(readBadge(apiRange.querySelector("span[data-tes-variant]")))
     .toEqual({ text: "matches", variant: "success" });
@@ -68,7 +70,7 @@ export async function marksOtherApiRange(context: CaseContext): Promise<void> {
   await mountWithTarget(context, FIXTURE_REFERENCES.otherApi);
 
   const apiRange = readDefinition(context, "API range");
-  context.expect(apiRange.querySelector("code")?.textContent).toBe("^0.3.0");
+  context.expect(apiRange.querySelector("code")?.textContent).toBe("^1.0.0");
   context
     .expect(readBadge(apiRange.querySelector("span[data-tes-variant]")))
     .toEqual({ text: "does not match", variant: "warning" });

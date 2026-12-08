@@ -23,6 +23,7 @@ import {
   waitForUserCatalogStart,
 } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
+import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** The type of an exported folder. */
 const FOLDER_ARCHIVE_TYPE = "application/zip";
@@ -162,9 +163,7 @@ export function ExportFolderDialog({
       onCancel={handleCancel}
     >
       {state.kind === "reading" ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Reading the files…
-        </p>
+        <StageDialogStatus>Reading the files…</StageDialogStatus>
       ) : null}
     </CatalogDialogFrame>
   );

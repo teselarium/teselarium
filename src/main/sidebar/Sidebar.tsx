@@ -1,6 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { Separator } from "@/vendor/shadcn/ui/separator.tsx";
 import { Sheet, SheetContent, SheetTitle } from "@/vendor/shadcn/ui/sheet.tsx";
 import {

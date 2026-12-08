@@ -1,5 +1,17 @@
 # Teselarium
 
+## 0.3.0
+
+### Minor Changes
+
+- 07ad79d: The app and its mods share one look: a lighter page, buttons and cards with a small shadow, new styles for field groups, tabs and data lists, and `secondary` renamed to a quiet fill (teal is now `--tes-link`, tags are `data-tes-variant="tag"`), so mods declare `api: ^0.3.0`
+
+### Patch Changes
+
+- 20c78d6: The default viewers and explorers share one layout, with actions at the top, icons, and titles that look like links
+- 769e827: The mosaic editor groups its fields, lays out aliases and sites compactly, and keeps Save in view
+- 677c7ac: The app's error alerts have a red border, its alerts a small shadow, and its notices no longer interrupt screen readers, matching mods; on a phone, Settings shows a mod's permission group title whole
+
 ## 0.2.1
 
 ### Patch Changes

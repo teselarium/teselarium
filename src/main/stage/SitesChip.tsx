@@ -1,6 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import {
   Popover,
   PopoverContent,
@@ -17,6 +17,7 @@ import type {
 } from "../../lib/core/stage/index.ts";
 import { HoverTooltip } from "../HoverTooltip.tsx";
 import { keepFocusInFrame } from "./frame_focus.ts";
+import { StagePopoverDescription } from "./StagePopoverDescription.tsx";
 
 interface SitesChipProps {
   stage: Stage;
@@ -31,7 +32,7 @@ function renderLine(line: SitesLine): ReactElement {
   return (
     <li key={line.host} className="flex flex-col gap-0.5">
       <span className="flex items-center gap-2">
-        <code className="text-xs [overflow-wrap:anywhere]">{line.host}</code>
+        <code className="text-xs wrap-anywhere">{line.host}</code>
         <span className="text-xs text-muted-foreground">
           {line.granted ? "Granted" : "Not granted"}
         </span>
@@ -87,10 +88,10 @@ export function SitesChip({
         onCloseAutoFocus={keepFocusInFrame}
       >
         <h2 className="font-medium">{name}</h2>
-        <p className="text-xs text-muted-foreground">
+        <StagePopoverDescription>
           This combination keeps the sites of{" "}
-          <code className="[overflow-wrap:anywhere]">{sites.source}</code>.
-        </p>
+          <code className="wrap-anywhere">{sites.source}</code>.
+        </StagePopoverDescription>
         <ul className="flex flex-col gap-2">{lines}</ul>
         <Button
           type="button"

@@ -1,5 +1,5 @@
 import type { ModTileIssue } from "../../mod_api.d.ts";
-import { buildBadge } from "./page_elements.ts";
+import { buildBadge } from "../../ui/badges.ts";
 
 /** An issue: its level as a badge, its message and its source, as the mod viewer shows check findings. */
 function buildIssueItem(issue: ModTileIssue): HTMLElement {

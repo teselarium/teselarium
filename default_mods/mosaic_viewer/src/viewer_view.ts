@@ -1,6 +1,6 @@
 import type { ModEngine, MosaicInspection } from "../../mod_api.d.ts";
 import { describeError } from "./error_messages.ts";
-import { buildErrorAlert } from "./page_elements.ts";
+import { buildErrorAlert } from "../../ui/alerts.ts";
 
 /**
  * What the viewer shows and opens: the engine, the app's mod API version,

@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
 import type { ReactElement } from "react";
 import { ChevronRight } from "lucide-react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { Checkbox } from "@/vendor/shadcn/ui/checkbox.tsx";
+import { Empty, EmptyDescription } from "@/vendor/shadcn/ui/empty.tsx";
+import { Item, ItemActions, ItemContent } from "../Item.tsx";
 import {
   describePermissionLine,
   isDecisionOf,
@@ -39,7 +41,7 @@ type CheckedState = boolean | "indeterminate";
  * checked colors, and a dash in place of the tick.
  */
 const MIXED_CHECKBOX_CLASSES =
-  "relative data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:after:absolute data-[state=indeterminate]:after:inset-x-[3px] data-[state=indeterminate]:after:top-1/2 data-[state=indeterminate]:after:h-0.5 data-[state=indeterminate]:after:-translate-y-1/2 data-[state=indeterminate]:after:rounded-full data-[state=indeterminate]:after:bg-current";
+  "relative shadow-none data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:after:absolute data-[state=indeterminate]:after:inset-x-[3px] data-[state=indeterminate]:after:top-1/2 data-[state=indeterminate]:after:h-0.5 data-[state=indeterminate]:after:-translate-y-1/2 data-[state=indeterminate]:after:rounded-full data-[state=indeterminate]:after:bg-current";
 
 interface SiteDecisionListProps {
   siteDecisions: SiteDecisions;
@@ -209,28 +211,33 @@ function SiteDecisionRow({
 
   const line = describePermissionLine(decision);
   return (
-    <li className="flex items-center gap-3 py-2">
-      <Checkbox
-        aria-label={`Allow ${title}: ${line}`}
-        checked={decision.allowed}
-        onCheckedChange={handleCheckedChange}
-      />
-      <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-        {line}
-      </span>
-      <span className="w-14 text-xs text-muted-foreground">
-        {decision.allowed ? "Allowed" : "Refused"}
-      </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={`Remove ${title}: ${line}`}
-        onClick={handleRemoveClick}
-      >
-        Remove
-      </Button>
-    </li>
+    <Item asChild size="sm">
+      <li>
+        <Checkbox
+          className="shadow-none"
+          aria-label={`Allow ${title}: ${line}`}
+          checked={decision.allowed}
+          onCheckedChange={handleCheckedChange}
+        />
+        <ItemContent>
+          <span className="wrap-anywhere">{line}</span>
+        </ItemContent>
+        <ItemActions>
+          <span className="w-14 text-xs text-muted-foreground">
+            {decision.allowed ? "Allowed" : "Refused"}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`Remove ${title}: ${line}`}
+            onClick={handleRemoveClick}
+          >
+            Remove
+          </Button>
+        </ItemActions>
+      </li>
+    </Item>
   );
 }
 
@@ -299,7 +306,8 @@ function ModGroupItem({
   }
   return (
     <li className="py-2">
-      <div className="flex items-center gap-2">
+      {/* The header wraps "Remove all" to its own line when the toggle would have less than its preferred 10rem, so a phone keeps the title whole. */}
+      <div className="flex flex-wrap items-center gap-2">
         <Checkbox
           className={MIXED_CHECKBOX_CLASSES}
           aria-label={`Allow all decisions of ${group.title}`}
@@ -309,7 +317,7 @@ function ModGroupItem({
         <Button
           type="button"
           variant="ghost"
-          className="h-auto min-w-0 flex-1 justify-start px-1 py-1 text-left whitespace-normal"
+          className="h-auto min-w-0 flex-1 basis-40 justify-start px-1 py-1 text-left whitespace-normal"
           aria-expanded={isExpanded}
           aria-controls={decisionsId}
           onClick={handleToggleClick}
@@ -322,10 +330,13 @@ function ModGroupItem({
                 : "transition-transform"
             }
           />
-          {renderSubjectLabel(group)}
-          <span className="[overflow-wrap:anywhere]">{group.title}</span>{" "}
-          <span className="text-xs font-normal text-muted-foreground">
-            {describeCounts(group.decisions)}
+          {/* One span, so the label, the title and the counts wrap as text: as separate items of the button's flex row, the title shrank to one letter per line on a phone. */}
+          <span className="min-w-0">
+            {renderSubjectLabel(group)}
+            <span className="wrap-anywhere">{group.title}</span>{" "}
+            <span className="text-xs font-normal text-muted-foreground">
+              {describeCounts(group.decisions)}
+            </span>
           </span>
         </Button>
         <Button
@@ -338,14 +349,14 @@ function ModGroupItem({
           Remove all
         </Button>
       </div>
-      <code className="block pl-7 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <code className="block pl-7 text-xs text-muted-foreground wrap-anywhere">
         {group.declarer.source}
       </code>
       <ul
         id={decisionsId}
         aria-label={`Decisions of ${group.title}`}
         hidden={!isExpanded}
-        className="divide-y pl-7"
+        className="pl-7"
       >
         {rows}
       </ul>
@@ -364,7 +375,9 @@ export function SiteDecisionList({
   );
   if (decisions.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">No remembered decisions.</p>
+      <Empty>
+        <EmptyDescription>No remembered decisions.</EmptyDescription>
+      </Empty>
     );
   }
   const items: ReactElement[] = [];

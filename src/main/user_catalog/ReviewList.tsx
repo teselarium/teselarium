@@ -7,7 +7,8 @@ import type {
   ImportReviewRow,
 } from "../../lib/user_catalog/index.ts";
 import { STATUS_VIEWS } from "./review_statuses.ts";
-import { StatusBadge } from "./StatusBadge.tsx";
+import { Badge } from "../Badge.tsx";
+import { StageDialogDescription } from "../stage/StageDialogParts.tsx";
 
 interface ReviewListProps {
   review: ImportReview;
@@ -132,7 +133,7 @@ function ReviewRow({
     <li className="flex gap-3 py-2" data-review-row={row.status}>
       {/* 32px on a phone, as touch needs; the app's usual size from `sm`. */}
       <Checkbox
-        className="mt-0.5 size-8 sm:size-5"
+        className="mt-0.5 size-8 shadow-none sm:size-5"
         aria-label={describeCheckbox(row)}
         checked={isCheckable && isChecked}
         disabled={!isCheckable || isDisabled}
@@ -140,26 +141,26 @@ function ReviewRow({
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <code className="text-sm [overflow-wrap:anywhere]">{row.path}</code>
-          <StatusBadge variant={view.variant}>{view.label}</StatusBadge>
+          <code className="text-sm wrap-anywhere">{row.path}</code>
+          <Badge variant={view.variant}>{view.label}</Badge>
         </div>
         {row.title === null ? null : (
-          <span className="text-sm [overflow-wrap:anywhere]">{row.title}</span>
+          <span className="text-sm wrap-anywhere">{row.title}</span>
         )}
         {row.error === null ? null : (
-          <p className="m-0 text-sm text-destructive [overflow-wrap:anywhere]">
+          <p className="m-0 text-sm text-destructive wrap-anywhere">
             {row.error}
           </p>
         )}
         {warnings.length === 0 ? null : (
-          <ul className="m-0 list-none p-0 text-sm [overflow-wrap:anywhere]">
+          <ul className="m-0 list-none p-0 text-sm wrap-anywhere">
             {warnings}
           </ul>
         )}
         {row.status === "missing" ? (
-          <p className="m-0 text-sm text-muted-foreground">
+          <StageDialogDescription>
             Check it to remove it from your catalog.
-          </p>
+          </StageDialogDescription>
         ) : null}
         {row.status === "conflict" ? (
           <ConflictChoices
@@ -210,9 +211,9 @@ export function ReviewList({
   return (
     <div className="flex min-h-0 flex-col gap-2">
       {rows.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">
+        <StageDialogDescription>
           No mosaic file was picked.
-        </p>
+        </StageDialogDescription>
       ) : (
         <ul
           aria-label="Picked files"
@@ -223,9 +224,9 @@ export function ReviewList({
         </ul>
       )}
       {review.ignoredCount === 0 ? null : (
-        <p className="m-0 text-sm text-muted-foreground">
+        <StageDialogDescription>
           {describeIgnored(review.ignoredCount)}
-        </p>
+        </StageDialogDescription>
       )}
     </div>
   );

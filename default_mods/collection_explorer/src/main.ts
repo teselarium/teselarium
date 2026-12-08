@@ -4,11 +4,10 @@
  * `collections.inspect`, so no tile is requested, and lists the catalog
  * again when it changes.
  *
- * It is also an example of getting the app's look without classes: the
- * theme's base stylesheet styles semantic HTML like the app's components (an
- * `<article>` is a card, `role="alert"` an alert, `aria-busy` a loading
- * state), and this mod's own CSS sets layout only. See "Write HTML, get the
- * app's look" in docs/modules/lib/core/theme/README.md.
+ * Like the other default mods, it is built from the default mods' shared
+ * interface (default_mods/ui/): its cards are in the shared card grid, with
+ * their actions at the bottom. Its look comes from the theme and those
+ * parts.
  */
 
 import type { Catalog, ModContext, ModEngine } from "../../mod_api.d.ts";

@@ -39,6 +39,7 @@ import {
   DARK_COLORS,
   listOwnLookDeclarations,
   readBodyColors,
+  readElementColors,
   readTokenAs,
 } from "./theme_probes.ts";
 import {
@@ -264,9 +265,6 @@ interface BookLook {
   transform: string;
 }
 
-/** A book that is not raised: no shadow, not moved. */
-const FLAT_LOOK: BookLook = { boxShadow: "none", transform: "none" };
-
 /** Runs on a book's button: its computed shadow and transform. */
 function readBookLook(button: Element): BookLook {
   const style = getComputedStyle(button);
@@ -284,6 +282,21 @@ async function readThemeShadow(frame: Frame): Promise<string> {
     "box-shadow",
   ]);
   return themeShadow;
+}
+
+/**
+ * A book that is not raised: not moved, with the small shadow every plain
+ * button has in the base stylesheet.
+ */
+async function readFlatLook(frame: Frame): Promise<BookLook> {
+  const flatLook: BookLook = {
+    boxShadow: await frame.evaluate(readTokenAs, [
+      "--tes-shadow-sm",
+      "box-shadow",
+    ]),
+    transform: "none",
+  };
+  return flatLook;
 }
 
 /** Waits until the book's look settles on `expected`, after its transition. */
@@ -518,6 +531,33 @@ test.describe(
         card.getByText("Kallocain is a 1940 dystopian novel"),
       ).toBeVisible();
     });
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`Genre badges are tags (${colorScheme})`, async function drawsGenreTags({
+        page,
+      }): Promise<void> {
+        await page.emulateMedia({ colorScheme });
+        const frame = await openSample(page);
+
+        await openKallocainCard(frame);
+
+        expect(
+          await frame.evaluate(
+            readElementColors,
+            "dialog span[data-tes-variant]",
+          ),
+        ).toEqual({
+          background: await frame.evaluate(readTokenAs, [
+            "--tes-highlight",
+            "background-color",
+          ]),
+          color: await frame.evaluate(readTokenAs, [
+            "--tes-highlight-foreground",
+            "color",
+          ]),
+        });
+      });
+    }
   },
 );
 
@@ -685,7 +725,7 @@ test.describe(
 
       await expect(bookCard(frame)).toHaveCount(0);
       await expectBookFocus(frame, "Kallocain", false);
-      await expectBookLook(frame, "Kallocain", FLAT_LOOK);
+      await expectBookLook(frame, "Kallocain", await readFlatLook(frame));
     });
 
     test("Close button with the keyboard", async function closesOnButtonKey({
@@ -797,8 +837,12 @@ test.describe(
         boxShadow: themeShadow,
         transform: RAISED_TRANSFORM,
       });
-      await expectBookLook(frame, "Fahrenheit 451", FLAT_LOOK);
-      await expectBookLook(frame, "The Library of Babel", FLAT_LOOK);
+      await expectBookLook(frame, "Fahrenheit 451", await readFlatLook(frame));
+      await expectBookLook(
+        frame,
+        "The Library of Babel",
+        await readFlatLook(frame),
+      );
     });
 
     test("Raised while the card is open", async function raisesOpenBook({
@@ -825,7 +869,7 @@ test.describe(
 
       await frame.getByRole("heading", { name: "Book List" }).click();
 
-      await expectBookLook(frame, "Kallocain", FLAT_LOOK);
+      await expectBookLook(frame, "Kallocain", await readFlatLook(frame));
     });
 
     test("Reduced motion", async function raisesWithoutMoving({
@@ -913,7 +957,7 @@ test.describe(
         /samples\/mods\/book_list\/mosaic\.yaml$/,
       );
       await expect(viewerDefinition(viewer, "API range")).toContainText(
-        "^0.2.0",
+        "^0.3.0",
       );
       await expect(viewerDefinition(viewer, "API range")).toContainText(
         "matches",
@@ -923,7 +967,7 @@ test.describe(
         viewer
           .getByRole("heading", { name: "Permissions" })
           .locator("xpath=following-sibling::*[1]"),
-      ).toHaveText("(none)");
+      ).toHaveText("No permissions");
     });
 
     test("Sample matches the app's API", async function startsWithoutAsking({

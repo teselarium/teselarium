@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./instance_content_guard.ts";
 import type {
+  Frame,
   FrameLocator,
   Locator,
   Page,
@@ -11,6 +12,7 @@ import type { ModFiles } from "./mod_routes.ts";
 import {
   APP_ORIGIN_MOD_PATH,
   buildMissingEntrypointFiles,
+  buildModConf,
   buildSlowMountFiles,
   buildTestedProbeFiles,
   coverPermissionRow,
@@ -82,12 +84,16 @@ import {
 import { buildStoredSeedEntry, seedUserCatalog } from "./user_catalog_seeds.ts";
 import type { UserCatalogSeed } from "./user_catalog_seeds.ts";
 import {
+  canFrameScroll,
   canFrameScrollSideways,
   listOwnLookDeclarations,
+  listPartStyleLiterals,
+  matchesTokenValue,
   MINIMUM_TEXT_CONTRAST,
   readContrastRatio,
   readRowSeparators,
   readTokenAs,
+  waitForFrameColorScheme,
 } from "./theme_probes.ts";
 import type { RowSeparators } from "./theme_probes.ts";
 import {
@@ -735,6 +741,7 @@ const MOSAIC_VIEWER_CASES = [
   "titles a new mosaic without a collection after its mod",
   "keeps a new mosaic untitled when a title cannot be read",
   "shows the hints of a draft",
+  "groups the form's fields",
   "adds an alias from a suggestion",
   "shows broken YAML and disables the form",
   "ignores a stale validation answer",
@@ -1199,29 +1206,6 @@ test.describe(
           "border-top-color",
         ]),
       );
-    });
-
-    test("Own styles are layout only", async function keepsLayoutOnly({
-      page,
-    }): Promise<void> {
-      await page.goto(COLLECTION_EXPLORER_RUN_LINK);
-      await waitForCollectionList(page);
-      const explorer = await findModFrame(page, "Tiles");
-      expect(await explorer.evaluate(listOwnLookDeclarations)).toEqual([]);
-
-      await page.goto(buildCollectionViewerLink(VIEWER_FIXTURE_REFERENCE));
-      await expect(
-        collectionViewerFrame(page).getByRole("region", { name: "Tiles" }),
-      ).toBeVisible();
-      const viewer = await findModFrame(page, "Collection Viewer");
-      expect(await viewer.evaluate(listOwnLookDeclarations)).toEqual([]);
-
-      await openFixtureTile(page, "tiles/kallocain.md");
-      await expect(
-        tileViewerFrame(page).getByRole("navigation", { name: "Collection" }),
-      ).toBeVisible();
-      const tileViewer = await findModFrame(page, "Tile Viewer");
-      expect(await tileViewer.evaluate(listOwnLookDeclarations)).toEqual([]);
     });
 
     test("Viewer switched off", async function showsSwitchedOffViewer({
@@ -1984,15 +1968,8 @@ test.describe(
 
       await openMosaicViewer(page, reference);
 
-      const viewer = mosaicViewerFrame(page);
-      const card = viewer.getByRole("article");
-      await expect(card.getByRole("heading", { level: 1 })).toHaveText(
-        VIEWED_MOSAIC_TITLE,
-      );
-      await expect(card).toContainText(VIEWED_MOSAIC_DESCRIPTION);
-      await expect(card).toContainText(new URL(reference, page.url()).href);
       await expect(
-        mosaicViewerSection(page, "Aliases").getByRole("listitem"),
+        mosaicViewerSection(page, "Details").getByRole("listitem"),
       ).toHaveText(VIEWED_MOSAIC_ALIAS_ITEMS);
       const permission = mosaicViewerSection(page, "Permissions")
         .getByRole("row")
@@ -2039,11 +2016,8 @@ test.describe(
         `.${APP_ORIGIN_MOD_PATH}${COLUMNS_MOSAIC_FILE}`,
       );
 
-      await expect(mosaicViewerSection(page, "Config")).toContainText(
+      await expect(mosaicViewerSection(page, "Details")).toContainText(
         "columns: 8",
-      );
-      await expect(mosaicViewerSection(page, "Aliases")).toContainText(
-        "(none)",
       );
     });
 
@@ -2197,6 +2171,312 @@ test.describe(
     });
   },
 );
+
+/** The color schemes a color check runs in. */
+const COLOR_SCHEMES = ["light", "dark"] as const;
+
+/** The mosaic viewer's header card: the first card of its frame. */
+function mosaicViewerHeader(page: Page): Locator {
+  return mosaicViewerFrame(page).getByRole("article").first();
+}
+
+/** The actions of the header card for `VIEWED_MOSAIC_FILE`, a mosaic not stored in this browser. */
+const VIEWED_MOSAIC_ACTIONS = [
+  "Open mosaic",
+  "Edit a copy",
+  "Check mosaic",
+  "Download",
+];
+
+/** Opens the mosaic viewer on the mosaic at `VIEWED_MOSAIC_FILE` or `COLUMNS_MOSAIC_FILE`. */
+async function openViewedMosaic(page: Page, file: string): Promise<void> {
+  await serveTilesMod(page, buildViewedMosaicFiles());
+  await openMosaicViewer(page, `.${APP_ORIGIN_MOD_PATH}${file}`);
+}
+
+async function readSectionBox(page: Page, name: string): Promise<ElementBox> {
+  const box = await mosaicViewerSection(page, name).evaluate(readElementBox);
+  return box;
+}
+
+/** Whether an element of `frame` computes a property to a token's value (see `matchesTokenValue`). */
+async function readTokenMatch(
+  frame: Frame,
+  selectorPropertyAndToken: string[],
+): Promise<boolean> {
+  const matches = await frame.evaluate(
+    matchesTokenValue,
+    selectorPropertyAndToken,
+  );
+  return matches;
+}
+
+/**
+ * Expects, in the light and then the dark color scheme, the first element
+ * of the frame titled `frameTitle` that matches `selector` to compute
+ * `property` to the value of `token`.
+ */
+async function expectTokenInBothSchemes(
+  page: Page,
+  frameTitle: string,
+  selectorPropertyAndToken: string[],
+): Promise<void> {
+  const frame = await findModFrame(page, frameTitle);
+  for (const colorScheme of COLOR_SCHEMES) {
+    await page.emulateMedia({ colorScheme });
+    await expect
+      .poll(readTokenMatch.bind(undefined, frame, selectorPropertyAndToken), {
+        message: `${selectorPropertyAndToken.join(" ")} in ${colorScheme}`,
+      })
+      .toBe(true);
+  }
+}
+
+test.describe("Mosaic viewer layout", function describeMosaicViewerLayout(): void {
+  test("Mosaic viewer header", async function drawsHeaderCard({
+    page,
+  }): Promise<void> {
+    const reference = `.${APP_ORIGIN_MOD_PATH}${VIEWED_MOSAIC_FILE}`;
+    await openViewedMosaic(page, VIEWED_MOSAIC_FILE);
+
+    const header = mosaicViewerHeader(page);
+    await expect(header.getByRole("heading", { level: 1 })).toHaveText(
+      VIEWED_MOSAIC_TITLE,
+    );
+    await expect(header).toContainText(VIEWED_MOSAIC_DESCRIPTION);
+    await expect(header).toContainText(new URL(reference, page.url()).href);
+    await expect(header.getByRole("button")).toHaveText(VIEWED_MOSAIC_ACTIONS);
+    const headerBox = await header.evaluate(readElementBox);
+    expect((await readSectionBox(page, "Mod")).top).toBeGreaterThanOrEqual(
+      headerBox.bottom,
+    );
+    expect(
+      (await readSectionBox(page, "Collection")).top,
+    ).toBeGreaterThanOrEqual(headerBox.bottom);
+  });
+
+  test("Header on a phone", async function wrapsHeaderActions({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await openViewedMosaic(page, VIEWED_MOSAIC_FILE);
+
+    const header = mosaicViewerHeader(page);
+    const headerBox = await header.evaluate(readElementBox);
+    const buttons = header.getByRole("button");
+    await expect(buttons).toHaveText(VIEWED_MOSAIC_ACTIONS);
+    for (const button of await buttons.all()) {
+      const box = await button.evaluate(readElementBox);
+      expect(box.left).toBeGreaterThanOrEqual(headerBox.left);
+      expect(box.right).toBeLessThanOrEqual(headerBox.right);
+      expect(box.bottom).toBeLessThanOrEqual(headerBox.bottom);
+    }
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+
+  test("Wide frame", async function pairsModAndCollection({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    await openViewedMosaic(page, VIEWED_MOSAIC_FILE);
+
+    const modBox = await readSectionBox(page, "Mod");
+    const collectionBox = await readSectionBox(page, "Collection");
+    expectSideBySide([modBox, collectionBox]);
+    const detailsBox = await readSectionBox(page, "Details");
+    expect(detailsBox.top).toBeGreaterThanOrEqual(
+      Math.max(modBox.bottom, collectionBox.bottom),
+    );
+    expect(
+      (await readSectionBox(page, "Permissions")).top,
+    ).toBeGreaterThanOrEqual(detailsBox.bottom);
+  });
+
+  test("Cards on a phone", async function stacksCards({ page }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await openViewedMosaic(page, VIEWED_MOSAIC_FILE);
+
+    const modBox = await readSectionBox(page, "Mod");
+    expect(
+      (await readSectionBox(page, "Collection")).top,
+    ).toBeGreaterThanOrEqual(modBox.bottom);
+    for (const card of await mosaicViewerFrame(page)
+      .getByRole("article")
+      .all()) {
+      expect(await card.evaluate(isFullyShown)).toBe(true);
+    }
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+
+  test("Mod title in the mosaic viewer", async function drawsTitleAsLink({
+    page,
+  }): Promise<void> {
+    await openViewedMosaic(page, VIEWED_MOSAIC_FILE);
+
+    const title = mosaicViewerSection(page, "Mod").getByRole("button", {
+      name: TILES_TITLE,
+    });
+    await expect(title).toHaveCSS("text-decoration-line", "underline");
+    await expectTokenInBothSchemes(page, "Mosaic Viewer", [
+      'section[aria-labelledby="mod-heading"] button[data-tes-variant="link"]',
+      "color",
+      "--tes-link",
+    ]);
+  });
+
+  test("Mosaic without aliases", async function showsNoAliases({
+    page,
+  }): Promise<void> {
+    await openViewedMosaic(page, COLUMNS_MOSAIC_FILE);
+
+    const details = mosaicViewerSection(page, "Details");
+    await expect(details.locator('[data-tes-part="empty"]')).toHaveText(
+      "No aliases",
+    );
+    await expect(mosaicViewerFrame(page).locator("body")).not.toContainText(
+      "(none)",
+    );
+    await expectTokenInBothSchemes(page, "Mosaic Viewer", [
+      'section[aria-labelledby="details-heading"] [data-tes-part="empty"]',
+      "color",
+      "--tes-muted-foreground",
+    ]);
+  });
+});
+
+/** The actions of the mod viewer's header card for the tiles mod, which declares a default mosaic. */
+const TILES_VIEWER_ACTIONS = [
+  "Open default mosaic",
+  "Run without tiles",
+  "Check mod",
+];
+
+/** The terms of the mod viewer's details that the tiles mod gives a value. */
+const TILES_DETAIL_TERMS = ["API range", "Tile type", "Default mosaic"];
+
+function modViewerFrame(page: Page): FrameLocator {
+  return page.frameLocator('iframe[title="Mod Viewer"]');
+}
+
+interface TermBoxes {
+  term: ElementBox;
+  value: ElementBox;
+}
+
+/** The boxes of a term of the mod viewer's details and of its value. */
+async function readTermBoxes(page: Page, term: string): Promise<TermBoxes> {
+  const termElement = modViewerFrame(page)
+    .locator("dt")
+    .filter({ hasText: new RegExp(`^${term}$`) });
+  const boxes: TermBoxes = {
+    term: await termElement.evaluate(readElementBox),
+    value: await termElement
+      .locator("xpath=following-sibling::dd[1]")
+      .evaluate(readElementBox),
+  };
+  return boxes;
+}
+
+test.describe("Mod viewer layout", function describeModViewerLayout(): void {
+  test("Mod viewer header", async function drawsHeaderCard({
+    page,
+  }): Promise<void> {
+    await openViewerForTilesMod(page);
+
+    const header = modViewerFrame(page).getByRole("article").first();
+    await expect(header.getByRole("heading", { level: 1 })).toHaveText(
+      TILES_TITLE,
+    );
+    await expect(
+      header.getByText(TILES_VERSION, { exact: true }),
+    ).toHaveAttribute("data-tes-variant", "secondary");
+    await expect(header).toContainText(readTilesModSource(page));
+    await expect(header.getByRole("button")).toHaveText(TILES_VIEWER_ACTIONS);
+  });
+
+  test("Mod details", async function putsValuesBesideTerms({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    await openViewerForTilesMod(page);
+
+    for (const term of TILES_DETAIL_TERMS) {
+      const boxes = await readTermBoxes(page, term);
+      expect(boxes.value.top, term).toBeCloseTo(boxes.term.top, 0);
+      expect(boxes.value.left, term).toBeGreaterThanOrEqual(boxes.term.right);
+    }
+  });
+
+  test("Mod details on a phone", async function putsValuesBelowTerms({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await openViewerForTilesMod(page);
+
+    for (const term of TILES_DETAIL_TERMS) {
+      const boxes = await readTermBoxes(page, term);
+      expect(boxes.value.top, term).toBeGreaterThanOrEqual(
+        boxes.term.bottom - SUB_PIXEL_TOLERANCE,
+      );
+    }
+    const frame = await findModFrame(page, "Mod Viewer");
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+});
+
+/** A fixture collection of the collection viewer with a description and seven tiles. */
+const SHOWN_COLLECTION_REFERENCE_OF_VIEWER =
+  "./default_mods/collection_viewer/fixtures/shown_collection.yaml";
+
+test.describe("Collection viewer layout", function describeCollectionViewerLayout(): void {
+  test("Collection viewer header", async function drawsHeaderCard({
+    page,
+  }): Promise<void> {
+    await page.goto(
+      buildCollectionViewerLink(SHOWN_COLLECTION_REFERENCE_OF_VIEWER),
+    );
+    const viewer = collectionViewerFrame(page);
+
+    const header = viewer.getByRole("article").first();
+    await expect(header.getByRole("heading", { level: 1 })).toHaveText(
+      "Shown collection",
+    );
+    await expect(header).toContainText(
+      "A fixture collection that the viewer's tests show.",
+    );
+    await expect(header).toContainText(
+      new URL(SHOWN_COLLECTION_REFERENCE_OF_VIEWER, page.url()).href,
+    );
+    const tiles = viewer.getByRole("region", { name: "Tiles" });
+    await expect(tiles.getByRole("row")).not.toHaveCount(0);
+    const headerBox = await header.evaluate(readElementBox);
+    const tilesBox = await tiles.evaluate(readElementBox);
+    expect(tilesBox.top).toBeGreaterThanOrEqual(headerBox.bottom);
+  });
+
+  test("Tile name in the collection viewer", async function drawsNamesAsLinks({
+    page,
+  }): Promise<void> {
+    await page.goto(
+      buildCollectionViewerLink(SHOWN_COLLECTION_REFERENCE_OF_VIEWER),
+    );
+    const names = collectionViewerFrame(page)
+      .getByRole("region", { name: "Tiles" })
+      .getByRole("button");
+
+    await expect(names.first()).toBeVisible();
+    for (const name of await names.all()) {
+      await expect(name).toHaveAttribute("data-tes-variant", "link");
+    }
+    await expectTokenInBothSchemes(page, "Collection Viewer", [
+      'section[aria-label="Tiles"] td > button',
+      "color",
+      "--tes-link",
+    ]);
+  });
+});
 
 /** Where the collection phone test serves a collection with a tile of a long file name. */
 const LONG_NAME_COLLECTION_FILE = "long_names/collection.yaml";
@@ -2742,6 +3022,245 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
   });
 });
 
+/** The titles and descriptions of the mosaics the explorer card tests store: one short description, one of a few lines. */
+const SHORT_CARD = { title: "Short card", description: "One line." };
+const LONG_CARD = {
+  title: "Long card",
+  description:
+    "A description long enough to take about three lines in a card of the grid.",
+};
+
+/** A stored mosaic of the tiles mod with a title and a description, seeded under `path` of `my-mosaics`. */
+function buildDescribedSeed(
+  page: Page,
+  cards: { title: string; description: string }[],
+): UserCatalogSeed {
+  const seed: UserCatalogSeed = { entries: [], files: {} };
+  const modAddress = new URL(`${TILES_FOLDER_PATH}/`, page.url()).href;
+  for (const [index, card] of cards.entries()) {
+    const entry = buildStoredSeedEntry(`described_${index}.yaml`);
+    seed.entries.push(entry);
+    seed.files[entry.address] = [
+      "mosaic:",
+      `  title: "${card.title}"`,
+      `  description: "${card.description}"`,
+      `  mod: "${modAddress}"`,
+      "",
+    ].join("\n");
+  }
+  return seed;
+}
+
+/** Opens the mosaic explorer with the short and the long card stored. */
+async function openExplorerWithDescribedCards(page: Page): Promise<void> {
+  await serveTestCatalog(page);
+  await page.goto("/#/");
+  await seedUserCatalog(
+    page,
+    buildDescribedSeed(page, [SHORT_CARD, LONG_CARD]),
+  );
+  await openSection(page, "Mosaics");
+  await waitForMosaicList(page);
+}
+
+/** The "Open" button of the mosaic explorer's card titled `title`. */
+function mosaicOpenButton(page: Page, title: string): Locator {
+  return mosaicCard(page, title).getByRole("button", {
+    name: `Open ${title}`,
+    exact: true,
+  });
+}
+
+/** Runs on an element: the tag of its first child element, or `null`. */
+function readFirstChildTag(element: Element): string | null {
+  return element.firstElementChild?.tagName.toLowerCase() ?? null;
+}
+
+test.describe("Explorer cards", function describeExplorerCards(): void {
+  test("Actions line up", async function alignsActions({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    await openExplorerWithDescribedCards(page);
+
+    const shortCardBox = await mosaicCard(page, SHORT_CARD.title).evaluate(
+      readElementBox,
+    );
+    const longCardBox = await mosaicCard(page, LONG_CARD.title).evaluate(
+      readElementBox,
+    );
+    expect(longCardBox.top).toBeCloseTo(shortCardBox.top, 0);
+    const longDescription = mosaicCard(page, LONG_CARD.title).locator("p");
+    expect(await longDescription.evaluate(countLines)).toBeGreaterThan(1);
+    expect(
+      await mosaicCard(page, SHORT_CARD.title)
+        .locator("p")
+        .evaluate(countLines),
+    ).toBe(1);
+    const shortOpenBox = await mosaicOpenButton(
+      page,
+      SHORT_CARD.title,
+    ).evaluate(readElementBox);
+    const longOpenBox = await mosaicOpenButton(page, LONG_CARD.title).evaluate(
+      readElementBox,
+    );
+    expect(longOpenBox.top).toBeCloseTo(shortOpenBox.top, 0);
+  });
+
+  test("Cards on a phone", async function stacksCards({ page }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await openExplorerWithDescribedCards(page);
+
+    const shortCard = mosaicCard(page, SHORT_CARD.title);
+    const longCard = mosaicCard(page, LONG_CARD.title);
+    const shortBox = await shortCard.evaluate(readElementBox);
+    const longBox = await longCard.evaluate(readElementBox);
+    expect(longBox.left).toBeCloseTo(shortBox.left, 0);
+    expect(longBox.top).toBeGreaterThanOrEqual(shortBox.bottom);
+    expect(await shortCard.evaluate(isFullyShown)).toBe(true);
+    expect(await longCard.evaluate(isFullyShown)).toBe(true);
+    const frame = await findModFrame(page, "Mosaics");
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+
+  test("Open button of a mosaic card", async function drawsOpenIcon({
+    page,
+  }): Promise<void> {
+    await openExplorerWithDescribedCards(page);
+
+    const openButton = mosaicOpenButton(page, SHORT_CARD.title);
+    await expect(openButton).toBeVisible();
+    expect(await openButton.evaluate(readFirstChildTag)).toBe("svg");
+    await expect(openButton.locator("svg")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    await expect(openButton).toHaveText("Open");
+  });
+
+  test("Icons follow the button's color", async function colorsIcons({
+    page,
+  }): Promise<void> {
+    await serveTilesMod(page, buildViewedMosaicFiles());
+    await openMosaicViewer(
+      page,
+      `.${APP_ORIGIN_MOD_PATH}${VIEWED_MOSAIC_FILE}`,
+    );
+
+    await expectTokenInBothSchemes(page, "Mosaic Viewer", [
+      'article[data-tes-part="page-header"] button[data-tes-variant="primary"] > svg',
+      "color",
+      "--tes-primary-foreground",
+    ]);
+  });
+});
+
+/** A check of one default mod's frame. */
+type FrameCheck = (frame: Frame) => Promise<void>;
+
+/**
+ * Opens each default mod in turn, waits until it drew its content, and runs
+ * the check on its frame before opening the next, which may replace it: the
+ * mod explorer, the mod viewer, the collection explorer, the collection
+ * viewer, the tile viewer, the mosaic explorer and the mosaic viewer.
+ * Gives the number of frames checked.
+ */
+async function checkEveryDefaultMod(
+  page: Page,
+  checkFrame: FrameCheck,
+): Promise<number> {
+  let checkedCount = 0;
+  await serveTestCatalog(page);
+  await page.goto(EXPLORER_RUN_LINK);
+  await expect(modExplorerCards(page).first()).toBeVisible();
+  await checkFrame(await findModFrame(page, "Mods"));
+  checkedCount++;
+  await openViewerForTilesMod(page);
+  await checkFrame(await findModFrame(page, "Mod Viewer"));
+  checkedCount++;
+  await page.goto(COLLECTION_EXPLORER_RUN_LINK);
+  await waitForCollectionList(page);
+  await checkFrame(await findModFrame(page, "Tiles"));
+  checkedCount++;
+  await page.goto(buildCollectionViewerLink(VIEWER_FIXTURE_REFERENCE));
+  await expect(
+    collectionViewerFrame(page).getByRole("region", { name: "Tiles" }),
+  ).toBeVisible();
+  await checkFrame(await findModFrame(page, "Collection Viewer"));
+  checkedCount++;
+  await openFixtureTile(page, "tiles/kallocain.md");
+  await expect(
+    tileViewerFrame(page).getByRole("navigation", { name: "Collection" }),
+  ).toBeVisible();
+  await checkFrame(await findModFrame(page, "Tile Viewer"));
+  checkedCount++;
+  await page.goto(MOSAIC_EXPLORER_RUN_LINK);
+  await waitForMosaicList(page);
+  await checkFrame(await findModFrame(page, "Mosaics"));
+  checkedCount++;
+  await openMosaicViewer(
+    page,
+    "./default_mods/mosaic_viewer/fixtures/shown_mosaic.yaml",
+  );
+  await checkFrame(await findModFrame(page, "Mosaic Viewer"));
+  checkedCount++;
+  return checkedCount;
+}
+
+async function expectOwnStylesLayoutOnly(frame: Frame): Promise<void> {
+  expect(await frame.evaluate(listOwnLookDeclarations), frame.url()).toEqual(
+    [],
+  );
+}
+
+async function expectPartsFromTokens(frame: Frame): Promise<void> {
+  expect(await frame.evaluate(listPartStyleLiterals), frame.url()).toEqual([]);
+}
+
+/** Runs in a frame: an unlayered rule that sets `gap: 0` on the action rows, then the first row's computed `column-gap`, before and after it. */
+function overrideActionsGap(): string[] {
+  const actions = document.querySelector('[data-tes-part="actions"]');
+  if (actions === null) {
+    throw new Error("The frame has no action row.");
+  }
+  const before = getComputedStyle(actions).columnGap;
+  const style = document.createElement("style");
+  style.textContent = '[data-tes-part="actions"] { gap: 0; }';
+  document.head.append(style);
+  const gaps = [before, getComputedStyle(actions).columnGap];
+  return gaps;
+}
+
+test.describe("Default mods look", function describeDefaultModsLook(): void {
+  test("Own styles are layout only", async function keepsLayoutOnly({
+    page,
+  }): Promise<void> {
+    expect(await checkEveryDefaultMod(page, expectOwnStylesLayoutOnly)).toBe(7);
+  });
+
+  test("Shared parts take their values from the tokens", async function takesTokens({
+    page,
+  }): Promise<void> {
+    expect(await checkEveryDefaultMod(page, expectPartsFromTokens)).toBe(7);
+  });
+
+  test("A mod's style wins over a part", async function letsModWin({
+    page,
+  }): Promise<void> {
+    await serveTilesMod(page, buildViewedMosaicFiles());
+    await openMosaicViewer(
+      page,
+      `.${APP_ORIGIN_MOD_PATH}${VIEWED_MOSAIC_FILE}`,
+    );
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    const [before, after] = await frame.evaluate(overrideActionsGap);
+
+    expect(before).not.toBe("0px");
+    expect(after).toBe("0px");
+  });
+});
+
 /** `./test-mods/mosaics/pinned.yaml`: Pinned items, a mosaic of the test catalog with a relative `mod` and `collection`. */
 const PINNED_MOSAIC_REFERENCE = `.${PINNED_MOSAIC_PATH}`;
 
@@ -2910,6 +3429,367 @@ test.describe("Editing mosaics in the viewer", function describeEditing(): void 
     await expect
       .poll(readChangedBadgeContrast.bind(undefined, page))
       .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+  });
+});
+
+/** `./test-mods/mosaics/six_fields.yaml`: a mosaic of a mod whose tile type declares six fields, `title` and `place` required. */
+const SIX_FIELDS_MOSAIC_REFERENCE = `.${APP_ORIGIN_MOD_PATH}mosaics/six_fields.yaml`;
+
+/** The six-field mod and its mosaic on Three items, served with the test catalog. */
+function buildSixFieldsFiles(): ModFiles {
+  const files: ModFiles = {
+    "six_fields/mod_conf.yaml": buildModConf("Six fields", [
+      '  type_path: "./six_fields_type.md"',
+    ]),
+    "six_fields/main.js": "export default function mount() {}\n",
+    "six_fields/six_fields_type.md": [
+      "---",
+      "schema:",
+      "  definitions:",
+      "    place:",
+      "      properties:",
+      "        title: { type: string }",
+      "        place: { type: string }",
+      "      optionalProperties:",
+      "        year: { type: string }",
+      "        country: { type: string }",
+      "        image: { type: string }",
+      "        summary: { type: string }",
+      "  ref: place",
+      "---",
+      "",
+      "# Place",
+      "",
+    ].join("\n"),
+    "mosaics/six_fields.yaml": [
+      "mosaic:",
+      '  title: "Six fields"',
+      '  mod: "../six_fields/"',
+      '  collection: "../tiles/item_collection.yaml"',
+      "",
+    ].join("\n"),
+  };
+  return files;
+}
+
+/** Opens the mosaic viewer in edit mode for a copy of the six-field mosaic, and waits for its alias fields. */
+async function openSixFieldsCopy(page: Page): Promise<FrameLocator> {
+  await serveTestCatalog(page, buildSixFieldsFiles());
+  await page.goto(
+    `/#/run?mod=mosaic_viewer&target=${encodeURIComponent(SIX_FIELDS_MOSAIC_REFERENCE)}&mode=copy`,
+  );
+  const viewer = mosaicViewerFrame(page);
+  await expect(viewer.locator('input[name^="alias-"]')).toHaveCount(6);
+  return viewer;
+}
+
+/** The left edges of the alias fields, once each: one per column. */
+async function readAliasColumns(viewer: FrameLocator): Promise<number[]> {
+  const lefts = new Set<number>();
+  for (const input of await viewer.locator('input[name^="alias-"]').all()) {
+    const box = await input.evaluate(readElementBox);
+    lefts.add(Math.round(box.left));
+  }
+  const columns = [...lefts];
+  return columns;
+}
+
+/** Runs in a frame: the color and the style of each form group's top border, and of the token `--tes-border`. */
+function readGroupBorders(): string[] {
+  const probe = document.createElement("div");
+  probe.style.borderTopColor = "var(--tes-border)";
+  document.body.append(probe);
+  const token = getComputedStyle(probe).borderTopColor;
+  probe.remove();
+  const borders: string[] = [];
+  for (const group of document.querySelectorAll("#draft-form > fieldset")) {
+    const style = getComputedStyle(group);
+    const color =
+      style.borderTopColor === token ? "--tes-border" : style.borderTopColor;
+    borders.push(`${color} ${style.borderTopStyle}`);
+  }
+  return borders;
+}
+
+/** Runs in a frame: the save bar's background and top border color, named after the tokens they match. */
+function readSaveBarLook(): string[] {
+  const bar = document.querySelector('[data-tes-part="action-bar"]');
+  if (bar === null) {
+    throw new Error("The mosaic viewer draws no save bar.");
+  }
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = "var(--tes-background)";
+  probe.style.borderTopColor = "var(--tes-border)";
+  document.body.append(probe);
+  const tokens = getComputedStyle(probe);
+  const style = getComputedStyle(bar);
+  const look = [
+    style.backgroundColor === tokens.backgroundColor
+      ? "--tes-background"
+      : style.backgroundColor,
+    style.borderTopColor === tokens.borderTopColor
+      ? "--tes-border"
+      : style.borderTopColor,
+  ];
+  probe.remove();
+  return look;
+}
+
+/** Runs in a frame: scrolls its page to the end. */
+function scrollFrameToEnd(): void {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+}
+
+/** Runs in a frame: the frame's viewport height. */
+function readFrameHeight(): number {
+  return window.innerHeight;
+}
+
+/** Expects the element inside the frame's viewport, which is `frameHeight` tall. */
+async function expectInFrame(
+  element: Locator,
+  frameHeight: number,
+): Promise<ElementBox> {
+  const box = await element.evaluate(readElementBox);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(frameHeight);
+  return box;
+}
+
+/** Expects the save bar's tile count, "Save" and "Cancel" in view, the bar at the bottom of the frame. */
+async function expectSaveBarInView(
+  page: Page,
+  viewer: FrameLocator,
+): Promise<ElementBox[]> {
+  const frame = await findModFrame(page, "Mosaic Viewer");
+  const frameHeight = await frame.evaluate(readFrameHeight);
+  const bar = viewer.locator('[data-tes-part="action-bar"]');
+  await expect(bar.locator("output")).toHaveText(/tiles match/);
+  const barBox = await expectInFrame(bar, frameHeight);
+  expect(barBox.bottom).toBeGreaterThan(frameHeight - 1);
+  const boxes: ElementBox[] = [];
+  for (const name of ["Save", "Cancel"]) {
+    const button = bar.getByRole("button", { name, exact: true });
+    boxes.push(await expectInFrame(button, frameHeight));
+  }
+  await expectInFrame(bar.locator("output"), frameHeight);
+  return boxes;
+}
+
+test.describe("The mosaic editor's layout", function describeEditorLayout(): void {
+  test("Groups of the form", async function groupsForm({
+    page,
+  }): Promise<void> {
+    const viewer = await openPinnedCopy(page);
+    const form = viewer.getByRole("tabpanel", { name: "Form" });
+
+    await expect(form.getByRole("group")).toHaveCount(4);
+    for (const [index, name] of [
+      "General",
+      "Aliases",
+      "Sites",
+      "Config",
+    ].entries()) {
+      await expect(form.getByRole("group").nth(index)).toHaveAccessibleName(
+        name,
+      );
+    }
+    await expect(
+      form.getByRole("group", { name: "Aliases" }),
+    ).toHaveAccessibleDescription(
+      "For each field of the mod's tile type, the names the collection uses for it, separated by commas.",
+    );
+  });
+
+  test("Groups in both color schemes", async function drawsGroups({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    const expected = Array<string>(4).fill("--tes-border solid");
+
+    await waitForFrameColorScheme(frame, "light");
+    expect(await frame.evaluate(readGroupBorders)).toEqual(expected);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await waitForFrameColorScheme(frame, "dark");
+    expect(await frame.evaluate(readGroupBorders)).toEqual(expected);
+  });
+
+  test("Selected Form tab", async function drawsSelectedTab({
+    page,
+  }): Promise<void> {
+    const viewer = await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    for (const name of ["Form", "YAML"]) {
+      await expect(viewer.getByRole("tab", { name })).not.toHaveAttribute(
+        "data-tes-variant",
+      );
+    }
+    await expect(viewer.getByRole("tab", { name: "Form" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      await frame.evaluate(matchesTokenValue, [
+        "#draft-form-tab",
+        "background-color",
+        "--tes-card",
+      ]),
+    ).toBe(true);
+  });
+
+  test("Aliases on a wide frame", async function laysOutAliasesWide({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openSixFieldsCopy(page);
+
+    expect((await readAliasColumns(viewer)).length).toBeGreaterThanOrEqual(2);
+    const title = viewer.getByRole("combobox", { name: "title required" });
+    await expect(title).toHaveAttribute("name", "alias-title");
+    const badge = viewer
+      .locator("label", { has: title })
+      .locator("span > span");
+    await expect(badge).toHaveText("required");
+    await expect(
+      viewer.getByRole("combobox", { name: "year", exact: true }),
+    ).toHaveAttribute("name", "alias-year");
+  });
+
+  test("Aliases on a phone", async function laysOutAliasesOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openSixFieldsCopy(page);
+
+    expect(await readAliasColumns(viewer)).toHaveLength(1);
+    for (const input of await viewer.locator('input[name^="alias-"]').all()) {
+      const box = await input.evaluate(readElementBox);
+      expect(box.right).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+    }
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+
+  test("Sites on a wide frame", async function laysOutSitesWide({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const sites = viewer.getByRole("group", { name: "Sites" });
+
+    for (const heading of ["Host", "Reason"]) {
+      await expect(sites.getByText(heading, { exact: true })).toHaveCount(1);
+    }
+    const hostHeading = await sites
+      .getByText("Host", { exact: true })
+      .evaluate(readElementBox);
+    const reasonHeading = await sites
+      .getByText("Reason", { exact: true })
+      .evaluate(readElementBox);
+    for (const position of [1, 2]) {
+      const host = await sites
+        .getByRole("textbox", { name: `Host of site ${position}`, exact: true })
+        .evaluate(readElementBox);
+      const reason = await sites
+        .getByRole("textbox", {
+          name: `Reason of site ${position}`,
+          exact: true,
+        })
+        .evaluate(readElementBox);
+      expect(Math.round(host.top)).toBe(Math.round(reason.top));
+      expect(Math.round(host.left)).toBe(Math.round(hostHeading.left));
+      expect(Math.round(reason.left)).toBe(Math.round(reasonHeading.left));
+      expect(host.top).toBeGreaterThanOrEqual(hostHeading.bottom);
+    }
+    for (const label of await sites.getByText(/^(Host|Reason) of site/).all()) {
+      const box = await label.evaluate(readElementBox);
+      expect(box.width).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("Sites on a phone", async function laysOutSitesOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const sites = viewer.getByRole("group", { name: "Sites" });
+
+    await expect(sites.getByText("Host", { exact: true })).toBeHidden();
+    await expect(sites.getByText("Reason", { exact: true })).toBeHidden();
+    for (const position of [1, 2]) {
+      const host = await sites
+        .getByRole("textbox", { name: `Host of site ${position}`, exact: true })
+        .evaluate(readElementBox);
+      const reason = await sites
+        .getByRole("textbox", {
+          name: `Reason of site ${position}`,
+          exact: true,
+        })
+        .evaluate(readElementBox);
+      expect(host.bottom).toBeLessThanOrEqual(reason.top);
+      expect(host.right).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+      expect(reason.right).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+    }
+  });
+
+  test("Save without scrolling", async function keepsSaveInView({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    expect(await frame.evaluate(canFrameScroll)).toBe(true);
+    await expectSaveBarInView(page, viewer);
+  });
+
+  test("Last field not covered", async function leavesRoomForBar({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+
+    await frame.evaluate(scrollFrameToEnd);
+
+    const config = await viewer
+      .getByRole("group", { name: "Config" })
+      .evaluate(readElementBox);
+    const bar = await viewer
+      .locator('[data-tes-part="action-bar"]')
+      .evaluate(readElementBox);
+    expect(config.bottom).toBeLessThanOrEqual(bar.top);
+  });
+
+  test("Save bar in both color schemes", async function drawsSaveBar({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openPinnedCopy(page);
+    const frame = await findModFrame(page, "Mosaic Viewer");
+    const expected = ["--tes-background", "--tes-border"];
+
+    await waitForFrameColorScheme(frame, "light");
+    expect(await frame.evaluate(readSaveBarLook)).toEqual(expected);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await waitForFrameColorScheme(frame, "dark");
+    expect(await frame.evaluate(readSaveBarLook)).toEqual(expected);
+  });
+
+  test("Save bar on a phone", async function keepsSaveInViewOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openPinnedCopy(page);
+
+    const buttons = await expectSaveBarInView(page, viewer);
+
+    for (const box of buttons) {
+      expect(box.height).toBeGreaterThanOrEqual(32);
+    }
   });
 });
 

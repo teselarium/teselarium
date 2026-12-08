@@ -1,9 +1,5 @@
 import type { ReactElement } from "react";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/vendor/shadcn/ui/alert.tsx";
+import { Alert, AlertDescription, AlertTitle } from "./Alert.tsx";
 
 interface StartErrorScreenProps {
   /** The section registry's rule errors (`validateRegistry`). */
@@ -36,7 +32,7 @@ function StartErrorGroup({
     items.push(renderError(error));
   }
   return (
-    <Alert variant="destructive" className="border-destructive">
+    <Alert variant="destructive">
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <ul className="list-disc pl-4">{items}</ul>

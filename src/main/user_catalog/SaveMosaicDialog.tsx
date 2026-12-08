@@ -27,7 +27,7 @@ import {
   createReadTicket,
   keepIfCurrent,
 } from "./read_tickets.ts";
-import { StatusBadge } from "./StatusBadge.tsx";
+import { Badge } from "../Badge.tsx";
 import { GONE_ENTRY_MESSAGE } from "./UpdateDialog.tsx";
 import { readDraftMosaic, validateUserDraft } from "./user_catalog_reads.ts";
 import {
@@ -37,6 +37,10 @@ import {
   waitForUserCatalogStart,
 } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
+import {
+  StageDialogDescription,
+  StageDialogStatus,
+} from "../stage/StageDialogParts.tsx";
 
 /** What a save writes: a save of a draft, or a version restored from the history. */
 export type SaveKind = "saved" | "restored";
@@ -245,9 +249,9 @@ function renderChange(
       data-show-change={change.change}
     >
       <span>Show</span>
-      <StatusBadge variant={change.change === "added" ? "warning" : "outline"}>
+      <Badge variant={change.change === "added" ? "warning" : "outline"}>
         {change.host}
-      </StatusBadge>
+      </Badge>
       <span>{describeChange(change, isNew)}</span>
     </li>
   );
@@ -275,7 +279,7 @@ function renderProblems(
   return (
     <ul
       aria-label={label}
-      className={`m-0 max-h-[30vh] list-none overflow-y-auto p-0 text-sm [overflow-wrap:anywhere] ${className}`}
+      className={`m-0 max-h-[30vh] list-none overflow-y-auto p-0 text-sm wrap-anywhere ${className}`}
     >
       {items}
     </ul>
@@ -306,16 +310,16 @@ function renderChanges(check: SaveCheck): ReactElement {
         <ul
           aria-label="Changes"
           data-save-changes=""
-          className="m-0 max-h-[40vh] min-h-0 list-none divide-y overflow-y-auto p-0 text-sm [overflow-wrap:anywhere]"
+          className="m-0 max-h-[40vh] min-h-0 list-none divide-y overflow-y-auto p-0 text-sm wrap-anywhere"
         >
           {items}
         </ul>
       )}
       {hasShowLines ? (
-        <p className="m-0 text-sm text-muted-foreground">
+        <StageDialogDescription>
           Saving allows the sites of its show lines for this mosaic, so opening
           it asks nothing about them. Settings lists them under the mosaic.
-        </p>
+        </StageDialogDescription>
       ) : null}
       {renderProblems(check.warnings, "Warnings", "text-warning")}
     </>
@@ -324,11 +328,7 @@ function renderChanges(check: SaveCheck): ReactElement {
 
 function renderBody(state: SaveState): ReactElement | null {
   if (state.kind === "checking") {
-    return (
-      <p role="status" className="m-0 text-sm text-muted-foreground">
-        Checking the mosaic…
-      </p>
-    );
+    return <StageDialogStatus>Checking the mosaic…</StageDialogStatus>;
   }
   if (state.kind === "gone") {
     return null;

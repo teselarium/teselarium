@@ -23,6 +23,8 @@ import type { CheckTestResult, ModFiles, RouteHost } from "./mod_routes.ts";
  * - the tiles mod: the files of `e2e/test_mods/tiles/`, with a tile type, a
  *   default mosaic with a collection of three items, a `show` host, a config key, a storage
  *   key and a test file
+ * - the gallery mod: the files of `e2e/test_mods/gallery/`, the plain
+ *   elements that mirror the app's components, for the parity check
  */
 
 /** `/#/run?mod=./test-mods/probe/`: the run link of the probe on the app's origin. */
@@ -554,3 +556,15 @@ export const TILES_CONTEXT_TEST_CODE = buildTestCode(
     ["mounts with an invalid collection", "mountsWithAnInvalidCollection"],
   ],
 );
+
+/** `Gallery`: the gallery mod's title, which is its frame's title. */
+export const GALLERY_TITLE = "Gallery";
+
+/** Opens the gallery mod from the app's origin and waits for its mount. */
+export async function openGalleryMod(page: Page): Promise<Frame> {
+  await serveAppOriginMod(page, readTestModFolder("gallery", "gallery"));
+  await page.goto(`/#/run?mod=.${APP_ORIGIN_MOD_PATH}gallery/`);
+  const frame = await findModFrame(page, GALLERY_TITLE);
+  await waitForProbe(frame);
+  return frame;
+}

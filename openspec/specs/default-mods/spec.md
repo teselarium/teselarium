@@ -71,8 +71,8 @@ The mod viewer `mod_viewer` SHALL declare `open` for `"*"`, and SHALL show the m
 - **THEN** the viewer's frame shows that permission with its reason, marked as granted
 
 #### Scenario: View a mod for another API
-- **WHEN** the viewer shows a mod with `api: "^0.3.0"`
-- **THEN** the viewer's frame shows `^0.3.0` and the app's mod API version, marked as not matching
+- **WHEN** the viewer shows a mod with `api: "^1.0.0"`
+- **THEN** the viewer's frame shows `^1.0.0` and the app's mod API version, marked as not matching
 
 #### Scenario: View a mod without a range
 - **WHEN** the viewer shows a mod file without `api`
@@ -127,10 +127,10 @@ The mod viewer SHALL offer to open the viewed mod's default mosaic (only when th
 - **THEN** the viewer offers no choice to open a default mosaic
 
 ### Requirement: Default mods show how to get the app's look
-The default mods SHALL get their look only from the theme: semantic HTML, the color scheme, and the `data-tes-variant` attribute. Their own styles SHALL set layout only (display, grid, flex, gaps, widths, alignment, overflow) and SHALL NOT set colors, borders, backgrounds, fonts, radii or shadows. No class or `style` attribute in them SHALL exist to change the look.
+The default mods SHALL get their look only from the theme and the default mods' shared parts: semantic HTML, the color scheme, and the `data-tes-variant` and `data-tes-part` attributes. Their own styles SHALL set layout only (display, grid, flex, gaps, widths, alignment, overflow) and SHALL NOT set colors, borders, backgrounds, fonts, radii or shadows. No class or `style` attribute in them SHALL exist to change the look.
 
 #### Scenario: Own styles are layout only
-- **WHEN** the mod explorer, the mod viewer, the collection explorer, the collection viewer and the tile viewer are running and the rules of each frame's stylesheets outside the `teselarium` layer are listed
+- **WHEN** the mod explorer, the mod viewer, the collection explorer, the collection viewer, the tile viewer, the mosaic explorer and the mosaic viewer are running and the rules of each frame's stylesheets outside the `teselarium` layer are listed
 - **THEN** no rule sets a color, background, border, font, border radius or shadow property
 
 #### Scenario: Explorer lists mods as cards
@@ -144,7 +144,7 @@ The default mods SHALL get their look only from the theme: semantic HTML, the co
 
 #### Scenario: Viewer's main action is primary
 - **WHEN** the viewer shows a mod with a default mosaic that declares `show` for `https://upload.wikimedia.org`
-- **THEN** the "Run with sample tiles" button's computed background color is the value of `--tes-primary`, and the "Run without tiles" button's is the value of `--tes-background`
+- **THEN** the "Open default mosaic" button's computed background color is the value of `--tes-primary`, and the "Run without tiles" button's is the value of `--tes-muted`
 
 #### Scenario: Viewer shows permission statuses as badges
 - **WHEN** the viewer shows a mod with a default mosaic that declares `show` for `https://upload.wikimedia.org`
@@ -875,11 +875,15 @@ The viewer SHALL keep an unsaved draft in its storage slot, one per target, or p
 - **THEN** the viewer shows the new stored mosaic in view mode, and back leads to what was before the copy
 
 ### Requirement: Edit mode on a phone
-On a 360×740 viewport, edit mode SHALL be one column: the tabs on one row, the form's rows stacking their label above their field, the textarea at full width, and "Save" and "Cancel" at least 32px tall, without scrolling sideways.
+On a 360×740 viewport, edit mode SHALL be one column: the tabs on one row, the form's rows stacking their label above their field, the textarea at full width, and "Save" and "Cancel" at least 32px tall in the save bar at the bottom of the frame, without scrolling sideways.
 
 #### Scenario: Form on a phone
 - **WHEN** the viewer edits a draft with three alias rows and two `show` lines on a 360×740 viewport
 - **THEN** every row fits the width, labels sit above their fields, and the page does not scroll sideways
+
+#### Scenario: Save bar on a phone
+- **WHEN** the viewer edits a draft on a 360×740 viewport, scrolled to the top of the form
+- **THEN** "Save" and "Cancel" are visible at the bottom of the frame, each at least 32px tall
 
 ### Requirement: Mosaic explorer marks changed mosaics
 A card of the mosaic explorer for a stored mosaic that is changed since export (see "Changed since export" in `user-catalog`) SHALL say "Unexported changes" after `Added by you`, as a warning badge, whose text has a contrast of at least 4.5:1 with its fill in the light and in the dark color scheme.
@@ -928,3 +932,158 @@ A card of the mosaic explorer for a remote, instance or default mosaic SHALL hav
 #### Scenario: No file name in the address
 - **WHEN** the user downloads a mosaic whose address ends with `/`
 - **THEN** the save confirmation names the file `mosaic.yaml`
+
+### Requirement: Shared parts take their look from the tokens
+The styles of the default mods' shared parts SHALL be in the cascade layer `teselarium`, so a mod's own style overrides them as it overrides the base stylesheet, and SHALL take every color, background, border color, font, radius and shadow from the theme's tokens, never from a literal value.
+
+#### Scenario: Shared parts take their values from the tokens
+- **WHEN** the default mods are running and the rules the shared parts add to the `teselarium` layer are listed
+- **THEN** every color, background, border color, font, border radius and shadow value they set is a `var(--tes-*)` reference
+
+#### Scenario: A mod's style wins over a part
+- **WHEN** a default mod adds an unlayered rule that sets `gap: 0` on an element with `data-tes-part="actions"`
+- **THEN** that element's computed `column-gap` is `0px`
+
+### Requirement: Viewers share one page layout
+The mod viewer, the collection viewer and the mosaic viewer SHALL each start with a header card: an `<article>` holding, in this order, the level 1 heading with the title and its badges, the description, the source, and the viewer's action buttons, its primary action first. Every other part of the page SHALL follow the header card.
+
+#### Scenario: Mosaic viewer header
+- **WHEN** the mosaic viewer shows a mosaic
+- **THEN** the first `<article>` of its frame holds the level 1 heading with the mosaic's title, its description, its source and the buttons "Open mosaic", "Edit a copy", "Check mosaic" and "Download", "Open mosaic" first
+- **AND** that article comes before the mosaic's mod and collection
+
+#### Scenario: Mod viewer header
+- **WHEN** the mod viewer shows a mod with a default mosaic
+- **THEN** the first `<article>` of its frame holds the level 1 heading with the mod's title and its version badge, its description, its source and the buttons "Open default mosaic", "Run without tiles" and "Check mod", "Open default mosaic" first
+
+#### Scenario: Collection viewer header
+- **WHEN** the collection viewer shows a collection
+- **THEN** the first `<article>` of its frame holds the level 1 heading with the collection's title, its description and its source, and the tile list follows it
+
+#### Scenario: Header on a phone
+- **WHEN** the mosaic viewer shows a mosaic on a 360×740 viewport
+- **THEN** all four action buttons are inside the header card, wrapping onto more rows as needed, and the viewer's document cannot scroll sideways
+
+### Requirement: Viewer details are data lists
+The viewers SHALL show a thing's details as data lists (`<dl data-tes-variant="data-list">`): the mod viewer's mod details, the mosaic viewer's mod and collection details, and the collection viewer's source.
+
+#### Scenario: Mod details
+- **WHEN** the mod viewer shows a mod with an API range, a tile type and a default mosaic on a 1280×800 viewport
+- **THEN** "API range", "Tile type" and "Default mosaic" are terms of a data list, each on the same row as its value
+
+#### Scenario: Mod details on a phone
+- **WHEN** the mod viewer shows the same mod on a 360×740 viewport
+- **THEN** each value is below its term, and the viewer's document cannot scroll sideways
+
+### Requirement: Mosaic viewer groups its parts in cards
+After its header card, the mosaic viewer SHALL show the mosaic's mod and its collection as two cards side by side when its frame is 40rem wide or wider, stacked below that width, then a "Details" card with the config and the aliases, then a "Permissions" card.
+
+#### Scenario: Wide frame
+- **WHEN** the mosaic viewer shows a mosaic with a mod and a collection on a 1280×800 viewport
+- **THEN** the "Mod" card and the "Collection" card are on one row, and the "Details" and "Permissions" cards follow, each below the previous one
+
+#### Scenario: Cards on a phone
+- **WHEN** the same mosaic is shown on a 360×740 viewport
+- **THEN** the "Collection" card is below the "Mod" card, every card fits the width, and the viewer's document cannot scroll sideways
+
+### Requirement: Titles that open a viewer look like links
+A title that opens another viewer SHALL be a `<button data-tes-variant="link">`: the mosaic viewer's mod and collection titles, and the collection viewer's tile names.
+
+#### Scenario: Mod title in the mosaic viewer
+- **WHEN** the mosaic viewer shows a mosaic whose mod can be inspected
+- **THEN** the mod's title is a button whose computed text color is the value of `--tes-link` and whose text is underlined
+
+#### Scenario: Tile name in the collection viewer
+- **WHEN** the collection viewer shows a collection
+- **THEN** each tile's name is a button whose computed text color is the value of `--tes-link`
+
+### Requirement: Empty values are empty states
+When a viewer has nothing to show for a part, such as a mosaic without aliases or a mod without permissions, it SHALL show an empty state, an element with `data-tes-part="empty"` holding a sentence that says what is missing, instead of "(none)".
+
+#### Scenario: Mosaic without aliases
+- **WHEN** the mosaic viewer shows a mosaic without aliases
+- **THEN** its "Details" card has an element with `data-tes-part="empty"` whose text is "No aliases", and the frame has no "(none)" text
+
+#### Scenario: Empty state in both color schemes
+- **WHEN** the same mosaic is shown in the light and in the dark color scheme
+- **THEN** in each color scheme, the empty state's computed text color is the value of `--tes-muted-foreground`
+
+### Requirement: Explorer cards share one layout
+In the mod, collection and mosaic explorers, each card SHALL show its title as a heading, then its badges, then its description, then its actions as its last row. Cards on one row SHALL have the same height, with their action rows at the bottom.
+
+#### Scenario: Actions line up
+- **WHEN** the mosaic explorer shows two mosaics on one row, whose descriptions have one line and three lines, on a 1280×800 viewport
+- **THEN** the "Open" buttons of both cards have the same vertical position
+
+#### Scenario: Cards on a phone
+- **WHEN** the mosaic explorer shows two mosaics on a 360×740 viewport
+- **THEN** the cards are in one column, each fits the width, and the explorer's document cannot scroll sideways
+
+### Requirement: Actions have icons
+The default mods' buttons "Open", "View", "Edit", "Edit a copy", "Check", "Download", "Import", "Add" and "Remove", and the buttons whose text starts with those words, SHALL show an icon before their text. The icon SHALL be hidden from assistive technology, so the button's accessible name stays its text.
+
+#### Scenario: Open button of a mosaic card
+- **WHEN** the mosaic explorer shows a mosaic
+- **THEN** its "Open" button holds an `<svg aria-hidden="true">` before its text, and its accessible name is still "Open" followed by the mosaic's title
+
+#### Scenario: Icons follow the button's color
+- **WHEN** the mosaic viewer shows a mosaic, in the light and in the dark color scheme
+- **THEN** in each color scheme, the icon of "Open mosaic" has the computed color of the button's text, the value of `--tes-primary-foreground`
+
+### Requirement: Edit form groups its fields
+The edit mode's "Form" tab SHALL group its fields in four `<fieldset>` elements with these legends, in this order: "General" (title, description, mod's address, collection's address), "Aliases", "Sites" and "Config". A group's explanation, when it has one, SHALL be its description (`aria-describedby`).
+
+#### Scenario: Groups of the form
+- **WHEN** the viewer edits a draft
+- **THEN** the "Form" tab has the groups "General", "Aliases", "Sites" and "Config", in this order, each a group whose accessible name is its legend
+- **AND** the "Aliases" group's accessible description is its explanation of what an alias renames
+
+#### Scenario: Groups in both color schemes
+- **WHEN** the viewer edits a draft, in the light and in the dark color scheme
+- **THEN** in each color scheme, each group's computed border color is the value of `--tes-border` and its border style is `solid`
+
+### Requirement: Edit tabs look selected, not pressed
+The "Form" and "YAML" tabs SHALL be the base stylesheet's tabs, with no `data-tes-variant`, so the selected tab is drawn as the selected segment.
+
+#### Scenario: Selected Form tab
+- **WHEN** the viewer edits a draft and the "Form" tab is selected
+- **THEN** neither tab has a `data-tes-variant` attribute, and the "Form" tab's computed background color is the value of `--tes-card`
+
+### Requirement: Alias fields in a grid
+The "Aliases" group SHALL lay out one field per field of the mod's tile type in columns at least 14rem wide, as many as fit. A required field SHALL show its name followed by a "required" badge, and its field's accessible name SHALL still include "required".
+
+#### Scenario: Aliases on a wide frame
+- **WHEN** the viewer edits a draft whose mod's tile type declares six fields on a 1280×800 viewport
+- **THEN** the alias fields are in at least two columns
+- **AND** a required field's name is followed by a badge with the text "required", and its field's accessible name contains the field's name and "required"
+
+#### Scenario: Aliases on a phone
+- **WHEN** the same draft is edited on a 360×740 viewport
+- **THEN** the alias fields are in one column, each fitting the width
+
+### Requirement: Site rows under one header
+The "Sites" group SHALL show the column headings "Host" and "Reason" once, above the rows, and one row per `show` line with its host field, reason field and "Remove" button. The fields SHALL keep the accessible names "Host of site N" and "Reason of site N" without showing them. "Remove" and "Add a site" SHALL show an icon before their text.
+
+#### Scenario: Sites on a wide frame
+- **WHEN** the viewer edits a draft with two `show` lines on a 1280×800 viewport
+- **THEN** the "Sites" group shows "Host" and "Reason" once, each row's host and reason fields are side by side under them, and the fields' accessible names are "Host of site 1", "Reason of site 1", "Host of site 2" and "Reason of site 2"
+- **AND** no visible text "Host of site" is shown
+
+#### Scenario: Sites on a phone
+- **WHEN** the same draft is edited on a 360×740 viewport
+- **THEN** each row shows its host field above its reason field, both fitting the width, and the column headings are hidden
+
+### Requirement: The save bar stays in view
+While editing, the match count, "Cancel" and "Save" SHALL be in a bar at the bottom of the frame that stays in view while the form scrolls. The page SHALL leave room below its last field, so the bar never covers a field when scrolled to the end.
+
+#### Scenario: Save without scrolling
+- **WHEN** the viewer edits a draft whose form is taller than the frame, on a 1280×800 viewport, scrolled to the top
+- **THEN** "Save", "Cancel" and the match count are visible at the bottom of the frame
+
+#### Scenario: Last field not covered
+- **WHEN** the same form is scrolled to the end
+- **THEN** the bottom of the "Config" group is above the top of the save bar
+
+#### Scenario: Save bar in both color schemes
+- **WHEN** the viewer edits a draft, in the light and in the dark color scheme
+- **THEN** in each color scheme, the save bar's computed background color is the value of `--tes-background` and its top border color is the value of `--tes-border`

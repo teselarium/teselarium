@@ -1,13 +1,8 @@
 import type { ReactElement } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/vendor/shadcn/ui/card.tsx";
 import { Label } from "@/vendor/shadcn/ui/label.tsx";
 import { Switch } from "@/vendor/shadcn/ui/switch.tsx";
+import { Field, FieldLabel } from "@/vendor/shadcn/ui/field.tsx";
+import { Item, ItemActions, ItemContent, ItemMedia } from "../Item.tsx";
 import { MOD_API_VERSION } from "../../lib/core/engine/index.ts";
 import { APP_VERSION } from "../app_version.ts";
 import type { SectionDefinition } from "../sections/section_registry.ts";
@@ -45,6 +40,8 @@ import {
 } from "./tile_media_setting.ts";
 import type { TileMediaSetting } from "./tile_media_setting.ts";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
+import { ComingSoonLabel } from "../sections/ComingSoonLabel.tsx";
+import { SettingsSection } from "./SettingsSection.tsx";
 
 interface SettingsPageProps {
   appTheme: AppTheme;
@@ -103,28 +100,35 @@ function SectionRow({
 
   const switchId = `section-switch-${section.id}`;
   return (
-    <li className="flex items-center gap-3 py-2">
-      <SectionIcon icon={section.icon} />
-      {section.optional ? (
-        <Label htmlFor={switchId} className="flex-1 font-normal">
-          {section.label}
-        </Label>
-      ) : (
-        <span className="flex-1 text-sm">{section.label}</span>
-      )}
-      {section.comingSoon ? (
-        <span className="text-xs text-muted-foreground">Coming soon</span>
-      ) : null}
-      {section.optional ? (
-        <Switch
-          id={switchId}
-          checked={isSectionShown(snapshot, section.id)}
-          onCheckedChange={handleCheckedChange}
-        />
-      ) : (
-        <span className="text-xs text-muted-foreground">Always shown</span>
-      )}
-    </li>
+    <Item asChild size="sm">
+      <li>
+        <ItemMedia>
+          <SectionIcon icon={section.icon} />
+        </ItemMedia>
+        <ItemContent>
+          {section.optional ? (
+            <Label htmlFor={switchId} className="font-normal">
+              {section.label}
+            </Label>
+          ) : (
+            <span>{section.label}</span>
+          )}
+        </ItemContent>
+        <ItemActions>
+          {section.comingSoon ? <ComingSoonLabel /> : null}
+          {section.optional ? (
+            <Switch
+              className="shadow-none"
+              id={switchId}
+              checked={isSectionShown(snapshot, section.id)}
+              onCheckedChange={handleCheckedChange}
+            />
+          ) : (
+            <span className="text-xs text-muted-foreground">Always shown</span>
+          )}
+        </ItemActions>
+      </li>
+    </Item>
   );
 }
 
@@ -143,16 +147,19 @@ function TileMediaRow({ tileMedia }: TileMediaRowProps): ReactElement {
   }
 
   return (
-    <div className="flex items-center gap-3 py-2">
-      <Label htmlFor={TILE_MEDIA_SWITCH_ID} className="flex-1 font-normal">
-        Load media linked by tiles
-      </Label>
-      <Switch
-        id={TILE_MEDIA_SWITCH_ID}
-        checked={isOn}
-        onCheckedChange={handleCheckedChange}
-      />
-    </div>
+    <Item size="sm">
+      <Field orientation="horizontal">
+        <FieldLabel htmlFor={TILE_MEDIA_SWITCH_ID} className="font-normal">
+          Load media linked by tiles
+        </FieldLabel>
+        <Switch
+          className="shadow-none"
+          id={TILE_MEDIA_SWITCH_ID}
+          checked={isOn}
+          onCheckedChange={handleCheckedChange}
+        />
+      </Field>
+    </Item>
   );
 }
 
@@ -171,16 +178,19 @@ function CatalogRow({ catalogSetting }: CatalogRowProps): ReactElement {
   }
 
   return (
-    <div className="flex items-center gap-3 py-2">
-      <Label htmlFor={CATALOG_SWITCH_ID} className="flex-1 font-normal">
-        List the default mosaics of mods
-      </Label>
-      <Switch
-        id={CATALOG_SWITCH_ID}
-        checked={isOn}
-        onCheckedChange={handleCheckedChange}
-      />
-    </div>
+    <Item size="sm">
+      <Field orientation="horizontal">
+        <FieldLabel htmlFor={CATALOG_SWITCH_ID} className="font-normal">
+          List the default mosaics of mods
+        </FieldLabel>
+        <Switch
+          className="shadow-none"
+          id={CATALOG_SWITCH_ID}
+          checked={isOn}
+          onCheckedChange={handleCheckedChange}
+        />
+      </Field>
+    </Item>
   );
 }
 
@@ -222,39 +232,25 @@ export function SettingsPage({
   }
   return (
     <div className="flex max-w-2xl flex-col gap-4 p-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Appearance
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ThemeControl appTheme={appTheme} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Sidebar
-          </CardTitle>
-          <CardDescription>
+      <h1 className="text-page-title font-semibold tracking-tight">Settings</h1>
+      <SettingsSection title="Appearance">
+        <ThemeControl appTheme={appTheme} />
+      </SettingsSection>
+      <SettingsSection
+        title="Sidebar"
+        description={
+          <>
             Hiding a section only removes its item from the sidebar: its links
             still work.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul aria-label="Sidebar sections" className="divide-y">
-            {rows}
-          </ul>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Catalog
-          </CardTitle>
-          <CardDescription>
+          </>
+        }
+      >
+        <ul aria-label="Sidebar sections">{rows}</ul>
+      </SettingsSection>
+      <SettingsSection
+        title="Catalog"
+        description={
+          <>
             The explorers list the app's mods, collections and mosaics. Also
             listing the default mosaic of each mod helps when writing a mod, to
             try its own mosaic next to the others. Applies at once, to open
@@ -262,35 +258,29 @@ export function SettingsPage({
             collections and mosaics you recently tried, which the app keeps only
             on this device. The mosaics you add yourself are listed after the
             others; the ones you import are kept only in this browser.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y">
-          <CatalogRow catalogSetting={catalogSetting} />
-          <UserCatalogRow userCatalog={userCatalog} />
-          <RecentlyUsedRow recentlyUsed={recentlyUsed} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Privacy
-          </CardTitle>
-          <CardDescription>
+          </>
+        }
+      >
+        <CatalogRow catalogSetting={catalogSetting} />
+        <UserCatalogRow userCatalog={userCatalog} />
+        <RecentlyUsedRow recentlyUsed={recentlyUsed} />
+      </SettingsSection>
+      <SettingsSection
+        title="Privacy"
+        description={
+          <>
             Mods can show the images, audio and video their tiles link to. The
             linked sites can see that you viewed the tile. Applies to mods
             opened after the change.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TileMediaRow tileMedia={tileMedia} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Mod permissions
-          </CardTitle>
-          <CardDescription>
+          </>
+        }
+      >
+        <TileMediaRow tileMedia={tileMedia} />
+      </SettingsSection>
+      <SettingsSection
+        title="Mod permissions"
+        description={
+          <>
             The answers you asked the app to remember when a mod from another
             site asked to use other sites. Each site a mod is allowed to use can
             see that you used that mod. Sites allowed to exchange data or load
@@ -299,31 +289,23 @@ export function SettingsPage({
             again. Running mods keep their permissions. The sites you always
             play media from are listed for every mod: after you remove one, the
             app asks before the next player of that site.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SiteDecisionList siteDecisions={siteDecisions} />
-          <PlayerSiteList playerSites={playerSites} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Version
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl
-            aria-label="Versions"
-            className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm"
-          >
-            <dt className="text-muted-foreground">Teselarium</dt>
-            <dd>{APP_VERSION}</dd>
-            <dt className="text-muted-foreground">Mod API</dt>
-            <dd>{MOD_API_VERSION}</dd>
-          </dl>
-        </CardContent>
-      </Card>
+          </>
+        }
+      >
+        <SiteDecisionList siteDecisions={siteDecisions} />
+        <PlayerSiteList playerSites={playerSites} />
+      </SettingsSection>
+      <SettingsSection title="Version">
+        <dl
+          aria-label="Versions"
+          className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm"
+        >
+          <dt className="text-muted-foreground">Teselarium</dt>
+          <dd>{APP_VERSION}</dd>
+          <dt className="text-muted-foreground">Mod API</dt>
+          <dd>{MOD_API_VERSION}</dd>
+        </dl>
+      </SettingsSection>
     </div>
   );
 }

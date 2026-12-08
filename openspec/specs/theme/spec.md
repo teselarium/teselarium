@@ -11,11 +11,11 @@ The system SHALL define a fixed set of theme tokens. Each token SHALL be a CSS c
 
 #### Scenario: Token names
 - **WHEN** the tokens are listed
-- **THEN** their names are exactly `--tes-background`, `--tes-foreground`, `--tes-card`, `--tes-card-foreground`, `--tes-popover`, `--tes-popover-foreground`, `--tes-primary`, `--tes-primary-foreground`, `--tes-secondary`, `--tes-secondary-foreground`, `--tes-muted`, `--tes-muted-foreground`, `--tes-accent`, `--tes-accent-foreground`, `--tes-highlight`, `--tes-highlight-foreground`, `--tes-destructive`, `--tes-destructive-foreground`, `--tes-warning`, `--tes-success`, `--tes-border`, `--tes-input`, `--tes-ring`, `--tes-font-sans`, `--tes-font-mono`, `--tes-font-size`, `--tes-line-height`, `--tes-space-1`, `--tes-space-2`, `--tes-space-3`, `--tes-space-4`, `--tes-space-6`, `--tes-radius`, `--tes-shadow`, `--tes-content-width` and `--tes-reading-width`
+- **THEN** their names are exactly `--tes-background`, `--tes-foreground`, `--tes-card`, `--tes-card-foreground`, `--tes-popover`, `--tes-popover-foreground`, `--tes-primary`, `--tes-primary-foreground`, `--tes-secondary`, `--tes-secondary-foreground`, `--tes-link`, `--tes-muted`, `--tes-muted-foreground`, `--tes-accent`, `--tes-accent-foreground`, `--tes-highlight`, `--tes-highlight-foreground`, `--tes-destructive`, `--tes-destructive-foreground`, `--tes-warning`, `--tes-success`, `--tes-border`, `--tes-input`, `--tes-ring`, `--tes-font-sans`, `--tes-font-mono`, `--tes-font-size`, `--tes-line-height`, `--tes-space-1`, `--tes-space-2`, `--tes-space-3`, `--tes-space-4`, `--tes-space-6`, `--tes-radius`, `--tes-shadow`, `--tes-shadow-sm`, `--tes-content-width` and `--tes-reading-width`
 
 #### Scenario: Color tokens differ between color schemes
 - **WHEN** the tokens are resolved for the light and for the dark color scheme
-- **THEN** each of the twenty-three tokens from `--tes-background` to `--tes-ring` in the list above has a different value in each, and every other token has the same value in both
+- **THEN** each of the twenty-four tokens from `--tes-background` to `--tes-ring` in the list above has a different value in each, and every other token has the same value in both
 
 #### Scenario: Old token names are gone
 - **WHEN** the tokens are resolved for the light color scheme
@@ -103,11 +103,11 @@ The app's own interface (the sidebar, the Settings page, the stage bar, the issu
 - **THEN** the sidebar's background color is the dark value of `--tes-card` and the current item's text color is the dark value of `--tes-accent-foreground`
 
 ### Requirement: Token contrast
-In each color scheme, every text role SHALL have a contrast ratio of at least 4.5:1, as WCAG defines it, on each surface it is drawn on. The text roles `--tes-foreground`, `--tes-muted-foreground`, `--tes-primary`, `--tes-secondary`, `--tes-destructive`, `--tes-warning` and `--tes-success` are drawn on `--tes-background`, `--tes-card` and `--tes-muted`. Each role's `-foreground` token is drawn on that role.
+In each color scheme, every text role SHALL have a contrast ratio of at least 4.5:1, as WCAG defines it, on each surface it is drawn on. The text roles `--tes-foreground`, `--tes-muted-foreground`, `--tes-primary`, `--tes-link`, `--tes-destructive`, `--tes-warning` and `--tes-success` are drawn on `--tes-background`, `--tes-card` and `--tes-muted`. Each role's `-foreground` token is drawn on that role.
 
 #### Scenario: Text roles on the surfaces
 - **WHEN** the tokens are resolved for the light and for the dark color scheme
-- **THEN** each of `--tes-foreground`, `--tes-muted-foreground`, `--tes-primary`, `--tes-secondary`, `--tes-destructive`, `--tes-warning` and `--tes-success` has a contrast ratio of at least 4.5 on each of `--tes-background`, `--tes-card` and `--tes-muted`
+- **THEN** each of `--tes-foreground`, `--tes-muted-foreground`, `--tes-primary`, `--tes-link`, `--tes-destructive`, `--tes-warning` and `--tes-success` has a contrast ratio of at least 4.5 on each of `--tes-background`, `--tes-card` and `--tes-muted`
 
 #### Scenario: Foreground on its role
 - **WHEN** the tokens are resolved for the light and for the dark color scheme
@@ -127,3 +127,70 @@ The app's canvas, behind its panels and pages, SHALL be `--tes-card` in the ligh
 #### Scenario: Mods keep their background
 - **WHEN** the color scheme is `light` and a mod that adds no styles runs
 - **THEN** its frame's `<body>` background color is the light value of `--tes-background`
+
+### Requirement: Quiet surfaces stand apart from the page
+In each color scheme, `--tes-muted` and `--tes-secondary` SHALL differ from `--tes-background`, so a button or a quiet fill can be told from the page. `--tes-muted` SHALL be darker than `--tes-background` in the light color scheme and lighter in the dark one, and `--tes-secondary` SHALL be further from `--tes-background` than `--tes-muted` is.
+
+#### Scenario: Light surfaces
+- **WHEN** the tokens are resolved for the light color scheme
+- **THEN** the relative luminance of `--tes-muted` is lower than that of `--tes-background`, and that of `--tes-secondary` is lower than that of `--tes-muted`
+
+#### Scenario: Dark surfaces
+- **WHEN** the tokens are resolved for the dark color scheme
+- **THEN** the relative luminance of `--tes-muted` is higher than that of `--tes-background`, and that of `--tes-secondary` is higher than that of `--tes-muted`
+
+### Requirement: App page titles follow the heading scale
+The level 1 heading of the app's own pages, such as Settings, SHALL have the same computed font size, font weight and line height as a level 1 heading in a mod that adds no styles, in both color schemes.
+
+#### Scenario: Settings title
+- **WHEN** the app is opened at `#/settings`, and a mod that adds no styles shows an `<h1>`
+- **THEN** the Settings page's level 1 heading and the mod's `<h1>` have the same computed font size, font weight and line height
+
+#### Scenario: Settings title on a phone
+- **WHEN** the app is opened at `#/settings` on a 360×740 viewport
+- **THEN** the Settings page's level 1 heading has the same computed font size as on a 1280×800 viewport
+
+### Requirement: App components and the base stylesheet match
+Each base-stylesheet element that mirrors an app component SHALL have the same computed background color, text color, border color, border width, border radius and box shadow as that component, in both color schemes. A difference SHALL be allowed only when the theme's documentation names it with its reason.
+
+#### Scenario: The mirrored pairs
+- **WHEN** the pairs of mirrored elements are listed
+- **THEN** they are: the plain button and the app's outline button; the submit button and the app's default button; the `secondary`, `destructive`, `ghost` and `link` buttons and the app's buttons of those variants; `<article>` and the card; and a text `<input>` and the app's input
+
+#### Scenario: Plain button in both color schemes
+- **WHEN** a mod that adds no styles shows a plain `<button>`, and the app shows its outline button, first in the light and then in the dark color scheme
+- **THEN** in each color scheme, both have the same computed background color, text color, border color, border width, border radius and box shadow
+
+#### Scenario: Card
+- **WHEN** a mod that adds no styles shows an `<article>`, and the app's Settings page shows its cards, in the light color scheme
+- **THEN** the article and a card have the same computed background color, border color, border radius and box shadow
+
+#### Scenario: Named exception
+- **WHEN** a plain `<button>` in a mod and the app's outline button each have the keyboard focus
+- **THEN** their focus rings may differ, since the theme's documentation names the focus ring as an exception: the mods' ring is solid, because a translucent ring would need a color literal
+
+### Requirement: App badges and alerts match the base stylesheet
+The app's badges and alerts SHALL have the same computed background color, text color, border color, border width, border radius and box shadow as the base stylesheet's matching elements, in both color schemes, apart from differences the theme's documentation names with their reason.
+
+#### Scenario: The mirrored pairs
+- **WHEN** the pairs of mirrored badges and alerts are listed
+- **THEN** they are: each badge variant (`primary`, `secondary`, `outline`, `destructive`, `success`, `warning` and `tag`) and the app's badge of that variant; `role="alert"` and the app's destructive alert; and `role="status"` and the app's default alert
+
+#### Scenario: Status badges in both color schemes
+- **WHEN** a mod that adds no styles shows a `<span data-tes-variant="warning">` and the app shows its `warning` badge, first in the light and then in the dark color scheme
+- **THEN** in each color scheme, both have the same computed background color, text color, border color, border width, border radius and box shadow
+
+#### Scenario: Error alert
+- **WHEN** a mod that adds no styles shows a `<div role="alert">` with text, and the app shows its destructive alert, in the light and in the dark color scheme
+- **THEN** in each color scheme, both have the computed border color and text color of `--tes-destructive`, and the same box shadow
+
+### Requirement: App alerts announce by urgency
+The app's destructive alert SHALL have the role `alert`, so assistive technology interrupts the user for it. The app's default alert SHALL have the role `status`, so it is announced without interrupting, as a mod's `role="status"` element is.
+
+#### Scenario: Default alert
+- **WHEN** the app shows its default alert with text
+- **THEN** the alert's role is `status`, and it has no element with the role `alert`
+
+#### Scenario: Destructive alert
+- **WHEN** the app shows its destructive alert with text
+- **THEN** the alert's role is `alert`

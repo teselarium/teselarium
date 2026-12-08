@@ -52,10 +52,11 @@ function readHeading(context: CaseContext): string {
   return findElement(context, "h1").textContent ?? "";
 }
 
+/** The tile count, in the save bar. */
+const TILE_COUNT_SELECTOR = '[data-tes-part="action-bar"] > output';
+
 function readHints(context: CaseContext): string {
-  return (
-    findElement(context, "#draft-yaml ~ div [role=status]").textContent ?? ""
-  );
+  return findElement(context, TILE_COUNT_SELECTOR).textContent ?? "";
 }
 
 /** The input of the Form tab named `name`, once the form is drawn. */
@@ -99,7 +100,7 @@ function waitForValidation(context: CaseContext): Promise<true> {
 }
 
 function readMatchingCount(context: CaseContext): string | null {
-  const hints = context.root.querySelector("#draft-yaml ~ div [role=status]");
+  const hints = context.root.querySelector(TILE_COUNT_SELECTOR);
   const text = hints?.textContent ?? "";
   return text.includes("tiles match") ? text : null;
 }
@@ -441,12 +442,54 @@ export async function showsHints(context: CaseContext): Promise<void> {
     VALIDATION_TIMEOUT_MS,
   );
   context.expect(readHints(context)).toBe("0 of 2 tiles match");
+  const field = findElement(
+    context,
+    '#draft-form input[name="alias-title"]',
+  ).closest("label");
+  const badge = field?.querySelector<HTMLElement>("span > span");
+  context.expect(badge?.textContent).toBe("required");
+  context.expect(badge?.dataset.tesVariant).toBe("outline");
+  context.expect(field?.textContent).toBe("title required");
+}
+
+function readLegends(context: CaseContext): string[] {
+  const legends: string[] = [];
+  for (const legend of context.root.querySelectorAll(
+    "#draft-form > fieldset > legend",
+  )) {
+    legends.push(legend.textContent ?? "");
+  }
+  return legends;
+}
+
+/** The text of the elements an element's `aria-describedby` names. */
+function readDescription(context: CaseContext, element: Element): string {
+  const texts: string[] = [];
+  const ids = element.getAttribute("aria-describedby") ?? "";
+  for (const id of ids.split(" ")) {
+    texts.push(context.root.querySelector(`#${id}`)?.textContent ?? "");
+  }
+  return texts.join(" ");
+}
+
+export async function groupsForm(context: CaseContext): Promise<void> {
+  await mountCopy(context);
+  await context.waitFor(findFormInput.bind(undefined, context, "title"));
+
   context
-    .expect(
-      findElement(
-        context,
-        '#draft-form label input[name="alias-title"]',
-      ).closest("label")?.textContent,
-    )
-    .toContain("title (required)");
+    .expect(readLegends(context))
+    .toEqual(["General", "Aliases", "Sites", "Config"]);
+  const groups = context.root.querySelectorAll("#draft-form > fieldset");
+  context
+    .expect(groups[0].querySelector('input[name="collection"]'))
+    .toBeTruthy();
+  context.expect(groups[0].hasAttribute("aria-describedby")).toBe(false);
+  context
+    .expect(readDescription(context, groups[1]))
+    .toBe(
+      "For each field of the mod's tile type, the names the collection uses for it, separated by commas.",
+    );
+  context
+    .expect(readDescription(context, groups[3]))
+    .toBe("Config is edited in the YAML tab.");
 }

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
+import { Item, ItemActions, ItemContent } from "../Item.tsx";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
 import {
   clearRecentlyUsed,
@@ -64,20 +65,22 @@ export function RecentlyUsedRow({
   }
 
   return (
-    <div className="flex items-center gap-3 py-2">
-      <p className="flex-1 text-sm">
-        {description ?? "Nothing is recently used."}
-      </p>
+    <Item size="sm">
+      <ItemContent>
+        <p>{description ?? "Nothing is recently used."}</p>
+      </ItemContent>
       {description === null ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleClearClick}
-        >
-          Clear
-        </Button>
+        <ItemActions>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleClearClick}
+          >
+            Clear
+          </Button>
+        </ItemActions>
       )}
-    </div>
+    </Item>
   );
 }

@@ -1,10 +1,10 @@
 import type { ImportStatus } from "../../lib/user_catalog/index.ts";
-import type { StatusVariant } from "./StatusBadge.tsx";
+import type { BadgeVariant } from "../badge_variants.ts";
 
 /** How the review shows a status: its label and its badge variant. */
 export interface StatusView {
   label: string;
-  variant: StatusVariant;
+  variant: BadgeVariant;
 }
 
 /** The badge of each status (`user-catalog`, "User catalog dialog colors"). */

@@ -371,7 +371,7 @@ test.describe(
       const permissions = viewer
         .getByRole("heading", { name: "Permissions" })
         .locator("xpath=following-sibling::*[1]");
-      await expect(permissions).toHaveText("(none)");
+      await expect(permissions).toHaveText("No permissions");
       await expect(
         viewer
           .locator("dt", { hasText: /^Default mosaic$/ })

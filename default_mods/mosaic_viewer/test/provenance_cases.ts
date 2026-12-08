@@ -174,7 +174,7 @@ export async function showsChangedSinceExport(
   });
 
   const section = findSection(context, "Where it comes from");
-  const badge = section.querySelector("[data-tes-variant]");
+  const badge = section.querySelector("span[data-tes-variant]");
   context.expect(badge?.textContent).toBe("Unexported changes");
   context.expect(badge?.getAttribute("data-tes-variant")).toBe("warning");
   context.expect(findButton(context, "Export folder")).toBeTruthy();

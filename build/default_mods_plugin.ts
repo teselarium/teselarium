@@ -16,6 +16,7 @@ import {
   listDefaultModNames,
   planDefaultMod,
   readDefaultModFileAddress,
+  SHARED_INTERFACE_FOLDER,
 } from "./default_mod_build.ts";
 import type {
   DefaultModFileAddress,
@@ -227,7 +228,11 @@ async function serveDefaultModFile(
   await answerDefaultModRequest(state, modRequest, response);
 }
 
-/** Drops the built files of the mod whose folder holds a changed file. */
+/**
+ * Drops the built files of the mod whose folder holds a changed file, or of
+ * every mod when the file is in the shared interface folder: any mod may
+ * import it, and rebuilding them all is simpler than tracking which does.
+ */
 function dropChangedMod(
   state: DefaultModsDevState,
   _eventName: string,
@@ -237,8 +242,12 @@ function dropChangedMod(
   if (relativePath.startsWith("..")) {
     return;
   }
-  const [modName] = relativePath.split(sep);
-  state.builtFiles.delete(modName);
+  const [folderName] = relativePath.split(sep);
+  if (folderName === SHARED_INTERFACE_FOLDER) {
+    state.builtFiles.clear();
+    return;
+  }
+  state.builtFiles.delete(folderName);
 }
 
 function configureDefaultModsServer(server: ViteDevServer): void {

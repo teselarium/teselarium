@@ -1,6 +1,7 @@
 import type { ModOpenParams, MosaicOpenParams } from "../../mod_api.d.ts";
+import { buildActionButton } from "../../ui/actions.ts";
+import { buildCardSection } from "../../ui/card_section.ts";
 import { checkMod } from "./mod_check.ts";
-import { buildButton } from "./page_elements.ts";
 import { readTypedCollection, showError } from "./viewer_view.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
@@ -18,13 +19,7 @@ function openMod(view: ViewerView, collection: string | null): void {
 }
 
 /** Opens the viewed mod's default mosaic, which names the mod and its collection. */
-function openDefaultMosaic(
-  view: ViewerView,
-  defaultMosaic: string,
-  event: MouseEvent,
-): void {
-  // The sandbox has no `allow-forms`: the form is never submitted, the click opens the mosaic.
-  event.preventDefault();
+function openDefaultMosaic(view: ViewerView, defaultMosaic: string): void {
   const params: MosaicOpenParams = { mosaic: defaultMosaic };
   view.messages.replaceChildren();
   const request = view.engine.request("mosaics.open", params);
@@ -44,46 +39,42 @@ function runWithTypedCollection(view: ViewerView, event: MouseEvent): void {
   openMod(view, collection);
 }
 
-/** "Open default mosaic": the page's one primary action, a submit button. */
-function buildDefaultMosaicButton(
-  view: ViewerView,
-  defaultMosaic: string,
-): HTMLButtonElement {
-  const openButton = document.createElement("button");
-  openButton.type = "submit";
-  openButton.textContent = "Open default mosaic";
-  openButton.addEventListener(
-    "click",
-    openDefaultMosaic.bind(undefined, view, defaultMosaic),
-  );
-  return openButton;
-}
-
 /**
- * The run choices, and "Check mod" next to them: opening the default
- * mosaic, when the mod declares one, is the page's one primary action, a
- * submit button.
+ * The header card's actions: "Open default mosaic", when the mod declares
+ * one, the page's one primary action, then "Run without tiles" and "Check
+ * mod".
  */
-export function buildRunChoices(view: ViewerView): HTMLElement {
-  const form = document.createElement("form");
-  form.setAttribute("aria-label", "Run");
+export function buildRunActions(view: ViewerView): HTMLElement[] {
+  const actions: HTMLElement[] = [];
   const defaultMosaic = view.inspection.defaultMosaic;
   if (defaultMosaic !== null) {
-    form.append(buildDefaultMosaicButton(view, defaultMosaic));
+    actions.push(
+      buildActionButton({
+        label: "Open default mosaic",
+        handleClick: openDefaultMosaic.bind(undefined, view, defaultMosaic),
+        variant: "primary",
+      }),
+    );
   }
-  form.append(
-    buildButton("Run without tiles", runWithoutTiles.bind(undefined, view)),
-    buildButton("Check mod", checkMod.bind(undefined, view)),
+  actions.push(
+    buildActionButton({
+      label: "Run without tiles",
+      handleClick: runWithoutTiles.bind(undefined, view),
+    }),
+    buildActionButton({
+      label: "Check mod",
+      handleClick: checkMod.bind(undefined, view),
+    }),
   );
-  return form;
+  return actions;
 }
 
 /**
- * The collection address. Its submit button is an outline button, so the
- * page keeps one primary action. Enter in the field clicks it, as in any
- * form.
+ * "Run with a collection", a card of its own: the collection address and its
+ * submit button, an outline button, so the page keeps one primary action.
+ * Enter in the field clicks it, as in any form.
  */
-export function buildCollectionForm(view: ViewerView): HTMLElement {
+export function buildCollectionSection(view: ViewerView): HTMLElement {
   const form = document.createElement("form");
   form.setAttribute("aria-label", "Run with a collection");
   const label = document.createElement("label");
@@ -105,5 +96,6 @@ export function buildCollectionForm(view: ViewerView): HTMLElement {
     runWithTypedCollection.bind(undefined, view),
   );
   form.append(label, input, runButton);
-  return form;
+  const section = buildCardSection("Run with a collection", [form]);
+  return section;
 }

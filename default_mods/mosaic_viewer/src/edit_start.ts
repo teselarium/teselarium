@@ -9,8 +9,8 @@ import type { DraftKind } from "./draft_store.ts";
 import { showEditMode } from "./edit_page.ts";
 import type { EditStart } from "./edit_view.ts";
 import { describeError } from "./error_messages.ts";
-import { buildErrorAlert, buildStatusMessage } from "./page_elements.ts";
-import { renderMessage } from "./viewer_page.ts";
+import { buildErrorAlert, buildStatusMessage } from "../../ui/alerts.ts";
+import { renderMessagePage } from "../../ui/page_header.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
 /** The scheme of the mosaics stored in this browser, the only ones edit mode saves over. */
@@ -160,7 +160,7 @@ async function readCombinationTitle(
 }
 
 function showNothingSaved(title: string): Promise<void> {
-  renderMessage(title, buildStatusMessage("The new mosaic was not saved."));
+  renderMessagePage(title, buildStatusMessage("The new mosaic was not saved."));
   return Promise.resolve();
 }
 
@@ -201,7 +201,7 @@ export async function startNewMosaic(
     });
     content = result.content;
   } catch (error) {
-    renderMessage(title, buildErrorAlert(describeError(error)));
+    renderMessagePage(title, buildErrorAlert(describeError(error)));
     return;
   }
   await showEditMode(engine, {

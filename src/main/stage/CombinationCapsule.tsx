@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { HoverTooltip } from "../HoverTooltip.tsx";
 
 /** How a capsule shrinks when the capsules do not fit: the higher the weight, the sooner. */

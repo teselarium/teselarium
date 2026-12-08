@@ -162,7 +162,7 @@ describe("mods.inspect", function describeModsInspect(): void {
       title: "Book List",
       defaultMosaic: BOOK_LIST_DEFAULT_MOSAIC_SOURCE,
       permissions: { granted: [BOOK_LIST_COVERS_PERMISSION], denied: [] },
-      api: "^0.2.0",
+      api: "^0.3.0",
       apiCompatible: true,
     });
   });

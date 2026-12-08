@@ -27,8 +27,10 @@ interface PluginDevServer {
   baseUrl: string;
 }
 
-/** Paths below `/default_mods/` that the fixtures do not serve: source, README, missing files and root files. */
+/** Paths below `/default_mods/` that the fixtures do not serve: source, README, missing files, root files and the shared interface folder. */
 const NOT_SERVED_PATHS = [
+  "ui/",
+  "ui/label.ts",
   "split_mod/README.md",
   "split_mod/src/main.ts",
   "split_mod/missing.js",
@@ -118,6 +120,20 @@ async function editThenFetchText(root: string, url: string): Promise<string> {
     root,
     "default_mods/edited_mod/src/main.ts",
     'export const LABEL: string = "after_edit";\n',
+  );
+  const responseText = await fetchText(url);
+  return responseText;
+}
+
+/** Edits the shared interface module the fixture `interface_mod` imports, then fetches a URL as text. */
+async function editInterfaceThenFetchText(
+  root: string,
+  url: string,
+): Promise<string> {
+  writeRootFile(
+    root,
+    "default_mods/ui/label.ts",
+    'export const LABEL: string = "after_interface_edit";\n',
   );
   const responseText = await fetchText(url);
   return responseText;
@@ -219,6 +235,30 @@ describe("defaultModsPlugin in dev", function describeDevServer(): void {
     await expect
       .poll(editThenFetchText.bind(undefined, root, mainUrl))
       .toContain("after_edit");
+  });
+});
+
+describe("defaultModsPlugin shared interface in dev", function describeInterfaceDev(): void {
+  it("serves the changed shared interface after an edit", async function servesEditedInterface(): Promise<void> {
+    const root = createTemporaryRoot();
+    writeRootFile(
+      root,
+      "default_mods/ui/label.ts",
+      'export const LABEL: string = "before_interface_edit";\n',
+    );
+    writeRootFile(
+      root,
+      "default_mods/interface_mod/src/main.ts",
+      'export { LABEL } from "../../ui/label.ts";\n',
+    );
+    const devServer = await startPluginDevServer(root);
+    const mainUrl = `${devServer.baseUrl}default_mods/interface_mod/main.js`;
+    expect(await fetchText(mainUrl)).toContain("before_interface_edit");
+
+    // Written again on each try, since the watcher misses edits made before its first scan ends.
+    await expect
+      .poll(editInterfaceThenFetchText.bind(undefined, root, mainUrl))
+      .toContain("after_interface_edit");
   });
 });
 

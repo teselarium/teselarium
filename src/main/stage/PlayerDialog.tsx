@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { Checkbox } from "@/vendor/shadcn/ui/checkbox.tsx";
-import { Label } from "@/vendor/shadcn/ui/label.tsx";
+import { Field, FieldLabel } from "@/vendor/shadcn/ui/field.tsx";
 import type { ActionMod, PlayerAction } from "../../lib/core/stage/index.ts";
 import { LoadingSpinner } from "../LoadingSpinner.tsx";
 import {
@@ -11,6 +11,11 @@ import {
 } from "../settings/player_sites.ts";
 import type { PlayerSites } from "../settings/player_sites.ts";
 import { StageDialog } from "./StageDialog.tsx";
+import {
+  StageDialogDescription,
+  StageDialogFooter,
+  StageDialogTitle,
+} from "./StageDialogParts.tsx";
 
 /** The shown action when it is a player. */
 export interface PlayerSnapshot {
@@ -71,9 +76,7 @@ function PlayerLoading({ host }: PlayerLoadingProps): ReactElement {
       className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md bg-muted p-4 text-center text-sm text-muted-foreground"
     >
       <LoadingSpinner className="size-6" />
-      <span className="[overflow-wrap:anywhere]">
-        Loading the player from {host}…
-      </span>
+      <span className="wrap-anywhere">Loading the player from {host}…</span>
     </div>
   );
 }
@@ -192,20 +195,15 @@ export function PlayerDialog({
       onCancel={handleCancel}
       isWide={isPlaying}
     >
-      <h2
-        id={titleId}
-        className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"
-      >
-        {shown.mod.title}
-      </h2>
+      <StageDialogTitle id={titleId}>{shown.mod.title}</StageDialogTitle>
       {/* Under the title, so a mod that borrows another title still shows where it comes from. */}
-      <code className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        {shown.mod.source}
-      </code>
+      <StageDialogDescription>
+        <code>{shown.mod.source}</code>
+      </StageDialogDescription>
       <p className="mt-4 mb-1">
         {isPlaying ? "is playing:" : "wants to play:"}
       </p>
-      <div className="rounded-md bg-muted p-2 [overflow-wrap:anywhere]">
+      <div className="rounded-md bg-muted p-2 wrap-anywhere">
         {/* The tile's words, as plain text: the whole title, which the placeholder may cut. */}
         {action.title === null ? null : (
           <p className="player-dialog-title m-0 mb-1 font-medium">
@@ -227,17 +225,20 @@ export function PlayerDialog({
             Nothing is loaded from {action.host} until you press Play.{" "}
             {action.host} will see that you played this.
           </p>
-          <div className="mt-4 flex items-center gap-2">
+          <Field orientation="horizontal" className="mt-4">
             <Checkbox
+              className="shadow-none"
               id={alwaysId}
               checked={alwaysPlays}
               onCheckedChange={handleAlwaysChange}
             />
-            <Label htmlFor={alwaysId}>Always play from {action.host}</Label>
-          </div>
+            <FieldLabel htmlFor={alwaysId}>
+              Always play from {action.host}
+            </FieldLabel>
+          </Field>
         </>
       )}
-      <div className="mt-4 flex justify-end gap-2">
+      <StageDialogFooter>
         {isPlaying ? (
           <Button
             ref={cancelRef}
@@ -262,7 +263,7 @@ export function PlayerDialog({
             </Button>
           </>
         )}
-      </div>
+      </StageDialogFooter>
     </StageDialog>
   );
 }

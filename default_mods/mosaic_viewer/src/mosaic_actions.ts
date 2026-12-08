@@ -1,15 +1,14 @@
 import type { ModCheckReport } from "../../mod_api.d.ts";
-import { buildCheckReport } from "./check_report.ts";
+import { buildActionButton } from "../../ui/actions.ts";
+import { buildStatusMessage } from "../../ui/alerts.ts";
+import { buildCheckReport } from "../../ui/check_report.ts";
 import { isStoredMosaic, startViewerEditing } from "./edit_start.ts";
 import { readMosaicFileName } from "./mosaic_file_name.ts";
-import { buildButton, buildStatusMessage } from "./page_elements.ts";
 import { showError } from "./viewer_view.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
 /** Opens the viewed mosaic: its mod with its collection, config, aliases and permissions. */
-function openMosaic(view: ViewerView, event: MouseEvent): void {
-  // The sandbox has no `allow-forms`: the form is never submitted, the click opens the mosaic.
-  event.preventDefault();
+function openMosaic(view: ViewerView): void {
   view.messages.replaceChildren();
   const request = view.engine.request("mosaics.open", {
     mosaic: view.inspection.source,
@@ -71,30 +70,35 @@ function editMosaic(view: ViewerView, kind: "edit" | "copy"): void {
 }
 
 /**
- * "Open mosaic", the page's one primary action, a submit button, "Edit" for
- * a mosaic stored in this browser or "Edit a copy" for any other, "Check
- * mosaic", and "Download" for a mosaic that is not stored, outline buttons.
- * A stored mosaic is exported from "Where it comes from" instead.
+ * The header card's actions: "Open mosaic", the page's one primary action,
+ * "Edit" for a mosaic stored in this browser or "Edit a copy" for any other,
+ * "Check mosaic", and "Download" for a mosaic that is not stored, outline
+ * buttons. A stored mosaic is exported from "Where it comes from" instead.
  */
-export function buildMosaicActions(view: ViewerView): HTMLElement {
-  const form = document.createElement("form");
-  form.setAttribute("aria-label", "Mosaic");
-  const openButton = document.createElement("button");
-  openButton.type = "submit";
-  openButton.textContent = "Open mosaic";
-  openButton.addEventListener("click", openMosaic.bind(undefined, view));
+export function buildMosaicActions(view: ViewerView): HTMLElement[] {
   const kind = isStoredMosaic(view.inspection) ? "edit" : "copy";
-  const editButton = buildButton(
-    kind === "edit" ? "Edit" : "Edit a copy",
-    editMosaic.bind(undefined, view, kind),
-  );
-  form.append(
-    openButton,
-    editButton,
-    buildButton("Check mosaic", checkMosaic.bind(undefined, view)),
-  );
+  const actions = [
+    buildActionButton({
+      label: "Open mosaic",
+      handleClick: openMosaic.bind(undefined, view),
+      variant: "primary",
+    }),
+    buildActionButton({
+      label: kind === "edit" ? "Edit" : "Edit a copy",
+      handleClick: editMosaic.bind(undefined, view, kind),
+    }),
+    buildActionButton({
+      label: "Check mosaic",
+      handleClick: checkMosaic.bind(undefined, view),
+    }),
+  ];
   if (kind === "copy") {
-    form.append(buildButton("Download", downloadMosaic.bind(undefined, view)));
+    actions.push(
+      buildActionButton({
+        label: "Download",
+        handleClick: downloadMosaic.bind(undefined, view),
+      }),
+    );
   }
-  return form;
+  return actions;
 }

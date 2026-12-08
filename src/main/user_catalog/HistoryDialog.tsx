@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import type { ActionAnswer } from "../../lib/core/engine/index.ts";
 import type {
   StoredVersion,
@@ -22,9 +22,7 @@ import {
   waitForUserCatalogStart,
 } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
-
-/** Touch-friendly buttons: at least 32px tall, as on a phone. */
-const BUTTON_CLASSES = "min-h-8 min-w-8";
+import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** How the history names each kind of version. */
 const VERSION_KIND_LABELS: Record<StoredVersionKind, string> = {
@@ -113,7 +111,6 @@ function renderVersion(
           type="button"
           variant="outline"
           size="sm"
-          className={BUTTON_CLASSES}
           aria-label={`Restore the version ${VERSION_KIND_LABELS[version.kind]} ${describeTime(version.savedAt)}`}
           onClick={onRestore.bind(undefined, version)}
         >
@@ -199,15 +196,13 @@ export function HistoryDialog({
       onCancel={handleClose}
     >
       {state.kind === "reading" ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Reading the history…
-        </p>
+        <StageDialogStatus>Reading the history…</StageDialogStatus>
       ) : null}
       {items.length === 0 ? null : (
         <ul
           aria-label="Versions"
           data-history-list=""
-          className="m-0 max-h-[50vh] min-h-0 list-none divide-y overflow-y-auto p-0 text-sm [overflow-wrap:anywhere]"
+          className="m-0 max-h-[50vh] min-h-0 list-none divide-y overflow-y-auto p-0 text-sm wrap-anywhere"
         >
           {items}
         </ul>

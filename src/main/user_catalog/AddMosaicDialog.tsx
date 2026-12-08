@@ -1,7 +1,11 @@
 import { useId, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactElement } from "react";
-import { Input } from "@/vendor/shadcn/ui/input.tsx";
-import { Label } from "@/vendor/shadcn/ui/label.tsx";
+import { Input } from "../Input.tsx";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/vendor/shadcn/ui/field.tsx";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
 import { resolveMosaicReference } from "../../lib/mosaic/index.ts";
 import { buildRemoteEntry } from "../../lib/user_catalog/index.ts";
@@ -12,6 +16,7 @@ import {
   waitForUserCatalogStart,
 } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
+import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** The message of an address that is not `http:` or `https:`. */
 export const WRONG_SCHEME_MESSAGE =
@@ -136,25 +141,25 @@ export function AddMosaicDialog({
       onAccept={handleAdd}
       onCancel={handleCancel}
     >
-      <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
-        <Label htmlFor={fieldId}>Mosaic address</Label>
-        <Input
-          id={fieldId}
-          type="url"
-          className="min-h-8"
-          placeholder="https://example.org/mosaics/map.yaml"
-          value={typed}
-          disabled={isAdding}
-          onChange={handleTypedChange}
-        />
-        <p className="m-0 text-sm text-muted-foreground">
-          The mosaic stays on its site: your catalog keeps its address.
-        </p>
+      <form onSubmit={handleSubmit}>
+        <Field>
+          <FieldLabel htmlFor={fieldId}>Mosaic address</FieldLabel>
+          <Input
+            id={fieldId}
+            type="url"
+            className="min-h-8"
+            placeholder="https://example.org/mosaics/map.yaml"
+            value={typed}
+            disabled={isAdding}
+            onChange={handleTypedChange}
+          />
+          <FieldDescription>
+            The mosaic stays on its site: your catalog keeps its address.
+          </FieldDescription>
+        </Field>
       </form>
       {isAdding ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Reading the mosaic…
-        </p>
+        <StageDialogStatus>Reading the mosaic…</StageDialogStatus>
       ) : null}
     </CatalogDialogFrame>
   );

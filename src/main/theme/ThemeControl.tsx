@@ -61,7 +61,7 @@ export function ThemeControl({ appTheme }: ThemeControlProps): ReactElement {
       Theme{" "}
       <NativeSelect
         size="sm"
-        className="text-foreground"
+        className="text-foreground shadow-none"
         value={snapshot.choice}
         onChange={handleThemeChange}
       >

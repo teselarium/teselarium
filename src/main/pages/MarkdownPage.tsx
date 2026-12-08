@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Dispatch, ReactElement, SetStateAction } from "react";
 import { createPortal } from "react-dom";
-import { Alert, AlertDescription } from "@/vendor/shadcn/ui/alert.tsx";
+import { Alert, AlertDescription } from "../Alert.tsx";
 import { THEME_FRAME_STYLES } from "../../lib/core/theme/index.ts";
 import { fetchFile, parseMarkdown } from "../../lib/files/index.ts";
 import type { FileFetchOptions } from "../../lib/files/index.ts";
@@ -122,12 +122,9 @@ function attachPageShadow(
 
 function renderLoadState(load: PageLoad): ReactElement | null {
   if (load.status === "failed") {
-    // shadcn's Alert has `role="alert"`. The message names the file's address and the reason.
+    // The destructive alert has `role="alert"`. The message names the file's address and the reason.
     return (
-      <Alert
-        variant="destructive"
-        className="m-4 w-auto border-destructive [overflow-wrap:anywhere]"
-      >
+      <Alert variant="destructive" className="m-4 w-auto wrap-anywhere">
         <AlertDescription>{load.message}</AlertDescription>
       </Alert>
     );

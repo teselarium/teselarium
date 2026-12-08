@@ -113,7 +113,7 @@ The second argument of `mount(engine, context)`. Plain data:
 | `mod` | `source`, `title`, `version`, `description`. `name` was removed in mod API `0.1.14`. |
 | `mosaic` | `source`, `title`, `description` of the mosaic the mod was opened from (see the [mosaic module](../../mosaic/README.md)), or `null` for a mod opened from a mod link. It never holds the mosaic's `config`, `aliases` or `permissions`: the mod receives their effect in `config`, `tiles` and `permissions`. Added in mod API `0.1.13`. |
 | `collection` | `source`, `title`, `description` of the collection the mod's tiles were loaded from, or `null` for a mod opened with a tile or without a collection. A collection without a `description` gives `""`. A mod opened from a mosaic gets the mosaic's collection. It does not change when the tiles are reloaded, so `tiles.changed` does not carry it. Added in mod API `0.1.17`. |
-| `api` | `version`: the app's mod API version as a string, `"0.2.0"` (see [Mod API version](#mod-api-version)). Every mod gets it, whether it declares an `api` range or not. |
+| `api` | `version`: the app's mod API version as a string, `"0.3.0"` (see [Mod API version](#mod-api-version)). Every mod gets it, whether it declares an `api` range or not. |
 | `config` | The mod's `config`. For a mod opened from a mosaic, the mod's config merged with the mosaic's: mappings are merged key by key, and any other mosaic value, `null` included, replaces the mod's (see [Config merge](../../mosaic/README.md#config-merge)). `mods.inspect` still gives the mod's own config. |
 | `params` | The link's parameters other than `mod`, `collection`, `tile` and `mosaic`, as a mapping of strings. |
 | `tiles` | The tiles of the link's collection, or its one tile, that match the mod's tile type. Metadata strings starting with `./` or `../` arrive resolved against the tile's `source` (see [Tiles](#tiles)). |
@@ -734,7 +734,7 @@ A mod that wants to pass a location in a parameter passes an absolute one, such 
 
 ### Mod API version
 
-The mod API has a version of its own, separate from the app's version in `package.json`. It covers what a mod relies on: the engine's methods and events, the mount context, the mod file format (see the [mod module](../../mod/README.md)) and the test API, what a mod's test file gets (see the [guide to writing mod tests](../../../../mod_plugin_spec.md#mod-tests)). It is `MOD_API_VERSION` in `src/lib/core/engine/mod_api_version.ts`, `0.2.0` today. Mods read it as `context.api.version`, declare the range they were written for as `api` in their mod file, and the stage asks the user before starting a mod whose range does not match (see the [stage module](../stage/README.md#questions-before-a-mod-starts)).
+The mod API has a version of its own, separate from the app's version in `package.json`. It covers what a mod relies on: the engine's methods and events, the mount context, the mod file format (see the [mod module](../../mod/README.md)) and the test API, what a mod's test file gets (see the [guide to writing mod tests](../../../../mod_plugin_spec.md#mod-tests)). It is `MOD_API_VERSION` in `src/lib/core/engine/mod_api_version.ts`, `0.3.0` today. Mods read it as `context.api.version`, declare the range they were written for as `api` in their mod file, and the stage asks the user before starting a mod whose range does not match (see the [stage module](../stage/README.md#questions-before-a-mod-starts)).
 
 When it changes, while it is `0.x`:
 
@@ -768,6 +768,7 @@ Version notes:
 - `0.1.18` added the `userCatalog.import`, `userCatalog.update`, `userCatalog.add`, `userCatalog.export` and `userCatalog.remove` requests, the catalog entry keys `listedBy`, `place` and `provenance`, and the test API's boolean answers to the five requests and the scripted catalog's new keys. `catalog.changed` keeps its form, and is also pushed when the user catalog changes. These are additions that existing mods keep working with, so it is a patch.
 - `0.1.19` added mosaic editing: the methods `mosaics.validate` and `mosaics.edit`, `content` in `mosaics.inspect`'s answer, the requests `userCatalog.save`, `userCatalog.history` and `userCatalog.exportFolder`, the provenance keys `changedSinceExport` and `copiedFrom`, and the test API's answers to the three requests (a boolean, and a mosaic address or `null` for `userCatalog.save`), with the scripted catalog completing the new provenance keys. Every key and method a mod used before is kept, and a scripted provenance without the new keys is still accepted, so these are additions that existing mods keep working with: a patch.
 - `0.2.0` renamed the project to Teselarium, and with it the names a mod relies on. What breaks: the theme variables are `--tes-*`, the attributes are `data-tes-*` (read as `dataset.tes*`), the classes are `tes-*`, and the browser file address scheme is `teselarium-browser:`. A mod that used the names of earlier versions styles nothing and reads no browser file. The surface names (methods, events, context keys, mod file keys) are the same as in `0.1.19`, so the surface guard's `0.2.0` entry repeats it. It is a minor bump because those mods break. The shipped, sample and test mods moved to `^0.2.0` in the same change, and no mod exists outside this repository.
+- `0.3.0` unified the look of the app and its mods. What breaks: the teal of links moved from `--tes-secondary` to the new token `--tes-link`, `--tes-secondary` and `--tes-secondary-foreground` are now a quiet fill and the text on it, and a `secondary` button or badge (`data-tes-variant="secondary"`) is that quiet fill instead of a teal outline or a green tag, which is now `data-tes-variant="tag"`. A mod that used `--tes-secondary` as teal, or the `secondary` badge as a tag, changes look. The surface names are the same as in `0.2.0`, so the surface guard's `0.3.0` entry repeats it, as `0.2.0`'s note explains. It is a minor bump because those mods break. The shipped, sample and test mods moved to `^0.3.0` in the same change, and no mod exists outside this repository. Specs and tests that need "an API this app is not" use `^1.0.0`, which stays a later API until the project reaches 1.0.
 
 An OpenSpec proposal that changes the mod API's specs (`mod-engine-api`, `mod-loading`'s mod file format, `mod-api-version`, `mod-theme`'s context and events, `mod-app-actions`) states its bump, as `docs/code_conventions.md`, "OpenSpec changes", asks.
 
@@ -848,7 +849,7 @@ const inspection = await inspectMod(
   { baseUrl: "https://example.org/" },
 );
 // inspection.title === "Book List"
-// inspection.api === "^0.2.0" and inspection.apiCompatible === true
+// inspection.api === "^0.3.0" and inspection.apiCompatible === true
 // inspection.permissions.granted holds the show permission for https://upload.wikimedia.org
 ```
 
@@ -856,7 +857,7 @@ const inspection = await inspectMod(
 
 Implemented in `mod_api_version.ts`. The mod library only checks that a mod's `api` is a valid range; the engine matches it, so the library never knows which app runs it.
 
-- `MOD_API_VERSION`: `"0.2.0"`, the app's mod API version.
+- `MOD_API_VERSION`: `"0.3.0"`, the app's mod API version.
 - `matchModApiRange(range)`: `null` when `range` is `null`, otherwise whether `MOD_API_VERSION` satisfies the range by npm's semver rules (`satisfies` from `semver`). A caret range on a `0.x` version allows only patch updates: `^0.1.0` matches `0.1.10` but not `0.2.0`.
 - `describeMissingApiRange()`: the message of the warning of a mod without `api`, naming `"api"` and `MOD_API_VERSION`.
 - `describeCancelledApiMismatch(range)`: the error of a sandbox whose mod the user did not run, naming the range and `MOD_API_VERSION`.

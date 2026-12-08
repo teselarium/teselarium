@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
+import { Item, ItemActions, ItemContent, ItemDescription } from "../Item.tsx";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
 import {
   readPlayerSitesSnapshot,
@@ -33,21 +34,25 @@ function PlayerSiteRow({
 
   const line = describePlayerSite(host);
   return (
-    <li className="flex items-center gap-3 py-2">
-      <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-        {line}
-      </span>
-      <span className="text-xs text-muted-foreground">Every mod</span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={`Remove: ${line}`}
-        onClick={handleRemoveClick}
-      >
-        Remove
-      </Button>
-    </li>
+    <Item asChild size="sm">
+      <li>
+        <ItemContent>
+          <span className="wrap-anywhere">{line}</span>
+          <ItemDescription>Every mod</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`Remove: ${line}`}
+            onClick={handleRemoveClick}
+          >
+            Remove
+          </Button>
+        </ItemActions>
+      </li>
+    </Item>
   );
 }
 
@@ -70,7 +75,7 @@ export function PlayerSiteList({
     );
   }
   return (
-    <ul aria-label="Sites always played from" className="mt-2 divide-y">
+    <ul aria-label="Sites always played from" className="mt-2">
       {rows}
     </ul>
   );

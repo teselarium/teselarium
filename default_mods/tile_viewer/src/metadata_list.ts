@@ -1,4 +1,6 @@
 import type { ModYamlMapping, ModYamlValue } from "../../mod_api.d.ts";
+import { buildDataList } from "../../ui/data_list.ts";
+import type { DataListEntry } from "../../ui/data_list.ts";
 import { isWebAddress } from "./metadata_addresses.ts";
 import { buildMetadataLink } from "./metadata_link.ts";
 
@@ -32,19 +34,14 @@ function buildMetadataValue(value: ModYamlValue): Node {
 }
 
 /**
- * The metadata as a `<dl>` in frontmatter order: each key, then its value,
- * the two in a `<div>`, so a field can be hidden as one element.
+ * The metadata as a data list (`<dl data-tes-variant="data-list">`) in
+ * frontmatter order: each key, then its value. A field is hidden by hiding
+ * both.
  */
 export function buildMetadataList(metadata: ModYamlMapping): HTMLElement {
-  const list = document.createElement("dl");
+  const entries: DataListEntry[] = [];
   for (const [key, value] of Object.entries(metadata)) {
-    const term = document.createElement("dt");
-    term.textContent = key;
-    const description = document.createElement("dd");
-    description.append(buildMetadataValue(value));
-    const field = document.createElement("div");
-    field.append(term, description);
-    list.append(field);
+    entries.push({ term: key, value: buildMetadataValue(value) });
   }
-  return list;
+  return buildDataList(entries);
 }

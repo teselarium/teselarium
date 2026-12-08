@@ -41,6 +41,14 @@ describe("page markdown", function describePageMarkdown(): void {
     expect(badge?.textContent).toBe("New");
   });
 
+  it("keeps a tag badge", function keepsTagBadge(): void {
+    const page = renderPage('<span data-tes-variant="tag">Dystopian</span>');
+
+    expect(page.querySelector("span")?.getAttribute("data-tes-variant")).toBe(
+      "tag",
+    );
+  });
+
   it("keeps the sectioning elements, details, alerts and color scheme sections", function keepsAllowed(): void {
     const page = renderPage(
       [

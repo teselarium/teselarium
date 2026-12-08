@@ -1,5 +1,5 @@
 mod:
-  api: "^0.2.0"
+  api: "^0.3.0"
   title: "Notes"
   version: "1.0.0"
   description: "The e2e tests' own mod for tiles with a title and a text."

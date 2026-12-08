@@ -20,13 +20,21 @@ function listRequestMethods(context: CaseContext): string[] {
   return methods;
 }
 
+/** The texts of the empty states in `container`. */
+function readEmptyStates(container: HTMLElement): string[] {
+  const texts = listTexts(
+    container.querySelectorAll('[data-tes-part="empty"]'),
+  );
+  return texts;
+}
+
 export async function showsTargetMosaic(context: CaseContext): Promise<void> {
   await mountWithTarget(context, FIXTURE_REFERENCES.shownMosaic);
 
   const card = findElement(context, "article");
   context.expect(card.querySelector("h1")?.textContent).toBe("Shown mosaic");
   context
-    .expect(readDefinition(card, "Description").textContent)
+    .expect(card.querySelector(":scope > p")?.textContent)
     .toBe("A fixture mosaic that the viewer's tests show.");
   context
     .expect(
@@ -35,11 +43,14 @@ export async function showsTargetMosaic(context: CaseContext): Promise<void> {
       ),
     )
     .toBe(true);
+  const details = findSection(context, "Details");
   context
-    .expect(findSection(context, "Config").querySelector("pre")?.textContent)
+    .expect(readDefinition(details, "Config").querySelector("pre")?.textContent)
     .toBe("columns: 8");
   context
-    .expect(listTexts(findSection(context, "Aliases").querySelectorAll("li")))
+    .expect(
+      listTexts(readDefinition(details, "Aliases").querySelectorAll("li")),
+    )
     .toEqual(["title ← name, label"]);
   context
     .expect(listRequestMethods(context).sort())
@@ -81,7 +92,7 @@ export async function showsTargetMod(context: CaseContext): Promise<void> {
     .expect(readBadge(readDefinition(modSection, "Version").firstElementChild))
     .toEqual({ text: "2.0.0", variant: "secondary" });
   const apiRange = readDefinition(modSection, "API range");
-  context.expect(apiRange.querySelector("code")?.textContent).toBe("^0.2.0");
+  context.expect(apiRange.querySelector("code")?.textContent).toBe("^0.3.0");
   context
     .expect(readBadge(apiRange.querySelector("span[data-tes-variant]")))
     .toEqual({ text: "matches", variant: "success" });
@@ -110,17 +121,15 @@ export async function saysNoCollection(context: CaseContext): Promise<void> {
   await mountWithTarget(context, FIXTURE_REFERENCES.noCollection);
 
   context
-    .expect(findSection(context, "Collection").querySelector("p")?.textContent)
-    .toBe("This mosaic has no collection.");
+    .expect(readEmptyStates(findSection(context, "Collection")))
+    .toEqual(["No collection"]);
   context
-    .expect(findSection(context, "Config").querySelector("pre")?.textContent)
-    .toBe("(none)");
+    .expect(readEmptyStates(findSection(context, "Details")))
+    .toEqual(["No config", "No aliases"]);
   context
-    .expect(findSection(context, "Aliases").querySelector("p")?.textContent)
-    .toBe("(none)");
-  context
-    .expect(findSection(context, "Permissions").querySelector("p")?.textContent)
-    .toBe("(none)");
+    .expect(readEmptyStates(findSection(context, "Permissions")))
+    .toEqual(["No permissions"]);
+  context.expect(context.root.textContent).not.toContain("(none)");
 }
 
 export async function showsFailingCollection(

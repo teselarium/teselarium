@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import {
   readDroppedSelection,
   readPickedFiles,
@@ -10,9 +10,6 @@ import type { PickedSelection } from "./picked_selection.ts";
 
 /** The file types the pickers offer. */
 const MOSAIC_FILE_TYPES = ".yaml,.yml";
-
-/** Touch-friendly buttons: at least 32px tall, as on a phone. */
-const PICKER_BUTTON_CLASSES = "min-h-8";
 
 interface FilePickersProps {
   /** "Choose files…" and "Choose folder…", or a single "Choose file…" for an update. */
@@ -108,7 +105,6 @@ export function FilePickers({
         <Button
           type="button"
           variant="outline"
-          className={PICKER_BUTTON_CLASSES}
           disabled={isDisabled}
           onClick={handleChooseFiles}
         >
@@ -118,7 +114,6 @@ export function FilePickers({
           <Button
             type="button"
             variant="outline"
-            className={PICKER_BUTTON_CLASSES}
             disabled={isDisabled}
             onClick={handleChooseFolder}
           >

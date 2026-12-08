@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { ReactElement } from "react";
-import { Alert, AlertDescription } from "@/vendor/shadcn/ui/alert.tsx";
+import { Alert, AlertDescription } from "../Alert.tsx";
 import type { CombinationCatalog } from "../../lib/core/combinations/index.ts";
 import {
   answerApiMismatch,
@@ -112,12 +112,9 @@ function renderSandboxContent(
   sandbox: SandboxSnapshot,
 ): ReactElement | null {
   if (sandbox.status === "failed") {
-    // shadcn's Alert has `role="alert"`. The border matches the mods' alerts.
+    // The destructive alert has `role="alert"`.
     return (
-      <Alert
-        variant="destructive"
-        className="border-destructive [overflow-wrap:anywhere]"
-      >
+      <Alert variant="destructive" className="wrap-anywhere">
         <AlertDescription>{sandbox.errorMessage}</AlertDescription>
       </Alert>
     );

@@ -1,0 +1,6 @@
+mod:
+  api: "^0.3.0"
+  title: "Gallery"
+  version: "1.0.0"
+  description: "The e2e tests' own mod that shows the plain elements mirroring the app's components."
+  entrypoint: "./main.js"

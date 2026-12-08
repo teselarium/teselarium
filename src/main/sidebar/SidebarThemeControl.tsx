@@ -2,7 +2,7 @@ import { Moon, Sun, SunMoon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
 import { HoverTooltip } from "../HoverTooltip.tsx";
 import type { ThemeChoice } from "../../lib/core/theme/index.ts";
 import {

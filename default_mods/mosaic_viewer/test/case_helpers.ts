@@ -104,9 +104,24 @@ export function readResultSource(context: CaseContext, method: string): string {
   return result.source;
 }
 
+/** A section's name: the text of the heading it is labelled by, or its `aria-label`. */
+function readSectionName(section: HTMLElement): string | null {
+  const headingId = section.getAttribute("aria-labelledby");
+  if (headingId === null) {
+    return section.getAttribute("aria-label");
+  }
+  const heading = section.ownerDocument.getElementById(headingId);
+  return heading?.textContent ?? null;
+}
+
 /** The `<section>` named `name`. */
 export function findSection(context: CaseContext, name: string): HTMLElement {
-  return findElement(context, `section[aria-label="${name}"]`);
+  for (const section of context.root.querySelectorAll<HTMLElement>("section")) {
+    if (readSectionName(section) === name) {
+      return section;
+    }
+  }
+  throw new Error(`The viewer draws no section named "${name}".`);
 }
 
 /** The description of a term of a `<dl>` in `container`. */

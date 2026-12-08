@@ -18,6 +18,7 @@ import {
   waitForUserCatalogStart,
 } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
+import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** The message of an update whose entry left the user catalog after the request. */
 export const GONE_ENTRY_MESSAGE =
@@ -109,7 +110,7 @@ export function UpdateDialog({
       onCancel={handleCancel}
     >
       {entry === null ? null : (
-        <p className="m-0 text-sm [overflow-wrap:anywhere]">
+        <p className="m-0 text-sm wrap-anywhere">
           Choose the file that replaces <code>{describeEntry(entry)}</code>. Its
           address stays the same.
         </p>
@@ -121,9 +122,7 @@ export function UpdateDialog({
         onPickError={review.showError}
       />
       {review.phase === "reading" ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Reading the file…
-        </p>
+        <StageDialogStatus>Reading the file…</StageDialogStatus>
       ) : null}
       {review.review === null ? null : (
         <ReviewList

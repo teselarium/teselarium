@@ -20,6 +20,7 @@ import type {
   UserCatalogSnapshot,
   UserCatalogStore,
 } from "./user_catalog_store.ts";
+import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 interface ImportDialogProps {
   shownId: number;
@@ -117,9 +118,7 @@ export function ImportDialog({
         onPickError={review.showError}
       />
       {review.phase === "reading" ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Reading the files…
-        </p>
+        <StageDialogStatus>Reading the files…</StageDialogStatus>
       ) : null}
       {review.review === null ? null : (
         <ReviewList

@@ -1,7 +1,7 @@
 import { Copy, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { buttonVariants } from "@/vendor/shadcn/ui/button.tsx";
+import { buttonVariants } from "../button_variants.ts";
 import { HoverTooltip } from "../HoverTooltip.tsx";
 import type { DetailOpen } from "./detail_viewers.ts";
 import { copyText, scheduleFeedbackEnd } from "./run_link_copy.ts";

@@ -20,6 +20,7 @@ import {
   waitForProbe,
 } from "./mod_routes.ts";
 import { openProbe } from "./test_mods.ts";
+import { DESKTOP_VIEWPORT, SMALL_PHONE_VIEWPORT } from "./layout_probes.ts";
 import {
   buildThemeProbeFiles,
   canFrameScroll,
@@ -415,3 +416,69 @@ test.describe(
     });
   },
 );
+
+/** The computed size, weight and line height of a heading. */
+interface HeadingScale {
+  fontSize: string;
+  fontWeight: string;
+  lineHeight: string;
+}
+
+function readHeadingScale(element: Element): HeadingScale {
+  const style = getComputedStyle(element);
+  const scale: HeadingScale = {
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    lineHeight: style.lineHeight,
+  };
+  return scale;
+}
+
+function settingsTitle(page: Page): Locator {
+  return page.getByRole("heading", { level: 1, name: "Settings" });
+}
+
+function describePageTitles(colorScheme: "light" | "dark"): void {
+  test("Settings title", async function matchesModHeading({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme });
+    await serveAppOriginMod(page, buildThemeProbeFiles("probe"));
+    await page.goto("/#/run?mod=./test-mods/probe/");
+    const frame = await findModFrame(page, "probe");
+    await waitForProbe(frame);
+    const modHeading = await frame
+      .getByRole("heading", { level: 1 })
+      .evaluate(readHeadingScale);
+
+    await page.goto("/#/settings");
+
+    expect(await settingsTitle(page).evaluate(readHeadingScale)).toEqual(
+      modHeading,
+    );
+  });
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(
+    `App page titles follow the heading scale (${colorScheme})`,
+    describePageTitles.bind(undefined, colorScheme),
+  );
+}
+
+test.describe("Page titles on a phone", function describePhoneTitles(): void {
+  test("Settings title on a phone", async function keepsTitleSize({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    await page.goto("/#/settings");
+    const desktopSize = (await settingsTitle(page).evaluate(readHeadingScale))
+      .fontSize;
+
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+
+    expect(
+      (await settingsTitle(page).evaluate(readHeadingScale)).fontSize,
+    ).toBe(desktopSize);
+  });
+});

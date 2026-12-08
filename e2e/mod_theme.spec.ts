@@ -10,7 +10,15 @@ import {
   visibleSandbox,
   waitForProbe,
 } from "./mod_routes.ts";
-import { countLines, sizeModFrame } from "./layout_probes.ts";
+import {
+  countLines,
+  DESKTOP_VIEWPORT,
+  isFullyShown,
+  readElementBox,
+  sizeModFrame,
+  SMALL_PHONE_VIEWPORT,
+} from "./layout_probes.ts";
+import type { ElementBox } from "./layout_probes.ts";
 import {
   serveExplorerOfTilesMod,
   serveTilesMod,
@@ -32,6 +40,7 @@ import {
   readBodyColors,
   readBodyMargin,
   readBodyOverflowWrap,
+  readComputedValue,
   readRowSeparators,
   readColorSchemeAttribute,
   readElementColors,
@@ -505,13 +514,22 @@ async function readToken(
   return frame.evaluate(readTokenAs, [token, property]);
 }
 
-/** Expects a plain button's look: background, border and text from the page. */
+/** The computed value of `property` on the first element matching `selector` in the frame. */
+async function readComputed(
+  frame: Frame,
+  selector: string,
+  property: string,
+): Promise<string> {
+  return frame.evaluate(readComputedValue, [selector, property]);
+}
+
+/** Expects a plain button's look: the muted fill, the border and the text color. */
 async function expectPlainButton(
   frame: Frame,
   selector: string,
 ): Promise<void> {
   const look = await frame.evaluate(readElementLook, selector);
-  expect(look.background).toBe(await readToken(frame, "--tes-background"));
+  expect(look.background).toBe(await readToken(frame, "--tes-muted"));
   expect(look.borderColor).toBe(await readToken(frame, "--tes-border"));
   expect(look.color).toBe(await readToken(frame, "--tes-foreground"));
 }
@@ -534,6 +552,21 @@ function describeSemanticHtml(colorScheme: "light" | "dark"): void {
     expect(submit.background).toBe(await readToken(frame, "--tes-primary"));
     expect(submit.color).toBe(
       await readToken(frame, "--tes-primary-foreground"),
+    );
+  });
+
+  test("Plain button stands out from the page", async function separatesButton({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      colorScheme,
+      '<button type="button">Cancel</button>',
+    );
+
+    const button = await frame.evaluate(readElementLook, "button");
+    expect(button.background).not.toBe(
+      (await frame.evaluate(readBodyColors)).background,
     );
   });
 
@@ -640,6 +673,38 @@ function describeVariantAttributes(colorScheme: "light" | "dark"): void {
     expect(look.color).toBe(await readToken(frame, "--tes-primary-foreground"));
   });
 
+  test("Secondary button is a quiet fill", async function drawsSecondary({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      colorScheme,
+      '<button type="button" data-tes-variant="secondary">Later</button>',
+    );
+
+    const look = await frame.evaluate(readElementLook, "button");
+    expect(look.background).toBe(await readToken(frame, "--tes-secondary"));
+    expect(look.color).toBe(
+      await readToken(frame, "--tes-secondary-foreground"),
+    );
+  });
+
+  test("Link button", async function drawsLinkButton({ page }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      colorScheme,
+      '<button type="button" data-tes-variant="link">Details</button>',
+    );
+
+    const look = await frame.evaluate(readElementLook, "button");
+    expect(look.color).toBe(await readToken(frame, "--tes-link"));
+    expect(look.background).toBe("rgba(0, 0, 0, 0)");
+    expect(look.borderWidth).toBe("0px");
+    expect(await readComputed(frame, "button", "text-decoration-line")).toBe(
+      "underline",
+    );
+  });
+
   test("Outline submit button", async function drawsOutlineSubmit({
     page,
   }): Promise<void> {
@@ -664,6 +729,36 @@ function describeVariantAttributes(colorScheme: "light" | "dark"): void {
     expect(look.color).toBe(success);
     expect(look.borderColor).toBe(success);
     expect(parseFloat(look.borderRadius)).toBeGreaterThan(0);
+  });
+
+  test("Tag badge", async function drawsTagBadge({ page }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      colorScheme,
+      '<span data-tes-variant="tag">Dystopian</span>',
+    );
+
+    const look = await frame.evaluate(readElementLook, "span");
+    expect(look.background).toBe(await readToken(frame, "--tes-highlight"));
+    expect(look.color).toBe(
+      await readToken(frame, "--tes-highlight-foreground"),
+    );
+  });
+
+  test("Secondary badge is a quiet fill", async function drawsSecondaryBadge({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      colorScheme,
+      '<span data-tes-variant="secondary">1.1.0</span>',
+    );
+
+    const look = await frame.evaluate(readElementLook, "span");
+    expect(look.background).toBe(await readToken(frame, "--tes-secondary"));
+    expect(look.color).toBe(
+      await readToken(frame, "--tes-secondary-foreground"),
+    );
   });
 
   test("Unknown variant", async function keepsPlainLook({
@@ -694,7 +789,190 @@ function describeVariantAttributes(colorScheme: "light" | "dark"): void {
   });
 }
 
+function describeRaisedElements(): void {
+  test("Shadows on raised elements", async function raisesElements({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      "light",
+      '<button type="button">Cancel</button><article><p>Card</p></article><p role="status">Saved.</p>',
+    );
+
+    const smallShadow = await readToken(frame, "--tes-shadow-sm", "box-shadow");
+    for (const selector of ["button", "article", '[role="status"]']) {
+      expect(await readComputed(frame, selector, "box-shadow")).toBe(
+        smallShadow,
+      );
+    }
+  });
+
+  test("Pressed button", async function flattensPressedButton({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      "light",
+      '<button type="button" aria-pressed="true">Pressed</button>',
+    );
+
+    expect(await readComputed(frame, "button", "box-shadow")).toBe("none");
+  });
+
+  test("No shadow", async function keepsFlatElements({ page }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      "light",
+      '<button type="button" data-tes-variant="ghost">Ghost</button><button type="button" data-tes-variant="link">Link</button><input type="text" aria-label="Name">',
+    );
+
+    for (const selector of [
+      'button[data-tes-variant="ghost"]',
+      'button[data-tes-variant="link"]',
+      "input",
+    ]) {
+      expect(await readComputed(frame, selector, "box-shadow")).toBe("none");
+    }
+  });
+}
+
+const TWO_TABS =
+  '<div role="tablist" aria-label="View"><button type="button" role="tab" aria-selected="true">Tiles</button><button type="button" role="tab" aria-selected="false">Config</button></div>';
+
+function describeGroupsAndTabs(colorScheme: "light" | "dark"): void {
+  test("Fieldset and legend", async function drawsFieldGroup({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      colorScheme,
+      '<fieldset><legend>Size</legend><input aria-label="Width"></fieldset>',
+    );
+
+    const fieldset = await frame.evaluate(readElementLook, "fieldset");
+    expect(await readComputed(frame, "fieldset", "border-top-style")).toBe(
+      "solid",
+    );
+    expect(fieldset.borderColor).toBe(await readToken(frame, "--tes-border"));
+    expect(fieldset.borderRadius).toBe(
+      await readToken(frame, "--tes-radius", "border-top-left-radius"),
+    );
+    expect(await readComputed(frame, "legend", "font-weight")).toBe("600");
+  });
+
+  test("Selected tab", async function drawsSelectedTab({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(page, colorScheme, TWO_TABS);
+
+    const selector = '[role="tab"][aria-selected="true"]';
+    expect(
+      (await frame.evaluate(readElementLook, '[role="tablist"]')).background,
+    ).toBe(await readToken(frame, "--tes-muted"));
+    expect((await frame.evaluate(readElementLook, selector)).background).toBe(
+      await readToken(frame, "--tes-card"),
+    );
+    expect(await readComputed(frame, selector, "box-shadow")).toBe(
+      await readToken(frame, "--tes-shadow-sm", "box-shadow"),
+    );
+    expect(await readComputed(frame, selector, "outline-style")).toBe("none");
+  });
+}
+
+function describeNewPatterns(): void {
+  test("Tabs on a phone", async function fitsTabsOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const frame = await showInProbe(page, "light", TWO_TABS);
+
+    const tabs = frame.getByRole("tab");
+    const first = await tabs.nth(0).evaluate(readElementBox);
+    const second = await tabs.nth(1).evaluate(readElementBox);
+    expect(second.top).toBe(first.top);
+    expect(await tabs.nth(0).evaluate(isFullyShown)).toBe(true);
+    expect(await tabs.nth(1).evaluate(isFullyShown)).toBe(true);
+  });
+
+  test("Icon in a button", async function sizesIcon({ page }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      "light",
+      '<button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/></svg>Download</button>',
+    );
+
+    expect(await readComputed(frame, "button svg", "width")).toBe("16px");
+    expect(await readComputed(frame, "button svg", "height")).toBe("16px");
+    expect(await readComputed(frame, "button svg", "color")).toBe(
+      await readComputed(frame, "button", "color"),
+    );
+  });
+}
+
+const DATA_LIST =
+  '<dl data-tes-variant="data-list"><dt>Version</dt><dd>1.1.0</dd><dt>Source</dt><dd>https://example.org/mods/book_list/</dd></dl>';
+
+/** The boxes of a term of the data list and of the value that follows it. */
+interface DataListRow {
+  term: ElementBox;
+  value: ElementBox;
+}
+
+async function readDataListRows(frame: Frame): Promise<DataListRow[]> {
+  const terms = frame.locator("dl > dt");
+  const values = frame.locator("dl > dd");
+  const termCount = await terms.count();
+  const rows: DataListRow[] = [];
+  for (let index = 0; index < termCount; index++) {
+    rows.push({
+      term: await terms.nth(index).evaluate(readElementBox),
+      value: await values.nth(index).evaluate(readElementBox),
+    });
+  }
+  return rows;
+}
+
+function describeDataList(): void {
+  test("Wide frame", async function drawsColumns({ page }): Promise<void> {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const frame = await showInProbe(page, "light", DATA_LIST);
+
+    for (const row of await readDataListRows(frame)) {
+      expect(row.value.top).toBe(row.term.top);
+      expect(row.value.left).toBeGreaterThanOrEqual(row.term.right);
+    }
+    expect((await frame.evaluate(readElementLook, "dt")).color).toBe(
+      await readToken(frame, "--tes-muted-foreground"),
+    );
+  });
+
+  test("Data list on a phone", async function stacksRows({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const frame = await showInProbe(page, "light", DATA_LIST);
+
+    for (const row of await readDataListRows(frame)) {
+      expect(row.value.top).toBeGreaterThanOrEqual(row.term.bottom);
+    }
+    expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+}
+
+test.describe(
+  "Raised elements have the small shadow",
+  { tag: "@frames" },
+  describeRaisedElements,
+);
+test.describe("Tabs and icons", { tag: "@frames" }, describeNewPatterns);
+test.describe("Data list", { tag: "@frames" }, describeDataList);
+
 for (const colorScheme of COLOR_SCHEMES) {
+  test.describe(
+    `Field groups and tabs (${colorScheme})`,
+    { tag: "@frames" },
+    describeGroupsAndTabs.bind(undefined, colorScheme),
+  );
   test.describe(
     `Semantic HTML looks like the app (${colorScheme})`,
     { tag: "@frames" },

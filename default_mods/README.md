@@ -4,7 +4,7 @@ This folder holds the source of the default mods: the mods the app ships, the mo
 
 ## The folder convention
 
-Each subfolder is one mod, named after the mod: `default_mods/mod_viewer/` holds the mod `mod_viewer`. The app serves it at `./default_mods/mod_viewer/`, both in the dev server (`npm run dev`) and in the built site, which has it in `dist/default_mods/mod_viewer/`. The files at the root of this folder, like this README, are not mods and are not served.
+Each subfolder is one mod, named after the mod: `default_mods/mod_viewer/` holds the mod `mod_viewer`. The app serves it at `./default_mods/mod_viewer/`, both in the dev server (`npm run dev`) and in the built site, which has it in `dist/default_mods/mod_viewer/`. The files at the root of this folder, like this README, are not mods and are not served, and neither is the subfolder `ui/`, the [shared interface](#the-shared-interface): the name `ui` is reserved, so no default mod can be called that.
 
 The build turns each mod folder into the files it serves (`build/default_mod_build.ts`, run by the Vite plugin in `build/default_mods_plugin.ts`):
 
@@ -15,9 +15,38 @@ The build turns each mod folder into the files it serves (`build/default_mod_bui
 | `src/`, `test/`, `README.md`, `tsconfig.json` | not served                                     |
 | any other file, such as `mod_conf.yaml`       | the same file, byte for byte, at the same path |
 
-A mod's code may import its own files and npm packages, never a file outside its folder: the build fails when it does. Why each entry point is one self-contained file, and how to bundle a mod of your own, is in [Bundling a mod](../docs/mod_plugin_spec.md#bundling-a-mod). The dev server builds a mod's files when they are requested, and builds them again after a file of the mod's folder changes, so reopening the mod runs the changed code without a restart.
+A mod's code may import its own files, the files of `default_mods/ui/` and npm packages, never another file outside its folder, such as another mod's: the build fails when it does, with an error that names the mod folder and the imported file. Why each entry point is one self-contained file, and how to bundle a mod of your own, is in [Bundling a mod](../docs/mod_plugin_spec.md#bundling-a-mod). The dev server builds a mod's files when they are requested, and builds them again after a file of the mod's folder changes, so reopening the mod runs the changed code without a restart. A change to a file of `ui/` builds every default mod again, since any of them may import it.
 
 When a mod folder has `src/main.ts` and also a hand-written `main.js`, or `test/test.ts` and also a `test.js`, the build fails with an error that names both files: keep one of them.
+
+## The shared interface
+
+`ui/` holds the interface parts the default mods share, so each piece has one source instead of a copy in each mod. It is not a mod: the build does not serve it, and each default mod bundles the parts it imports, so a mod's `main.js` stays self-contained and the mod can still be replaced alone. The parts are internal to the default mods: they are not offered to other mods, and their names are no API.
+
+Each part is a module with a function that builds it from semantic HTML, the hooks of the base stylesheet's vocabulary (see "Write HTML, get the app's look" in the [theme module](../docs/modules/lib/core/theme/README.md#write-html-get-the-apps-look)), and the part's CSS, if it needs any:
+
+| Module                                              | Part                                                                                                                                                                                                     |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part_styles.ts`                                    | adds the CSS of the parts a mod builds to its frame, once each, in one `<style>`                                                                                                                         |
+| `page_header.ts`                                    | a viewer's header card, `<article data-tes-part="page-header">`: the title as the level 1 heading, its badges, the description, the source and the actions; and the page with only a title and a message |
+| `actions.ts`                                        | the action row, `[data-tes-part="actions"]`, action buttons with their icon and variant, and link buttons for titles that open another view                                                              |
+| `icons.ts`                                          | the action icons: Open, View, Edit, Check, Download, Import, Add and Remove, by a button's first word, hidden from assistive technology                                                                  |
+| `card_grid.ts`                                      | an explorer's grid of cards, `[data-tes-part="card-grid"]`, each card's action row at its bottom                                                                                                         |
+| `card_section.ts`                                   | a titled card of a page: a `<section>` named by the `<h2>` of its `<article>`                                                                                                                            |
+| `data_list.ts`                                      | a data list, `<dl data-tes-variant="data-list">`                                                                                                                                                         |
+| `empty_state.ts`                                    | an empty state, `[data-tes-part="empty"]`, such as "No aliases" in place of "(none)"                                                                                                                     |
+| `field.ts`                                          | a field, `<label data-tes-part="field">`: its name above its control, the name holding badges or a visually hidden label                                                                                 |
+| `visually_hidden.ts`                                | text for assistive technology only, `[data-tes-part="visually-hidden"]`, whose declarations the stacking table's hidden header row shares                                                                |
+| `action_bar.ts`                                     | an action bar, `[data-tes-part="action-bar"]`: a page's actions and their status, sticky at the bottom of the frame, as the page's last element                                                          |
+| `badges.ts`, `alerts.ts`                            | badges, alerts, notices, the message region and the failure alert                                                                                                                                        |
+| `stacking_table.ts`, `permission_table.ts`          | a table that stacks its rows below 30rem, with explicit roles, and the permission table built on it                                                                                                      |
+| `api_range.ts`, `config_text.ts`, `check_report.ts` | a mod's API range with its badge, a config as indented lines, and the report of `mods.check` and `mosaics.check`                                                                                         |
+
+A part is added only when a default mod uses it. The parts' CSS sits in the cascade layer `teselarium`, after the base stylesheet, so a mod's own unlayered rule still wins over it, and it takes every color, background, border color, font, radius and shadow from the theme's tokens, so a border's color is written as its own longhand, apart from its width and style. A mod's own CSS sets layout only.
+
+The parts' icons come from `lucide`, which the app's interface draws with `lucide-react`. Both are declared in `package.json` with the same exact version, without a caret, so `npm update` cannot move one without the other: update them together.
+
+`ui/` imports only npm packages and `mod_api.d.ts`, never a mod. Its unit tests, `ui/*.test.ts`, run in the Vitest project `default-mods-ui` (jsdom), part of `npm run test`.
 
 ## Plain mods
 
@@ -29,7 +58,7 @@ The mods' TypeScript is typed with [`mod_api.d.ts`](mod_api.d.ts), at the root o
 
 [`tsconfig.default_mods.json`](../tsconfig.default_mods.json), at the repository's root and referenced by `tsconfig.json`, type-checks this folder with `tsc -b` (and so with `npm run build`): the DOM and ES2023 libraries, no `types`, and the app's strictness. A mod folder may have its own `tsconfig.json`, for an editor; it is optional and not served.
 
-The project's conventions ([docs/code_conventions.md](../docs/code_conventions.md)) and the lint rules that enforce them apply to the mods as to the app. In [`.oxlintrc.json`](../.oxlintrc.json), an override for `default_mods/**` also forbids imports into the repository's `src/`, `e2e/` and `build/`, so `npm run lint` fails before the build does.
+The project's conventions ([docs/code_conventions.md](../docs/code_conventions.md)) and the lint rules that enforce them apply to the mods as to the app. In [`.oxlintrc.json`](../.oxlintrc.json), an override for `default_mods/**` also forbids imports into the repository's `src/`, `e2e/` and `build/`, so `npm run lint` fails before the build does, and allows imports of `default_mods/ui/`. Another override forbids `ui/` to import anything outside it but npm packages and `mod_api.d.ts`.
 
 ## Tests
 

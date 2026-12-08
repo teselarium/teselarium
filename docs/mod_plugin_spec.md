@@ -24,7 +24,7 @@ Mods use configuration files called mod_conf.yaml for defining mod metadata and 
 mod:
   title: "Country Map"
   version: "1.0.1"
-  api: "^0.2.0"
+  api: "^0.3.0"
   description: "Shows any collection on a world map, with a marker per country, a list of its tiles and a card for each one."
   entrypoint: "./main.js"
   type_path: "./country_tile_type.md"
@@ -313,7 +313,7 @@ The sample country map mod, `public/samples/mods/country_map/`, is the complete 
 mod:
   title: "Country Map"
   version: "1.0.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:
@@ -353,7 +353,7 @@ The same mod with its own copy of the files, next to `mod_conf.yaml`:
 mod:
   title: "country_map"
   version: "0.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:
@@ -388,7 +388,7 @@ A plain JavaScript mod needs no bundler at all: one `main.js` that imports nothi
 - **Bundle** a library that only has an ES module build, small helpers, and anything the mod imports by name: the frame cannot resolve `import` statements, so they need the bundler either way.
 - **Vendor the files next to the mod** when the mod must work offline or on a network that blocks the npm host: download the package's files into the mod's folder and declare them without `npm`. The app then fetches them from the mod's own host.
 
-The app's own default mods are the worked example (see the [default mods folder](../default_mods/README.md)). Each is written in TypeScript, as `src/main.ts` and the modules it imports, with its tests in `test/test.ts`. The app's build bundles each entry point with Rolldown, in `build/default_mod_build.ts`: `src/main.ts` becomes `main.js` and `test/test.ts` becomes `test.js`, with ESM output, the browser as platform, dynamic imports inlined, no code splitting and no minifying, so the shipped code stays readable. A bundle that still holds an `import` statement or an `import(` call fails the build, and so does an import that leaves the mod's folder. The mods are typed with `default_mods/mod_api.d.ts`, imported with `import type` so it adds nothing to the bundle. Their `mod_conf.yaml` names the outputs, as any mod's does:
+The app's own default mods are the worked example (see the [default mods folder](../default_mods/README.md)). Each is written in TypeScript, as `src/main.ts` and the modules it imports, with its tests in `test/test.ts`. The app's build bundles each entry point with Rolldown, in `build/default_mod_build.ts`: `src/main.ts` becomes `main.js` and `test/test.ts` becomes `test.js`, with ESM output, the browser as platform, dynamic imports inlined, no code splitting and no minifying, so the shipped code stays readable. A bundle that still holds an `import` statement or an `import(` call fails the build, and so does an import that leaves the mod's folder, except into `default_mods/ui/`, the default mods' shared interface, which each mod bundles what it imports from. The mods are typed with `default_mods/mod_api.d.ts`, imported with `import type` so it adds nothing to the bundle. Their `mod_conf.yaml` names the outputs, as any mod's does:
 
 ```yaml
 mod:

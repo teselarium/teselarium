@@ -18,7 +18,7 @@ The book list's `mod_conf.yaml`:
 mod:
   title: "Book List"
   version: "1.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   description: "A grid of book covers, with a card for each book that shows its details and text."
   entrypoint: "./main.js"
   type_path: "./book_type.md"
@@ -61,7 +61,7 @@ Every key lives under a `mod` mapping:
 mod:
   title: "country_map"
   version: "0.1.0"
-  api: "^0.2.0"
+  api: "^0.3.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:

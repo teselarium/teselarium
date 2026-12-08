@@ -190,7 +190,7 @@ export function findMetadataValue(
   key: string,
 ): HTMLElement {
   for (const term of context.root.querySelectorAll(
-    'section[aria-label="Metadata"] > dl > div > dt',
+    'section[aria-label="Metadata"] > dl > dt',
   )) {
     const description = term.nextElementSibling;
     if (term.textContent === key && description instanceof HTMLElement) {

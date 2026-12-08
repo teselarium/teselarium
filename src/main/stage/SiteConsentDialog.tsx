@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { Button } from "@/vendor/shadcn/ui/button.tsx";
+import { Button } from "../Button.tsx";
+import { Field, FieldLabel } from "@/vendor/shadcn/ui/field.tsx";
 import { Label } from "@/vendor/shadcn/ui/label.tsx";
 import { Checkbox } from "@/vendor/shadcn/ui/checkbox.tsx";
 import { describePermissionLine } from "../../lib/core/permissions/index.ts";
@@ -11,6 +12,7 @@ import type {
   SiteConsentLine,
 } from "../../lib/core/stage/index.ts";
 import { StageDialog } from "./StageDialog.tsx";
+import { StageDialogFooter } from "./StageDialogParts.tsx";
 
 interface SiteConsentDialogProps {
   /** The visible sandbox while it is asking. */
@@ -169,18 +171,16 @@ function ConsentLineRow({
     <li className="flex flex-col gap-1">
       <div className="flex items-start gap-2">
         <Checkbox
+          className="shadow-none"
           id={checkboxId}
           checked={isChecked}
           onCheckedChange={handleCheckedChange}
         />
-        <Label
-          htmlFor={checkboxId}
-          className="leading-snug [overflow-wrap:anywhere]"
-        >
+        <Label htmlFor={checkboxId} className="leading-snug wrap-anywhere">
           {describePermissionLine(line)}
         </Label>
       </div>
-      <p className="m-0 pl-6 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <p className="m-0 pl-6 text-sm text-muted-foreground wrap-anywhere">
         In the {SUBJECT_NOUNS[line.subject]}'s words: {line.reason}
       </p>
     </li>
@@ -209,7 +209,7 @@ function ConsentGroupSection({
       />,
     );
   }
-  const titleClasses = "font-semibold tracking-tight [overflow-wrap:anywhere]";
+  const titleClasses = "font-semibold tracking-tight wrap-anywhere";
   const title =
     titleId === null ? (
       <h3 className={`mt-4 text-base ${titleClasses}`}>{group.title}</h3>
@@ -221,7 +221,7 @@ function ConsentGroupSection({
   return (
     <section aria-label={group.title}>
       {title}
-      <code className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <code className="block text-sm text-muted-foreground wrap-anywhere">
         {group.source}
       </code>
       <p className="mt-4 mb-2">
@@ -319,17 +319,18 @@ export function SiteConsentDialog({
           ? " Sites allowed to exchange data or load code can also receive what the mod shows or keeps."
           : null}
       </p>
-      <div className="mt-4 flex items-center gap-2">
+      <Field orientation="horizontal" className="mt-4">
         <Checkbox
+          className="shadow-none"
           id={rememberId}
           checked={remembers}
           onCheckedChange={handleRememberChange}
         />
-        <Label htmlFor={rememberId}>
+        <FieldLabel htmlFor={rememberId}>
           Remember my answer for {describeRememberedSubjects(groups)}
-        </Label>
-      </div>
-      <div className="mt-4 flex justify-end gap-2">
+        </FieldLabel>
+      </Field>
+      <StageDialogFooter>
         <Button
           ref={cancelRef}
           type="button"
@@ -341,7 +342,7 @@ export function SiteConsentDialog({
         <Button type="button" onClick={handleAllowClick}>
           Allow
         </Button>
-      </div>
+      </StageDialogFooter>
     </StageDialog>
   );
 }

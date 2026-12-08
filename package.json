@@ -1,7 +1,7 @@
 {
   "name": "teselarium",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "license": "LGPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
-    "test": "vitest run --project build --project lib --project app",
+    "test": "vitest run --project build --project lib --project app --project default-mods-ui",
     "test:instance-content": "vitest run --project instance-content",
     "test:e2e": "playwright test",
     "test:e2e:instance-content": "E2E_RUN=instance-content playwright test",
@@ -28,7 +28,8 @@
     "cn": "^0.5.0",
     "fflate": "^0.8.3",
     "js-yaml": "^5.4.3",
-    "lucide-react": "^1.61.0",
+    "lucide": "1.61.0",
+    "lucide-react": "1.61.0",
     "mermaid": "^12.2.0",
     "radix-ui": "^1.8.1",
     "react": "^19.2.8",
