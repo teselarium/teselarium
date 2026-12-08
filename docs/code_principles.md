@@ -30,12 +30,35 @@ Whenever possible, prefer functional programming approach, for example creating 
 
 Use clear naming of variables, functions, classes, methods, etc.
 Prefer naming based on domain concepts (use ubiquitous language, avoid generic names like utils, helpers, manager).
+Interface primitives are the exception: they keep the design system's vocabulary (button, card, field), which is the language of the interface. A part composed from them for one purpose takes a domain name.
 
 Error messages must include context.
 
 When fixing complex bugs prefer a TDD approach: write the failing test first, then fix the code.
 
 Do not hardcode fixes, search instead for robust solutions that prevents the problem from reappearing.
+
+## User interfaces
+
+- In interfaces, Don't Repeat Yourself means one component per meaning, not
+  per appearance. Markup that looks alike by coincidence stays separate: a
+  shared component for it breaks when one of its uses changes.
+- In interfaces, Separation of Concerns keeps each component's structure
+  and style together, and puts what several components share, such as the
+  theme, in one shared place instead of copying it into each of them.
+- Native semantics first. Use the platform's element or control that means
+  what the thing is: a button for an action, a link for navigation, a list
+  for a list. Add accessibility metadata only where no native element fits,
+  and never to contradict the element.
+- Accessibility is part of correctness. Every interactive element can be
+  reached and used with a keyboard and has an accessible name. Text meets
+  WCAG AA contrast. Information is never carried by color alone. Motion
+  respects the user's reduced-motion preference. Urgent messages interrupt
+  the user; other messages wait their turn.
+- Layout adapts to its content and its viewport. Sizes come from the
+  content and the space available, not fixed values. Content never forces
+  sideways scrolling: long words, long names and translations wrap or
+  shrink. Touch targets are large enough for a finger.
 
 ## Tests
 

@@ -11,7 +11,7 @@ Don't write returns of anonymous object like anonymous list or dict (e.g. "retur
 
 Use explicit loops (like: for, for..of, for..in).
 Reduce complexity by avoiding embedded logics and thus reducing the levels of indentation. For example, when finding more than three levels of indentation inside a function, it must be refactored by extracting some logic outside (for example in a separated function).
-Avoid defining functions inside functions.
+Avoid defining functions inside functions. Inside a React component or hook, its event handlers and effects are the exception: they need the component's state, so they are named functions declared in the component (`function handleSubmit(): void`).
 
 Use explicit return types.
 
@@ -44,14 +44,35 @@ Tooltips go through `HoverTooltip` (`src/main/HoverTooltip.tsx`), never shadcn's
 
 Mods don't get Tailwind or shadcn. Their frames get the classless base stylesheet, which gives semantic HTML the app's look.
 
+Separation of concerns (see "User interfaces" in the principles) follows two axes here. The app separates by component: each component holds its markup and its utilities. Mods share a layer: the base stylesheet styles elements by meaning, and a mod's own styles add layout.
+
 An interface pattern has one name in the app and in mods, listed in the vocabulary table of [the theme module](modules/lib/core/theme/README.md#write-html-get-the-apps-look):
 
 - The name is shadcn's, or a consensus name where shadcn has none. `primary` names shadcn's `default` button, because a button without a variant is already the outline button.
 - In mods, the hook is an HTML element or an ARIA role when one exists, otherwise `data-tes-part="<name>"`, with `data-tes-variant` for variants.
 
+### Semantics and accessibility
+
+These apply the principles' "User interfaces" to the web:
+
+- An HTML element first: `<button>` for an action, `<a>` for navigation, `<ul>` for a list, `<dialog>` for a dialog. ARIA roles and attributes only when no element fits, and never to change what an element is.
+- A notice is `role="status"`, an error `role="alert"`: screen readers interrupt the user for alerts only.
+- Touch targets are at least 32px tall, stricter than WCAG's 24px.
+- Text contrast is checked by the theme's contrast test (see [the theme module](modules/lib/core/theme/README.md)). A new color role or surface gets a pair in it.
+
+### CSS
+
+- Styles shared with mods live in the cascade layer `teselarium`, so a mod's unlayered rule always wins without specificity tricks.
+- Selectors stay low-specificity: elements, attributes, one class at most. Never `!important`.
+- The app's custom CSS in `src/main/app.css` is only for what utilities can't express, such as the shell's geometry.
+
 ## Phones and color schemes
 
-The app's interface and the layout of the default and sample mods work on a phone viewport (narrow, touch) and in both color schemes (light and dark). Their tests cover both:
+The app's interface and the layout of the default and sample mods work on a phone viewport (narrow, touch) and in both color schemes (light and dark).
+
+Layouts are intrinsic: flex and grid with `minmax(0, …)` and `min(100%, …)`, so they shrink to the space available. Mod frames switch layouts at 30rem (`@media (max-width: 29.99rem)`); the app uses Tailwind's breakpoints and container queries.
+
+Their tests cover both the phone viewport and the color schemes:
 
 - Layout that depends only on the viewport's size gets e2e tests at a phone viewport (360×740 or 412×915) with `page.setViewportSize`, using the viewports of `e2e/layout_probes.ts`.
 - Behavior that depends on touch or on a pointer that cannot hover gets e2e tests tagged `@mobile`, which run in the mobile project.
