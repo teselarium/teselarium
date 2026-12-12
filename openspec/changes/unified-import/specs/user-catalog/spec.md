@@ -1,0 +1,212 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: User catalog entries
+The user catalog SHALL hold entries in order of addition, each of one kind: `mosaic`, `collection` or `tile`. Each entry SHALL be either stored, with the `teselarium-browser:` address of its file, or remote, with the `http:` or `https:` address of its file. Two entries SHALL NOT have the same address. The user catalog SHALL be kept in the browser with the browser files store, and restored when the app opens.
+
+#### Scenario: Stored and remote entries
+- **WHEN** the user imports `nobel_map.yaml` and then adds `https://mosaics.example.net/maps/laureates.yml` by URL
+- **THEN** the user catalog holds the stored mosaic, then the remote one, both of the kind `mosaic`
+
+#### Scenario: Kept after a reload
+- **WHEN** the user added a mosaic by URL and reloads the app page
+- **THEN** the mosaic is still in the catalog, marked as listed by the user and remote
+
+#### Scenario: Entries of each kind
+- **WHEN** the user imports a folder that holds a mosaic, the collection it names and that collection's two tiles
+- **THEN** the user catalog holds one `mosaic` entry, one `collection` entry and two `tile` entries
+
+#### Scenario: Entries kept from before
+- **WHEN** the app opens a user catalog saved before entries had a kind
+- **THEN** each of its entries is a `mosaic` entry, with the same address and provenance
+
+### Requirement: Import dialog
+`userCatalog.import` SHALL show a dialog titled "Import" with "Choose files…", "Choose folder…" and a drop zone for files and folders. Of the picked files, those whose name ends in `.yaml`, `.yml` or `.md` SHALL be read, and the others ignored. The dialog SHALL then show the review (see "Import review").
+
+#### Scenario: Folder with other files
+- **WHEN** the user chooses a folder that holds `nobel_map.yaml`, `notes.txt` and `cover.png`
+- **THEN** the review lists `nobel_map.yaml`, and says that 2 other files were ignored
+
+#### Scenario: Dropped files
+- **WHEN** the user drops `nobel_map.yaml` on the drop zone
+- **THEN** the review lists `nobel_map.yaml` as a new mosaic
+
+### Requirement: Import review
+The review SHALL list one row per picked mosaic, per picked collection, per picked tile that no picked collection lists, and per mod file, each with its path, its kind and a status: "New", "Changed", "Unchanged", "Changed here only", "Changed here and in the file", "Not a mosaic", "Not a collection", "Not a tile" or "Not importable yet", with the error for the "Not a …" statuses. A row whose folder name and path match a stored entry SHALL be that entry's update (see "Status of a matching file"). "New" and "Changed" SHALL be checked, a conflict SHALL offer its choices (see "Conflict choices"), and the rest SHALL NOT be checkable. "Import" SHALL apply them, and SHALL be disabled when there is nothing to apply.
+
+#### Scenario: Picked again after a change
+- **WHEN** the user imported the folder `my-mosaics` before, changed `nobel_map.yaml` in it, added `poets.yaml`, and imports the folder again
+- **THEN** the review lists `nobel_map.yaml` as "Changed", `poets.yaml` as "New", and the other files as "Unchanged"
+
+#### Scenario: Invalid mosaic
+- **WHEN** a picked file `broken.yaml` has a `mosaic` mapping with no `title`
+- **THEN** the review lists it as "Not a mosaic" with the message that `title` must be a non-empty string, and it cannot be checked
+
+#### Scenario: Applied
+- **WHEN** the user presses "Import" with `poets.yaml` and `nobel_map.yaml` checked
+- **THEN** `poets.yaml` is stored as a new entry, `nobel_map.yaml` replaces its entry's file at the same address, and the request resolves with `true`
+
+#### Scenario: Edited here, file untouched
+- **WHEN** the user edited the stored `nobel_map.yaml` in the app, did not change the file, and imports the folder again
+- **THEN** the review lists `nobel_map.yaml` as "Changed here only", it cannot be checked, and importing keeps the edited text
+
+#### Scenario: Edited on both sides
+- **WHEN** the user edited the stored `nobel_map.yaml` in the app, also changed the file, and imports the folder again
+- **THEN** the review lists `nobel_map.yaml` as "Changed here and in the file", with its choices
+
+#### Scenario: Review on a phone with every kind
+- **WHEN** the review lists a mosaic, a collection with its tile summary and a loose tile on a 360×740 viewport
+- **THEN** each row's path, kind, status and summary wrap within the dialog, and the dialog does not scroll sideways
+
+### Requirement: References that will not open
+The review SHALL warn, under a row, for each relative `mod` or `collection` reference of a mosaic, and each relative tile `path` of a collection, whose resolved `teselarium-browser:` address is not stored and is not in the picked files, naming the reference as written. The row SHALL still be importable.
+
+#### Scenario: Single file with a relative collection
+- **WHEN** the user imports the single file `nobel_map.yaml`, whose `collection` is `../tiles/laureates`
+- **THEN** the review warns that `../tiles/laureates` is not in this browser, so the mosaic will not open until it is, and the file is checked
+
+#### Scenario: Collection with a missing tile
+- **WHEN** the user imports the folder `laureates`, whose `collection.yaml` lists `./tiles/a.md` and `./tiles/b.md`, and the folder holds only `tiles/a.md`
+- **THEN** the collection's row warns that `./tiles/b.md` is not in this browser, and the collection is checked
+
+### Requirement: Update one entry
+`userCatalog.update` with `{ mosaic }`, `{ collection }` or `{ tile }`, the address of a stored entry of that kind, SHALL show a dialog with "Choose file…" and a drop zone. The picked file SHALL be reviewed as that entry's update, whatever its name, as "Changed", "Unchanged" or "Not a …" for the entry's kind. "Update" SHALL replace the entry's file at the same address and record the update time. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+
+#### Scenario: Update from a file
+- **WHEN** the visible mod sends `userCatalog.update` for a stored mosaic and the user picks `nobel_map (2).yaml`, whose content differs
+- **THEN** the review lists it as "Changed", and "Update" replaces the entry's file at the same address
+
+#### Scenario: Not a stored entry
+- **WHEN** a mod sends `userCatalog.update` with the address of a mosaic the instance catalog lists as its `mosaic`
+- **THEN** the response has an error with code `-32602` whose message says that the mosaic is not stored in this browser
+
+#### Scenario: Update a collection's file
+- **WHEN** the visible mod sends `userCatalog.update` with `{ collection }` for a stored collection and the user picks a collection file whose tile list differs
+- **THEN** the review lists it as "Changed", and "Update" replaces only the collection's file, not its tiles
+
+### Requirement: Add by URL
+`userCatalog.add` SHALL show a dialog titled "Add by URL" with a field for an address and an "Add" button. The app SHALL read the file at the address alone, detect its kind (see "Kinds are read from the content"), and add it as a remote entry of that kind. When the address is not `http:` or `https:`, the file cannot be read, it is of no kind, or the catalog already lists it, the dialog SHALL say why and add nothing.
+
+#### Scenario: Added
+- **WHEN** the user types `https://mosaics.example.net/maps/laureates.yml` and presses "Add"
+- **THEN** the mosaic is in the catalog, listed by the user and remote, and the request resolves with `true`
+
+#### Scenario: Already listed
+- **WHEN** the user types the address of a mosaic the instance catalog lists
+- **THEN** the dialog says that the catalog already lists this mosaic, and nothing is added
+
+#### Scenario: Missing file
+- **WHEN** the typed address answers HTTP 404
+- **THEN** the dialog shows the error naming the address and `404`, and nothing is added
+
+#### Scenario: Collection added
+- **WHEN** the user types `https://tiles.example.net/laureates/collection.yaml` and presses "Add"
+- **THEN** the catalog's collections end with it, listed by the user and remote, and none of its tiles is requested
+
+### Requirement: Export an entry
+`userCatalog.export` with `{ mosaic }` or `{ tile }`, the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+
+#### Scenario: Exported
+- **WHEN** the visible mod sends `userCatalog.export` for the entry imported from `my-mosaics/maps/nobel_map.yaml`, and the user presses Save
+- **THEN** the browser downloads `nobel_map.yaml` with exactly the stored text, and the request resolves with `true`
+
+#### Scenario: Tile exported
+- **WHEN** the visible mod sends `userCatalog.export` with `{ tile }` for a stored tile imported as `tiles/han_kang.md`, and the user presses Save
+- **THEN** the browser downloads `han_kang.md` with exactly the stored text
+
+### Requirement: Remove an entry
+`userCatalog.remove` with `{ mosaic }`, `{ collection }` or `{ tile }`, the address of a user entry of that kind, SHALL show a confirmation that names the entry's title or file name and says whether its file is deleted from this browser. Confirming SHALL remove the entry and, for a stored one, its file. An address that is not a user entry of that kind SHALL be refused with error code `-32602` and no dialog.
+
+#### Scenario: Stored entry removed
+- **WHEN** the visible mod sends `userCatalog.remove` for a stored mosaic and the user confirms
+- **THEN** the entry is no longer in the catalog, opening its address fails as not stored in this browser, and the request resolves with `true`
+
+#### Scenario: Instance mosaic
+- **WHEN** a mod sends `userCatalog.remove` for a mosaic of the instance catalog
+- **THEN** the response has an error with code `-32602` whose message says that the mosaic is not in the user catalog
+
+### Requirement: Remove all
+Settings' "Remove all" (see `app-settings`) SHALL remove every user entry, of every kind, and every stored file at once, after a confirmation that gives their number.
+
+#### Scenario: All removed
+- **WHEN** the user has two stored mosaics, one stored collection with three stored tiles, and one remote mosaic, presses "Remove all" in Settings and confirms
+- **THEN** the catalog lists no user entry, and the store holds no file
+
+## ADDED Requirements
+
+### Requirement: Kinds are read from the content
+A `.yaml` or `.yml` file SHALL be a mosaic when its top level has a `mosaic` mapping, a collection when it has a `collection` mapping, and a mod file when it has a `mod` mapping. A `.md` file SHALL be a tile. A YAML file with none of the three, or that does not parse, SHALL be listed as "Not a mosaic" with the reason, as before.
+
+#### Scenario: Kinds in one folder
+- **WHEN** the user picks a folder holding `nobel_map.yaml` with a `mosaic` mapping, `laureates/collection.yaml` with a `collection` mapping and `notes.md`
+- **THEN** the review lists a mosaic, a collection and a tile
+
+#### Scenario: Collection named as anything
+- **WHEN** a picked file `laureates.yml` has a `collection` mapping
+- **THEN** the review lists it as a collection
+
+### Requirement: A collection brings its tiles
+The picked tiles that a picked collection lists by a relative `path` SHALL be imported with that collection, as `tile` entries at the same root, and SHALL NOT have rows of their own. The collection's row SHALL say how many tiles it lists, and how many of them are new, changed, unchanged, missing or not tiles. Checking the collection SHALL import its new and changed tiles with it.
+
+#### Scenario: Collection with its tiles
+- **WHEN** the user imports the folder `laureates`, whose `collection.yaml` lists `./tiles/a.md` and `./tiles/b.md`, both in the folder
+- **THEN** the review has one row for the collection, which says it lists 2 tiles, 2 of them new, and no row for either tile
+- **AND** "Import" stores the collection and both tiles as entries
+
+#### Scenario: Tile not valid
+- **WHEN** a tile the picked collection lists has front matter that is not YAML
+- **THEN** the collection's row says 1 tile is not a tile, with that tile's path and error, and the collection is still checked
+
+### Requirement: Tiles of several collections
+A picked tile that several picked collections list SHALL be imported once, and counted in each of their rows. A tile whose path matches a stored tile entry SHALL be that entry's update, whichever collection lists it.
+
+#### Scenario: Shared tile
+- **WHEN** the picked folder holds two collections that both list `./tiles/shared.md`
+- **THEN** both rows count `shared.md`, and "Import" stores it as one tile entry
+
+### Requirement: Loose tiles
+A picked tile that no picked collection lists SHALL have a row of its own, as a tile of no collection, and SHALL be imported as a `tile` entry when checked.
+
+#### Scenario: Folder of notes
+- **WHEN** the user picks a folder that holds only `a.md` and `b.md`
+- **THEN** the review lists two tiles, both "New" and checked, and "Import" stores two tile entries that no collection lists
+
+### Requirement: Mods are recognized
+A picked mod file SHALL be listed with the kind mod and the status "Not importable yet", and SHALL NOT be checkable. The picked files in the mod file's folder and below SHALL belong to the mod: they SHALL NOT be read as mosaics, collections or tiles, SHALL NOT be imported, and the mod's row SHALL count them.
+
+#### Scenario: Folder with a mod
+- **WHEN** the picked folder holds `my_mod/mod_conf.yaml` and `nobel_map.yaml`
+- **THEN** the review lists `my_mod/mod_conf.yaml` as a mod, "Not importable yet", and `nobel_map.yaml` as a new mosaic
+
+#### Scenario: Tile type file of a mod
+- **WHEN** the picked folder holds `my_mod/mod_conf.yaml`, whose `type_path` is `./item_type.md`, `my_mod/item_type.md` and `my_mod/README.md`
+- **THEN** the review lists no tile, and the mod's row says that it holds 2 other files
+
+### Requirement: Mods cannot be added by URL yet
+`userCatalog.add` SHALL refuse the address of a mod file: the dialog SHALL say that mods cannot be added yet, and add nothing.
+
+#### Scenario: Mod file refused
+- **WHEN** the user types the address of a mod file and presses "Add"
+- **THEN** the dialog says that mods cannot be added yet, and nothing is added
+
+### Requirement: Removing a collection keeps its tiles
+Removing a collection entry SHALL remove only the collection's entry and file. The tiles it lists SHALL stay in the user catalog.
+
+#### Scenario: Collection removed
+- **WHEN** the user removes a stored collection that lists two stored tiles
+- **THEN** the catalog no longer lists the collection, and still lists both tiles
+
+### Requirement: Removing a tile names its collections
+The confirmation of `userCatalog.remove` for a tile SHALL name each collection of the catalog that lists the tile's address, and say that they will report it missing.
+
+#### Scenario: Tile of a collection
+- **WHEN** the visible mod sends `userCatalog.remove` for a stored tile that the user's collection "Laureates" lists
+- **THEN** the confirmation names "Laureates" and says that it will report the tile missing
+
+### Requirement: Export a collection
+`userCatalog.export` with `{ collection }`, the address of a stored collection, SHALL show the save dialog of `files.save` for `<name>.zip`, named after the collection's provenance path, of type `application/zip`, holding the collection's file and each stored tile it lists at its root, at their paths, with their stored texts. Tiles it lists at another address SHALL stay listed as they are, and SHALL NOT be in the `.zip`.
+
+#### Scenario: Collection with stored and remote tiles
+- **WHEN** a stored collection `laureates/collection.yaml` lists `./tiles/a.md`, stored at its root, and `https://tiles.example.net/b.md`, and the user exports it
+- **THEN** the browser downloads `laureates.zip` holding `collection.yaml` and `tiles/a.md`, and the collection file still lists `https://tiles.example.net/b.md`
