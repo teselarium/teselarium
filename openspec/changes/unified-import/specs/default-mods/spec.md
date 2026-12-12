@@ -2,6 +2,34 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Mosaic explorer and viewer cases
+The cases of the mosaic explorer SHALL answer `catalog.list` with a catalog of fixture mosaics before mounting, and SHALL cover listing the catalog's mosaics, a mosaic that cannot be inspected, a default mosaic's mark, the place badges, the "Added by you" and "Unexported changes" marks, the card buttons, "Export" answering `userCatalog.export`, "Download" answering `files.save`, answering `mosaics.open` and `mods.open` with `null`, and "Import…" and "Add by URL…", answering their requests with `true` and `false`. The cases of the mosaic viewer SHALL cover the metadata, its mod and collection, a failing mod or collection, a missing, empty or failing `target`, the links to the mod and collection viewers, "Open mosaic", "Check mosaic", whose `mosaics.check` a case cannot answer and the check refuses with `-32002`, the provenance section of a stored and of a remote user mosaic, "Update from file…", "Export", "History…", "Export folder" and "Remove", answering their requests, "Download" answering `files.save`, and edit mode: each `mode`, the form, the YAML tab, the hints, the kept draft, and saving, answering `userCatalog.save`.
+
+#### Scenario: Open in an explorer case
+- **WHEN** a case answers `catalog.list` with a catalog whose `mosaics` holds a fixture mosaic, mounts the explorer, answers `mosaics.open` with `null`, and presses "Open"
+- **THEN** the case's `requests` holds a `mosaics.open` whose `mosaic` is the fixture mosaic's source
+
+#### Scenario: Default mosaic in an explorer case
+- **WHEN** a case answers `catalog.list` with a fixture mosaic whose `defaultOf` has the title `Listed mod`, and mounts the explorer
+- **THEN** that mosaic's card says `Default mosaic of Listed mod`
+
+#### Scenario: Check in a viewer case
+- **WHEN** a case mounts the viewer with a fixture mosaic as `params.target` and presses "Check mosaic"
+- **THEN** the case's `requests` holds a `mosaics.check` whose `mosaic` is the fixture mosaic's source, with an error with code `-32002`
+- **AND** the frame shows the error as an alert, and "Check mosaic" is enabled again
+
+#### Scenario: Stored mosaic in an explorer case
+- **WHEN** a case answers `catalog.list` with a fixture mosaic marked `place` `"browser"` and with a `provenance`, and mounts the explorer
+- **THEN** that mosaic's card shows the "Browser" badge and says `Added by you`
+
+#### Scenario: Remove in a viewer case
+- **WHEN** a case answers `catalog.list` with the viewer's fixture mosaic as a stored user mosaic, mounts the viewer with it as `params.target`, answers `userCatalog.remove` with `true`, and presses "Remove"
+- **THEN** the case's `requests` holds a `userCatalog.remove` whose `kind` is `mosaic` and whose `entry` is the fixture mosaic's source
+
+#### Scenario: Save in a viewer case
+- **WHEN** a case mounts the viewer with `mode` `copy` and a fixture mosaic as `target`, changes the title in the form, answers `userCatalog.save` with a fixture address, and presses "Save"
+- **THEN** the case's `requests` holds a `mosaics.edit` with the new title, and a `userCatalog.save` whose `copiedFrom` is the fixture mosaic's source
+
 ### Requirement: Collection explorer cases
 The collection explorer's cases SHALL answer `catalog.list` with a catalog of fixture collections before mounting, and SHALL cover listing the catalog's collections as cards, listing a collection that cannot be inspected as an alert, a user collection's badge and mark, "Import…" and "Add by URL…", and selecting a collection: the case answers `mods.open` with `null`, and `requests` shows a `mods.open` for the mod in its config's `viewer` with the selected collection's source as the `target` parameter.
 
@@ -38,7 +66,7 @@ Each card of the collection explorer SHALL show, after its title, a badge for wh
 - **THEN** the title wraps, the badge stays beside it or under it without overlapping, the card does not scroll sideways, and the badge's text has a contrast of at least 4.5:1 with its fill in each scheme
 
 ### Requirement: Collection viewer exports and removes user collections
-For a stored collection, the collection viewer SHALL have "Update from file…", "Export" and "Remove" buttons, which send `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` with `collection` set to the target's source, and SHALL say its folder, path, and when it was added and updated. For a remote user collection it SHALL have "Remove" only, and for any other collection none of them.
+For a stored collection, the collection viewer SHALL have "Update from file…", "Export" and "Remove" buttons, which send `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` with the kind `collection` and the target's source as `entry`, and SHALL say its folder, path, and when it was added and updated. For a remote user collection it SHALL have "Remove" only, and for any other collection none of them.
 
 #### Scenario: Instance collection
 - **WHEN** the viewer shows a collection of the instance catalog

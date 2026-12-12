@@ -71,7 +71,7 @@ The review SHALL warn, under a row, for each relative `mod` or `collection` refe
 - **THEN** the collection's row warns that `./tiles/b.md` is not in this browser, and the collection is checked
 
 ### Requirement: Update one entry
-`userCatalog.update` with `{ mosaic }`, `{ collection }` or `{ tile }`, the address of a stored entry of that kind, SHALL show a dialog with "Choose file…" and a drop zone. The picked file SHALL be reviewed as that entry's update, whatever its name, as "Changed", "Unchanged" or "Not a …" for the entry's kind. "Update" SHALL replace the entry's file at the same address and record the update time. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.update` with `{ kind, entry }`, the kind and address of a stored entry, SHALL show a dialog with "Choose file…" and a drop zone. The picked file SHALL be reviewed as that entry's update, whatever its name, as "Changed", "Unchanged" or "Not a …" for the entry's kind. "Update" SHALL replace the entry's file at the same address and record the update time. An `entry` that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Update from a file
 - **WHEN** the visible mod sends `userCatalog.update` for a stored mosaic and the user picks `nobel_map (2).yaml`, whose content differs
@@ -82,7 +82,7 @@ The review SHALL warn, under a row, for each relative `mod` or `collection` refe
 - **THEN** the response has an error with code `-32602` whose message says that the mosaic is not stored in this browser
 
 #### Scenario: Update a collection's file
-- **WHEN** the visible mod sends `userCatalog.update` with `{ collection }` for a stored collection and the user picks a collection file whose tile list differs
+- **WHEN** the visible mod sends `userCatalog.update` with the kind `collection` for a stored collection and the user picks a collection file whose tile list differs
 - **THEN** the review lists it as "Changed", and "Update" replaces only the collection's file, not its tiles
 
 ### Requirement: Add by URL
@@ -105,18 +105,18 @@ The review SHALL warn, under a row, for each relative `mod` or `collection` refe
 - **THEN** the catalog's collections end with it, listed by the user and remote, and none of its tiles is requested
 
 ### Requirement: Export an entry
-`userCatalog.export` with `{ mosaic }` or `{ tile }`, the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.export` with `{ kind, entry }`, the kind `mosaic` or `tile` and the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. An `entry` that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Exported
 - **WHEN** the visible mod sends `userCatalog.export` for the entry imported from `my-mosaics/maps/nobel_map.yaml`, and the user presses Save
 - **THEN** the browser downloads `nobel_map.yaml` with exactly the stored text, and the request resolves with `true`
 
 #### Scenario: Tile exported
-- **WHEN** the visible mod sends `userCatalog.export` with `{ tile }` for a stored tile imported as `tiles/han_kang.md`, and the user presses Save
+- **WHEN** the visible mod sends `userCatalog.export` with the kind `tile` for a stored tile imported as `tiles/han_kang.md`, and the user presses Save
 - **THEN** the browser downloads `han_kang.md` with exactly the stored text
 
 ### Requirement: Remove an entry
-`userCatalog.remove` with `{ mosaic }`, `{ collection }` or `{ tile }`, the address of a user entry of that kind, SHALL show a confirmation that names the entry's title or file name and says whether its file is deleted from this browser. Confirming SHALL remove the entry and, for a stored one, its file. An address that is not a user entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.remove` with `{ kind, entry }`, the kind and address of a user entry, SHALL show a confirmation that names the entry's title or file name and says whether its file is deleted from this browser. Confirming SHALL remove the entry and, for a stored one, its file. An `entry` that is not a user entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Stored entry removed
 - **WHEN** the visible mod sends `userCatalog.remove` for a stored mosaic and the user confirms
@@ -205,7 +205,7 @@ The confirmation of `userCatalog.remove` for a tile SHALL name each collection o
 - **THEN** the confirmation names "Laureates" and says that it will report the tile missing
 
 ### Requirement: Export a collection
-`userCatalog.export` with `{ collection }`, the address of a stored collection, SHALL show the save dialog of `files.save` for `<name>.zip`, named after the collection's provenance path, of type `application/zip`, holding the collection's file and each stored tile it lists at its root, at their paths, with their stored texts. Tiles it lists at another address SHALL stay listed as they are, and SHALL NOT be in the `.zip`.
+`userCatalog.export` with the kind `collection` and the address of a stored collection, SHALL show the save dialog of `files.save` for `<name>.zip`, named after the collection's provenance path, of type `application/zip`, holding the collection's file and each stored tile it lists at its root, at their paths, with their stored texts. Tiles it lists at another address SHALL stay listed as they are, and SHALL NOT be in the `.zip`.
 
 #### Scenario: Collection with stored and remote tiles
 - **WHEN** a stored collection `laureates/collection.yaml` lists `./tiles/a.md`, stored at its root, and `https://tiles.example.net/b.md`, and the user exports it

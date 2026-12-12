@@ -64,21 +64,27 @@ The database moves to version 3. The upgrade gives each existing entry `kind: "m
 
 ### API shape
 
-`userCatalog.update`, `userCatalog.export` and `userCatalog.remove` take exactly one of `mosaic`, `collection` or `tile`. `userCatalog.add` takes at most one of them. The engine resolves each reference with the rules of its kind: a collection folder means its `collection.yaml`, and a tile is resolved as a tile location. `catalog.list` gains `tiles` and `provenance` on collections and tiles.
+Every `userCatalog.*` request that names an entry takes `{ kind, entry }`: `update`, `export`, `remove`, `history`, `save` (`{ kind, content, entry?, copiedFrom? }`) and `add` (both optional, the dialog detects the kind when `kind` is absent). The engine resolves `entry` with the rules of its kind: a collection folder means its `collection.yaml`, and a tile is resolved as a tile location. Each method says which kinds it takes: `history` and `save` take `mosaic` until `collection-editor`, and `stored-mods` adds `mod` where it applies. `catalog.list` gains `tiles`, and every mod, collection and tile entry gets `provenance`, `null` unless the user listed it.
 
-*Alternative:* a generic `{ entry }` param. Rejected: the kind decides how a relative reference resolves, so the caller must say it.
+*Alternative:* one param per kind (`{ mosaic }`, `{ collection }`, `{ tile }`), which keeps today's `{ mosaic }` working. Rejected: each method would check that exactly one of several keys is given, each new kind would add a key, and a new collection would need a `collection: null` marker in `save` to differ from a new mosaic. The project has no mod outside this repository, so a clear shape wins over compatibility, and the version says so.
 
-### Mod API version numbering
+*Alternative:* `{ entry }` alone. Rejected: the kind decides how a relative reference resolves, so the caller must say it.
 
-Each of the five changes that changes the mod API takes the next free patch when it is applied. Their specs assume the roadmap's order: `unified-import` `0.3.1`, `stored-media` `0.3.2`, `stored-mods` `0.3.3`, `tile-explorer` `0.3.4`, `collection-editor` `0.3.5`. A change applied out of this order renumbers its `mod-api-version` delta to the next free patch, and records it in the engine README's version notes.
+### Mod API version
+
+The new params break mods that send `{ mosaic }`, so the mod API takes a minor bump to `0.4.0`, as the engine README's rule asks, and the app a minor bump too. The shipped, sample and test mods move to `^0.4.0`, and `TEST_MOD_API_RANGE` with them. The other four changes only add to the API and take the next free patch when applied. Their specs assume the roadmap's order: `stored-media` `0.4.1`, `stored-mods` `0.4.2`, `tile-explorer` `0.4.3`, `collection-editor` `0.4.4`. A change applied out of this order renumbers its `mod-api-version` delta to the next free patch, and records it in the engine README's version notes.
 
 ### Collection export
 
 `userCatalog.export` with `collection` reuses `buildFolderArchive`'s zip writer. The archive holds the collection's file and each tile it lists by a relative `path` that is stored at its root, at paths relative to the collection's folder. Tiles listed by `url`, or stored at another root, stay as written in the collection file. The `.zip`'s name is the collection's folder in its provenance path, or the file's name without its extension for a collection imported alone.
 
+### Modules of the user catalog
+
+`src/lib/user_catalog/` gains one module per job, each pure and tested alone: `file_kinds.ts` (a picked file's kind from its content), `reference_walk.ts` (which picked files a mosaic or a collection brings), `membership.ts` (which collections list a tile, read from collection indexes) and `entry_archives.ts` (the `.zip` of a collection, reusing the zip writer of `folder_archive.ts`). `import_review.ts` composes them into the review's rows, and stays the only module that knows the review's statuses.
+
 ### Explorers and viewers
 
-The collection explorer gets the mosaic explorer's toolbar and place badges from the shared parts in `default_mods/ui/`. If the mosaic explorer's toolbar has no shared part yet, this change moves it there, so both explorers use one part. The collection viewer reads its target's catalog entry from `catalog.list` to know whether it is a user collection and to show its provenance.
+The collection explorer gets the mosaic explorer's toolbar and place badges from the shared parts in `default_mods/ui/`. If the mosaic explorer's toolbar has no shared part yet, this change moves it there, so both explorers use one part. The collection viewer reads its target's catalog entry from `catalog.list` to know whether it is a user collection and to show its provenance. The mosaic viewer's "Where it comes from" section (`mosaic_viewer/src/provenance_section.ts`), with its provenance, its Update, Export and Remove buttons and its message after a removal, moves to `default_mods/ui/` as one user entry section, which takes the entry's kind and the buttons that kind offers. The mosaic and collection viewers use it, and `stored-mods` and `tile-explorer` reuse it for the mod and tile viewers.
 
 ## Risks / Trade-offs
 

@@ -21,12 +21,12 @@ This change makes the user catalog hold every kind of content a user brings, and
 - The review lists one row per mosaic and per collection, and one per tile that no collection lists. A collection's row summarizes its tiles' statuses.
 - Mod files are recognized, and listed as mods that cannot be imported yet.
 - "Add by URL…" adds a remote mosaic, collection or tile, whose kind is read from the file.
-- `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` take `collection` or `tile` in place of `mosaic`. Removing a collection keeps its tiles. Removing a tile that collections list warns that they will report it missing. Exporting a stored collection downloads a `.zip` of its file and the tiles stored at its root.
-- The catalog gets a `tiles` list, holding the user's tiles, and its `collections` end with the user's collections. Collection entries get a `provenance`.
+- **BREAKING** (mod API): the `userCatalog.*` requests that name an entry take `{ kind, entry }` in place of `{ mosaic }`: `update`, `export`, `remove`, `history`, `add` (both optional) and `save` (`{ kind, content, entry?, copiedFrom? }`). One shape serves every kind, now and later, instead of one param per kind. Removing a collection keeps its tiles. Removing a tile that collections list warns that they will report it missing. Exporting a stored collection downloads a `.zip` of its file and the tiles stored at its root.
+- The catalog gets a `tiles` list, holding the user's tiles, and its `collections` end with the user's collections. Every mod, collection and tile entry gets a `provenance`, `null` unless the user listed it, so all entries have one shape.
 - The collection explorer gets "Import…" and "Add by URL…", the "Browser" and "Remote" badges, and the "Added by you" mark. The collection viewer exports and removes user collections.
 - Settings counts the user's entries of each kind.
 
-Mod API: a patch bump, `0.3.0` → `0.3.1`. The catalog's `tiles` list, collections' `provenance`, and the `collection` and `tile` params of the `userCatalog.*` requests are additions, and every key, param and answer a mod uses today keeps its meaning. `userCatalog.import` and `userCatalog.add` with a mosaic keep working as before; only the dialogs they open are wider.
+Mod API: a minor bump, `0.3.0` → `0.4.0`, because the `userCatalog.*` params change shape and mods that send `{ mosaic }` break. No mod exists outside this repository, so the shipped, sample and test mods move to `^0.4.0` in the same change, and the default mods send the new params. The catalog's `tiles` list and the entries' `provenance` are additions. The app takes a minor bump too (see the release guide's bump rule). The later changes of the roadmap only add to the API, as patches of `0.4`.
 
 Phones and color schemes: the import and add dialogs keep the phone rules of `user-catalog` (no sideways scroll at 360×740, a list that scrolls inside, 32px targets), now with rows that hold a tile summary. The collection explorer's toolbar and badges reuse the mosaic explorer's, and their phone layout and contrast in light and dark are tested the same way.
 
@@ -40,10 +40,10 @@ None. The import's detection and reference rules belong to `user-catalog`, which
 
 - `user-catalog`: entries of three kinds; the import detects kinds and follows references; review rows per mosaic, collection and loose tile; add by URL, update, export and remove for every kind; mods recognized but not imported; "Remove all" for every kind.
 - `catalog`: a `tiles` list; the user's collections and tiles join the catalog.
-- `mod-engine-api`: `catalog.list` answers `tiles` and collections' `provenance`; `userCatalog.*` params take `collection` and `tile`.
-- `mod-api-version`: the version is `0.3.1`.
-- `mod-tests`: the scripted catalog takes `tiles` and collections' `provenance`.
-- `default-mods`: the collection explorer imports, adds and marks user collections; the collection viewer exports and removes them.
+- `mod-engine-api`: `catalog.list` answers `tiles` and every entry's `provenance`; the `userCatalog.*` requests take `{ kind, entry }`, `userCatalog.save` and `userCatalog.history` included.
+- `mod-api-version`: the version is `0.4.0`.
+- `mod-tests`: the scripted catalog takes `tiles` and a `provenance` on any entry.
+- `default-mods`: the collection explorer imports, adds and marks user collections; the collection viewer exports and removes them; the mosaic viewer's cases check the new params.
 - `app-settings`: the Catalog group counts the user's mosaics, collections and tiles.
 - `browser-files`: storage that cannot be used lists no stored entry of any kind.
 
@@ -53,5 +53,5 @@ None. The import's detection and reference rules belong to `user-catalog`, which
 - `src/lib/core/storage/`: database version 3, with the upgrade that gives existing entries the kind `mosaic`.
 - `src/lib/core/engine/`: `catalog.ts`, `user_catalog_methods.ts`, the scripted catalog of the test API, `MOD_API_VERSION` and its surface guard.
 - `src/main/user_catalog/`: the import, add, remove and export dialogs, and the Settings counts.
-- `default_mods/mod_api.d.ts`, `default_mods/collection_explorer/`, `default_mods/collection_viewer/`, `default_mods/ui/` when a part is shared.
-- Docs: `docs/modules/lib/user_catalog/README.md`, the engine and storage READMEs, the collection explorer's and viewer's docs, `docs/mod_plugin_spec.md`.
+- `default_mods/mod_api.d.ts`, `default_mods/collection_explorer/`, `default_mods/collection_viewer/`, `default_mods/mosaic_explorer/` and `default_mods/mosaic_viewer/` (new params), `default_mods/ui/` (the shared toolbar and the user entry section), and the `api` ranges of every shipped, sample and test mod.
+- Docs: the glossary of `docs/teselarium_spec.md`, `docs/modules/lib/user_catalog/README.md`, the engine and storage READMEs, the collection explorer's and viewer's docs, `docs/mod_plugin_spec.md`.

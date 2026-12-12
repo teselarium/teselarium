@@ -3,11 +3,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Read the catalog
-`catalog.list` SHALL answer the catalog (see `catalog`) as `{ mods, collections, tiles, mosaics }`, each a list in catalog order. Each mod entry SHALL be `{ source, listedBy, place }`, and each collection and tile entry `{ source, listedBy, place, provenance }`, where `source` is the resolved address of its file. Each mosaic entry SHALL be `{ source, listedBy, place, defaultOf, provenance }`, where `defaultOf` is `{ source, title }` of the mod whose default mosaic it is, or `null`. `listedBy` and `place` are as "Who listed an entry and where it lives" in `catalog` says. `provenance` is `null` unless `listedBy` is `"user"` (see "Provenance in the catalog"). Params SHALL be ignored.
+`catalog.list` SHALL answer the catalog (see `catalog`) as `{ mods, collections, tiles, mosaics }`, each a list in catalog order. Each mod, collection and tile entry SHALL be `{ source, listedBy, place, provenance }`, where `source` is the resolved address of its file. Each mosaic entry SHALL be `{ source, listedBy, place, defaultOf, provenance }`, where `defaultOf` is `{ source, title }` of the mod whose default mosaic it is, or `null`. `listedBy` and `place` are as "Who listed an entry and where it lives" in `catalog` says. `provenance` is `null` unless `listedBy` is `"user"` (see "Provenance in the catalog"). Params SHALL be ignored.
 
 #### Scenario: Vanilla catalog
 - **WHEN** a mod of the app at `https://example.org/` sends `catalog.list` while the instance catalog lists a mod, a collection and a mosaic, with an empty user catalog
-- **THEN** the result's `mods`, `collections` and `mosaics` hold those entries, each with the resolved address of its file as `source`, `listedBy` `"instance"` and `place` `"remote"`, the collection and the mosaic also have `provenance` `null`, the mosaic has `defaultOf` `null`, and `tiles` is empty
+- **THEN** the result's `mods`, `collections` and `mosaics` hold those entries, each with the resolved address of its file as `source`, `listedBy` `"instance"`, `place` `"remote"` and `provenance` `null`, the mosaic has `defaultOf` `null`, and `tiles` is empty
 
 #### Scenario: Default mosaic entry
 - **WHEN** "List the default mosaics of mods" is on and a mod sends `catalog.list`
@@ -37,20 +37,42 @@ A user entry's `provenance`, of any kind, SHALL be `{ folder, path, addedAt, upd
 - **THEN** that tile's `provenance` has `folder` `laureates` and `path` `tiles/a.md`
 
 ### Requirement: User catalog request params
-`userCatalog.import` SHALL ignore its params. `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` SHALL need exactly one of `mosaic`, `collection` or `tile` as a non-empty string. `userCatalog.add` SHALL take at most one optional `mosaic`, `collection` or `tile` string that fills the dialog's field. Each SHALL be resolved against the app's address as a reference of its kind, a tile as a tile location. Any other params, or two of the three, SHALL fail with `-32602`, naming the method and the param.
+`userCatalog.import` SHALL ignore its params. `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` SHALL need `kind`, the entry's kind, and `entry`, a non-empty string. `userCatalog.add` SHALL take an optional `kind` and an optional `entry` that fills the dialog's field. `entry` SHALL be resolved against the app's address as a reference of its kind, a tile as a tile location. A missing or wrong param, or a kind the method does not take, SHALL fail with `-32602`, naming the method and the param.
 
 #### Scenario: Missing mosaic
 - **WHEN** a mod sends `userCatalog.export` with no params
-- **THEN** the response has an error with code `-32602` whose message is `userCatalog.export: one of "mosaic", "collection" or "tile" must be a non-empty string`
+- **THEN** the response has an error with code `-32602` whose message is `userCatalog.export: "kind" must be one of "mosaic", "collection" or "tile"`
 
 #### Scenario: Add with a suggested address
-- **WHEN** the visible mod sends `userCatalog.add` with `{ "mosaic": "https://mosaics.example.net/maps/laureates.yml" }`
+- **WHEN** the visible mod sends `userCatalog.add` with `{ "kind": "mosaic", "entry": "https://mosaics.example.net/maps/laureates.yml" }`
 - **THEN** the "Add by URL" dialog opens with that address in its field, and nothing is added until the user presses "Add"
 
 #### Scenario: Two kinds at once
-- **WHEN** a mod sends `userCatalog.remove` with `{ "mosaic": "teselarium-browser:///r1/a.yaml", "tile": "teselarium-browser:///r1/a.md" }`
-- **THEN** the response has an error with code `-32602` whose message names `userCatalog.remove` and says that only one of `mosaic`, `collection` or `tile` can be given
+- **WHEN** a mod sends `userCatalog.remove` with `{ "kind": "mosaic", "entry": "teselarium-browser:///r1/a.yaml", "tile": "teselarium-browser:///r1/a.md" }`
+- **THEN** the response has an error with code `-32602` whose message names `userCatalog.remove` and the unknown param `tile`
 
 #### Scenario: Collection removed by address
-- **WHEN** the visible mod sends `userCatalog.remove` with `{ "collection": "./tiles/laureates" }` while the user catalog holds that collection, added by URL
+- **WHEN** the visible mod sends `userCatalog.remove` with `{ "kind": "collection", "entry": "./tiles/laureates" }` while the user catalog holds that collection, added by URL
 - **THEN** the reference is resolved to the `collection.yaml` of that folder, and the confirmation names the collection
+
+#### Scenario: Kind a method does not take
+- **WHEN** a mod sends `userCatalog.history` with `{ "kind": "tile", "entry": "teselarium-browser:///r1/a.md" }`
+- **THEN** the response has an error with code `-32602` whose message names `userCatalog.history` and says that it takes the kind `mosaic`
+
+### Requirement: Save request
+`userCatalog.save` with `{ kind, content, entry?, copiedFrom? }` SHALL show the save confirmation of `kind` (see `mosaic-editing`) without any permission, and answer the saved entry's address, or `null` when nothing was saved. `kind` SHALL be `"mosaic"`. `entry` is a stored entry's address, or absent for a new one. `copiedFrom` is the address a copy came from. `content` SHALL be a non-empty string. A wrong param, or an `entry` that is not a stored entry of that kind, SHALL fail with `-32602`, naming the method and the param.
+
+#### Scenario: New mosaic saved
+- **WHEN** the visible mod sends `userCatalog.save` with `{ "kind": "mosaic", content }`, a valid new draft, and the user presses "Save"
+- **THEN** the request resolves with a `teselarium-browser:` address, which the catalog lists as a user mosaic
+
+#### Scenario: Missing content
+- **WHEN** a mod sends `userCatalog.save` with `{ "kind": "mosaic", "entry": "teselarium-browser:///r1/a.yaml" }`
+- **THEN** the response has an error with code `-32602` whose message is `userCatalog.save: "content" must be a non-empty string`
+
+### Requirement: History and folder export requests
+`userCatalog.history` with `{ kind, entry }`, a stored entry's kind and address, SHALL show the history dialog and answer `true` once a version was restored, or `false`; it SHALL take the kind `mosaic`. `userCatalog.exportFolder` with `{ folder }` SHALL export the folder (see `user-catalog`) and answer `true` once the `.zip` was saved, or `false`. Neither SHALL need a permission. A missing or wrong param SHALL fail with `-32602`, naming the method and the param.
+
+#### Scenario: Unknown folder
+- **WHEN** a mod sends `userCatalog.exportFolder` with `{ "folder": "nowhere" }`
+- **THEN** the response has an error with code `-32602` whose message names `userCatalog.exportFolder` and says no stored mosaic comes from that folder
