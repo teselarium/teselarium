@@ -13,10 +13,11 @@
 - [ ] 2.2 Add collection draft edits (title, description, the tile list by address, keeping entries and comments as written), and the tile reference rule, and verify with unit tests "Tile moved up", "Title changed" and the three scenarios of "Tile references written by the editor"
 - [ ] 2.3 Add copies with absolute tile references, and verify with a unit test "Copy of an instance collection"
 - [ ] 2.4 Add `content` to `collections.inspect`'s answer, and verify with a unit test "Text of the collection file"
-- [ ] 2.5 Add `collections.validate` and `collections.edit`, and the `collection` param of `userCatalog.save` and `userCatalog.history`, in `src/lib/core/engine/`, and verify with unit tests each scenario of the `mod-engine-api` delta
+- [ ] 2.5 Add `collections.validate` and `collections.edit`, and the kind `collection` of `userCatalog.save` and `userCatalog.history`, in `src/lib/core/engine/`, and verify with unit tests each scenario of the `mod-engine-api` delta
 - [ ] 2.6 Accept a collection address as the scripted answer to `userCatalog.save`, and verify with unit tests "Save answered" and "Wrong save answer"
-- [ ] 2.7 Type `content` in `CollectionInspection`, the new methods and params in `default_mods/mod_api.d.ts`, set `MOD_API_VERSION` to the next free patch (`0.3.5` in the roadmap's order), add its surface guard entry and version note, and verify `npm run build` passes the type test and the guard
-- [ ] 2.8 Document collection drafts in `docs/modules/lib/tile/README.md` and the new methods in the engine README and `docs/mod_plugin_spec.md`, and verify the documented answers match `mod_api.d.ts`
+- [ ] 2.7 Type `content` in `CollectionInspection`, the new methods and params in `default_mods/mod_api.d.ts`, set `MOD_API_VERSION` to the next free patch (`0.4.4` in the roadmap's order), add its surface guard entry and version note, and verify `npm run build` passes the type test and the guard
+- [ ] 2.8 Add "collection draft" to the glossary of `docs/teselarium_spec.md`, next to the mosaic draft if it has one, and verify it matches `collection-editing`'s use
+- [ ] 2.9 Document collection drafts in `docs/modules/lib/tile/README.md` and the new methods in the engine README and `docs/mod_plugin_spec.md`, and verify the documented answers match `mod_api.d.ts`
 
 ## 3. App dialogs
 

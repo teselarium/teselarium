@@ -23,29 +23,29 @@
 - **THEN** the result's `content` is the file's text, with the comment, and no tile file is requested
 
 ### Requirement: Save request
-`userCatalog.save` with `{ content, mosaic?, collection?, copiedFrom? }` SHALL show the save confirmation of a mosaic (see `mosaic-editing`) or, with `collection`, of a collection (see `collection-editing`), without any permission, and answer the saved address, or `null` when nothing was saved. `mosaic` or `collection` is a stored entry's address; a new collection is saved with `collection` `null`, and a new mosaic with neither. `copiedFrom` is the address a copy came from. `content` SHALL be a non-empty string. A wrong param, both `mosaic` and `collection`, or an address that is not a stored entry of that kind, SHALL fail with `-32602`, naming the method and the param.
+`userCatalog.save` with `{ kind, content, entry?, copiedFrom? }` SHALL show the save confirmation of `kind` (see `mosaic-editing` and `collection-editing`) without any permission, and answer the saved entry's address, or `null` when nothing was saved. `kind` SHALL be `"mosaic"` or `"collection"`. `entry` is a stored entry's address, or absent for a new one. `copiedFrom` is the address a copy came from. `content` SHALL be a non-empty string. A wrong param, or an `entry` that is not a stored entry of that kind, SHALL fail with `-32602`, naming the method and the param.
 
 #### Scenario: New mosaic saved
-- **WHEN** the visible mod sends `userCatalog.save` with a valid new draft and the user presses "Save"
+- **WHEN** the visible mod sends `userCatalog.save` with `{ "kind": "mosaic", content }`, a valid new draft, and the user presses "Save"
 - **THEN** the request resolves with a `teselarium-browser:` address, which the catalog lists as a user mosaic
 
 #### Scenario: Missing content
-- **WHEN** a mod sends `userCatalog.save` with `{ "mosaic": "teselarium-browser:///r1/a.yaml" }`
+- **WHEN** a mod sends `userCatalog.save` with `{ "kind": "mosaic", "entry": "teselarium-browser:///r1/a.yaml" }`
 - **THEN** the response has an error with code `-32602` whose message is `userCatalog.save: "content" must be a non-empty string`
 
 #### Scenario: New collection saved
-- **WHEN** the visible mod sends `userCatalog.save` with `{ content, "collection": null }`, a valid new collection draft, and the user presses "Save"
+- **WHEN** the visible mod sends `userCatalog.save` with `{ "kind": "collection", content }`, a valid new collection draft, and the user presses "Save"
 - **THEN** the request resolves with a `teselarium-browser:` address, which the catalog lists as a user collection
 
 ### Requirement: History and folder export requests
-`userCatalog.history` with `{ mosaic }` or `{ collection }`, a stored entry's address, SHALL show the history dialog and answer `true` once a version was restored, or `false`. `userCatalog.exportFolder` with `{ folder }` SHALL export the folder (see `user-catalog`) and answer `true` once the `.zip` was saved, or `false`. Neither SHALL need a permission. A missing or wrong param SHALL fail with `-32602`, naming the method and the param.
+`userCatalog.history` with `{ kind, entry }`, a stored entry's kind and address, SHALL show the history dialog and answer `true` once a version was restored, or `false`; it SHALL take the kinds `mosaic` and `collection`. `userCatalog.exportFolder` with `{ folder }` SHALL export the folder (see `user-catalog`) and answer `true` once the `.zip` was saved, or `false`. Neither SHALL need a permission. A missing or wrong param SHALL fail with `-32602`, naming the method and the param.
 
 #### Scenario: Unknown folder
 - **WHEN** a mod sends `userCatalog.exportFolder` with `{ "folder": "nowhere" }`
 - **THEN** the response has an error with code `-32602` whose message names `userCatalog.exportFolder` and says no stored mosaic comes from that folder
 
 #### Scenario: History of a collection
-- **WHEN** the visible mod sends `userCatalog.history` with `{ "collection": "<stored collection>" }`
+- **WHEN** the visible mod sends `userCatalog.history` with `{ "kind": "collection", "entry": "<stored collection>" }`
 - **THEN** the history dialog of that collection is shown
 
 ## ADDED Requirements

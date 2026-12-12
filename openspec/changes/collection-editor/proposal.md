@@ -14,9 +14,9 @@ This is the last of five changes (`unified-import`, `stored-media`, `stored-mods
 - The collection viewer gets "Edit" for a stored collection and "Edit a copy" for any other. Edit mode has a Form tab (title, description, the tile list with "Remove", "Move up" and "Move down", and "Add tiles…") and a YAML tab. "Add tiles…" opens the shared tile finder of `tile-explorer` in the viewer, with checkboxes to pick tiles.
 - The tile explorer lets the user select tiles and choose "New collection…", which asks for a title, or "Add to collection…", which offers the user's stored collections. Both go through the save confirmation.
 - Collections keep their versions, and the history dialog shows and restores them, as for mosaics.
-- `collections.inspect` answers the collection file's text as `content`, as `mosaics.inspect` does, so a mod can start a draft from it. New engine methods `collections.validate` and `collections.edit`. `userCatalog.save` and `userCatalog.history` take `collection`.
+- `collections.inspect` answers the collection file's text as `content`, as `mosaics.inspect` does, so a mod can start a draft from it. New engine methods `collections.validate` and `collections.edit`. `userCatalog.save` and `userCatalog.history` take the kind `collection`.
 
-Mod API: a patch bump, the next after `tile-explorer` (`0.3.5` in the roadmap's order). Two new methods, `content` in `collections.inspect`'s answer, and a new param of two requests are additions. The test API's answer to `userCatalog.save` becomes "an address or `null`", which accepts every answer it accepted before.
+Mod API: a patch bump, the next after `tile-explorer` (`0.4.4` in the roadmap's order). Two new methods, `content` in `collections.inspect`'s answer, and the kind `collection` of two requests are additions. The test API's answer to `userCatalog.save` becomes "an address or `null`", which accepts every answer it accepted before.
 
 Phones and color schemes: on a 360×740 viewport, edit mode is one column, as the mosaic viewer's is. Each tile row wraps its label and keeps its three buttons at least 32px. The tile finder's picker stacks as in the tile explorer, and the save bar stays at the bottom of the frame. The save confirmation's added and removed tiles use the theme's badges, whose contrast is checked in light and dark.
 
@@ -28,7 +28,7 @@ Phones and color schemes: on a 360×740 viewport, edit mode is one column, as th
 
 ### Modified Capabilities
 
-- `mod-engine-api`: `content` in `collections.inspect`; `collections.validate` and `collections.edit`; `userCatalog.save` and `userCatalog.history` take `collection`.
+- `mod-engine-api`: `content` in `collections.inspect`; `collections.validate` and `collections.edit`; `userCatalog.save` and `userCatalog.history` take the kind `collection`.
 - `mod-tests`: the scripted answer to `userCatalog.save` is an address or `null`.
 - `mod-api-version`: the version's next patch.
 - `default-mods`: the collection viewer's edit mode; the tile explorer's selection, "New collection…" and "Add to collection…".
@@ -40,4 +40,4 @@ Phones and color schemes: on a 360×740 viewport, edit mode is one column, as th
 - `src/lib/core/engine/`: `collections.validate`, `collections.edit`, and the `collection` param of `userCatalog.save` and `userCatalog.history`.
 - `src/main/user_catalog/`: the save confirmation and history dialog for collections.
 - `default_mods/collection_viewer/`, `default_mods/tile_explorer/`, `default_mods/ui/` (the picker mode of the tile finder, and the edit parts the mosaic viewer and collection viewer share), `default_mods/mod_api.d.ts`.
-- Docs: tile and user catalog module READMEs, the engine README, `docs/mod_plugin_spec.md`, the collection viewer's and tile explorer's docs.
+- Docs: the glossary of `docs/teselarium_spec.md` (collection draft), tile and user catalog module READMEs, the engine README, `docs/mod_plugin_spec.md`, the collection viewer's and tile explorer's docs.

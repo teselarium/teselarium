@@ -49,14 +49,14 @@ The collection viewer SHALL keep an unsaved draft in its storage slot, one per t
 - **THEN** the viewer offers "Restore draft", and restoring it shows the draft without that tile
 
 ### Requirement: Saving a collection from the viewer
-"Save", and Ctrl+S or Cmd+S in edit mode, SHALL send `userCatalog.save` with the draft's text, `collection` set to the target for a stored collection or `null` for a copy, and `copiedFrom` for a copy. For a copy, a saved address SHALL make the viewer show that collection, replacing its own sandbox with `mods.open` and `replace: true`. For a stored collection, it SHALL return to view mode, showing the saved collection. `null` SHALL keep edit mode and the draft.
+"Save", and Ctrl+S or Cmd+S in edit mode, SHALL send `userCatalog.save` with the kind `collection`, the draft's text, the target as `entry` for a stored collection, and `copiedFrom` for a copy. For a copy, a saved address SHALL make the viewer show that collection, replacing its own sandbox with `mods.open` and `replace: true`. For a stored collection, it SHALL return to view mode, showing the saved collection. `null` SHALL keep edit mode and the draft.
 
 #### Scenario: Save a copy
 - **WHEN** the user edits a copy and presses "Save", then "Save" in the confirmation
 - **THEN** the viewer shows the new stored collection in view mode
 
 ### Requirement: Collection viewer history
-For a stored collection, the collection viewer SHALL have "History…", which sends `userCatalog.history` with `collection`, and SHALL say "Unexported changes" while the collection is changed since export. After a restore, it SHALL show the collection again, inspected anew.
+For a stored collection, the collection viewer SHALL have "History…", which sends `userCatalog.history` with the kind `collection` and the target as `entry`, and SHALL say "Unexported changes" while the collection is changed since export. After a restore, it SHALL show the collection again, inspected anew.
 
 #### Scenario: Restored from the viewer
 - **WHEN** the user presses "History…", restores an earlier version and saves it
@@ -81,14 +81,14 @@ The tile explorer's cards SHALL each have a checkbox named after the tile. While
 - **THEN** the action bar says that 2 tiles are selected
 
 ### Requirement: New collection from selected tiles
-"New collection…" SHALL ask for a title in a field of the explorer, then build a new draft with that title and the selected tiles, in list order, through `collections.edit`, and send `userCatalog.save` with it and `collection` `null`. A saved address SHALL clear the selection and open the collection viewer for it.
+"New collection…" SHALL ask for a title in a field of the explorer, then build a new draft with that title and the selected tiles, in list order, through `collections.edit`, and send `userCatalog.save` with it, the kind `collection` and no `entry`. A saved address SHALL clear the selection and open the collection viewer for it.
 
 #### Scenario: Collection from three tiles
 - **WHEN** the user selects three tiles, presses "New collection…", types "Favourite laureates" and confirms, and presses "Save" in the save confirmation
 - **THEN** the collection viewer shows "Favourite laureates" with the three tiles, and the tile explorer's cards of those tiles say `In Favourite laureates`
 
 ### Requirement: Add selected tiles to a collection
-"Add to collection…" SHALL offer the user's stored collections in a native select. Choosing one SHALL read its draft with `collections.validate`, add the selected tiles it does not list through `collections.edit`, and send `userCatalog.save` with the new text and that collection. With no stored collection, the explorer SHALL say so and offer "New collection…".
+"Add to collection…" SHALL offer the user's stored collections in a native select. Choosing one SHALL read its draft with `collections.validate`, add the selected tiles it does not list through `collections.edit`, and send `userCatalog.save` with the new text, the kind `collection` and that collection as `entry`. With no stored collection, the explorer SHALL say so and offer "New collection…".
 
 #### Scenario: Two tiles added to a collection
 - **WHEN** the user selects two tiles, presses "Add to collection…", chooses "Laureates" and presses "Save" in the save confirmation
