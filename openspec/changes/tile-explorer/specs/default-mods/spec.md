@@ -131,7 +131,7 @@ The tile explorer's cases SHALL answer `catalog.list` with a catalog of fixture 
 - **THEN** the case's `requests` holds a `mods.open` with `mod` `tile_viewer`, that tile's address as `tile` and the collection's source as `from`
 
 ### Requirement: Tile viewer exports and removes user tiles
-For a stored tile, the tile viewer SHALL have "Export" and "Remove" buttons, which send `userCatalog.export` and `userCatalog.remove` with `tile` set to the tile's address. For a remote user tile it SHALL have "Remove" only, and for any other tile none of them. After a removal, it SHALL say in a `role="status"` region that the tile was removed from your catalog, and hide these buttons.
+For a stored tile, the tile viewer SHALL have "Export" and "Remove" buttons, which send `userCatalog.export` and `userCatalog.remove` with the kind `tile` and the tile's address as `entry`. For a remote user tile it SHALL have "Remove" only, and for any other tile none of them. After a removal, it SHALL say in a `role="status"` region that the tile was removed from your catalog, and hide these buttons.
 
 #### Scenario: Removed from the viewer
 - **WHEN** the viewer shows a stored tile and the user presses "Remove" and confirms

@@ -2,10 +2,12 @@
 
 ## 1. `tiles.inspect`
 
-- [ ] 1.1 Add `tiles.inspect` to `src/lib/core/engine/tiles_methods.ts`, loading each batch with the tile loader's limit of 6 and resolving metadata paths as for given tiles, and verify with unit tests "Two tiles", "Missing tile" and "Tile without a title"
-- [ ] 1.2 Check the `open` permission per remote tile origin and the params, and verify with unit tests "Tile on a site not allowed" and "Too many tiles"
-- [ ] 1.3 Type `tiles.inspect` in `default_mods/mod_api.d.ts`, set `MOD_API_VERSION` to the next free patch (`0.3.4` in the roadmap's order), add its surface guard entry and version note, and verify `npm run build` passes the type test and the guard
-- [ ] 1.4 Document `tiles.inspect` in the engine README and `docs/mod_plugin_spec.md`, and verify the documented answer matches `mod_api.d.ts`
+- [ ] 1.1 Add a case table of tile sources, titles and labels for the label rule, used by the engine's and the default mods' unit tests, and verify both suites read it
+- [ ] 1.2 Add `tiles.inspect` to `src/lib/core/engine/tiles_methods.ts`, loading each batch with the tile loader's limit of 6 and resolving metadata paths as for given tiles, and verify with unit tests "Two tiles", "Missing tile" and "Tile without a title"
+- [ ] 1.3 Check the `open` permission per remote tile origin and the params, and verify with unit tests "Tile on a site not allowed" and "Too many tiles"
+- [ ] 1.4 Type `tiles.inspect` in `default_mods/mod_api.d.ts`, set `MOD_API_VERSION` to the next free patch (`0.4.3` in the roadmap's order), add its surface guard entry and version note, and verify `npm run build` passes the type test and the guard
+- [ ] 1.5 Add "label" (of a tile) to the glossary of `docs/teselarium_spec.md`, and verify it states the rule of "Labels of inspected tiles"
+- [ ] 1.6 Document `tiles.inspect` in the engine README and `docs/mod_plugin_spec.md`, and verify the documented answer matches `mod_api.d.ts`
 
 ## 2. The shared tile finder
 
@@ -23,8 +25,9 @@
 
 ## 4. Tile viewer
 
-- [ ] 4.1 Add "Export" and "Remove" for user tiles to `default_mods/tile_viewer/`, reading the tile's entry from `catalog.list`, with cases for a stored, a remote user and an instance tile, and verify the cases pass
-- [ ] 4.2 Update `docs/modules/tiles/viewer/README.md`, and verify it describes the new buttons
+- [ ] 4.1 Move the tile viewer's heading rule to `default_mods/ui/tile_label.ts`, checked against the shared case table, and verify the tile viewer's cases still pass
+- [ ] 4.2 Add "Export" and "Remove" for user tiles to `default_mods/tile_viewer/` with the shared user entry section, reading the tile's entry from `catalog.list`, with cases for a stored, a remote user and an instance tile, and verify the cases pass
+- [ ] 4.3 Update `docs/modules/tiles/viewer/README.md`, and verify it describes the new buttons
 
 ## 5. Sidebar and Settings
 

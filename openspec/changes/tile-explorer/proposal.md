@@ -18,7 +18,7 @@ This is the fourth of five changes (`unified-import`, `stored-media`, `stored-mo
 - The sidebar's "Tiles" item opens the tile explorer, with a tile icon. The collection explorer moves to a new "Collections" item, with the collection icon, after "Tiles".
 - The tile list, its search and its filters are a shared interface part of the default mods, so the collection editor can reuse them.
 
-Mod API: a patch bump, the next after `stored-mods` (`0.3.4` in the roadmap's order). `tiles.inspect` is a new method. Existing methods and keys are unchanged.
+Mod API: a patch bump, the next after `stored-mods` (`0.4.3` in the roadmap's order). `tiles.inspect` is a new method. Existing methods and keys are unchanged.
 
 Phones and color schemes: on a 360×740 viewport the search field and filters stack above the list, the cards take the full width, and nothing scrolls sideways. The explorer uses the theme's tokens and the shared parts' badges, whose contrast is checked in light and dark. The new tile icon is drawn in the item's text color in both schemes.
 
@@ -42,4 +42,4 @@ None. The tile explorer is a default mod, specified with the others in `default-
 - `src/lib/core/engine/tiles_methods.ts`: `tiles.inspect`, with the tile loader's concurrency limit.
 - `src/main/`: the section registry, `catalog_icons.ts` (tile icon), `default_mods.ts`.
 - `e2e/`: sidebar and explorer tests that name Tiles.
-- Docs: `docs/modules/tiles/` (explorer), the engine README, `docs/mod_plugin_spec.md`, `default_mods/README.md`.
+- Docs: the glossary of `docs/teselarium_spec.md` (a tile's label), `docs/modules/tiles/` (explorer), the engine README, `docs/mod_plugin_spec.md`, `default_mods/README.md`.

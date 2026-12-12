@@ -29,6 +29,14 @@ The explorer builds its list of addresses from the collection indexes and `catal
 
 *Alternative:* mount the explorer with all tiles as its context. Rejected: the mount context is for the tiles a mod works on, it is validated against a tile type, and it would wait for every tile before the mod starts.
 
+### One rule for a tile's label
+
+A tile's label, its `title` when it is a non-empty string and the decoded file name of its source otherwise, is today worked out by the tile viewer for its heading. It becomes one function in `default_mods/ui/tile_label.ts`, which the tile viewer imports, and which the engine's `tiles.inspect` mirrors: the engine cannot import from `default_mods/`, so a shared case table of sources, titles and labels, used by the engine's unit tests and by `ui/*.test.ts`, keeps both sides answering the same label. The explorer's cards and the editor's rows show the `label` that `tiles.inspect` answers, and compute nothing.
+
+### The tile viewer's user entry buttons
+
+The tile viewer's "Export" and "Remove" use the shared user entry section that `unified-import` moved to `default_mods/ui/`, with the kind `tile`.
+
 ### Membership from the indexes
 
 The explorer reads which collections list a tile from the same collection indexes it used to build its list. Nothing is stored, as `unified-import` decided. A tile listed by `url` in one collection and by `path` in another is the same tile when both resolve to the same address.
