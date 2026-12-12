@@ -2,6 +2,21 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Engine API object in the frame
+The engine API object given to `mount` SHALL have `request(method, params)`, `on(event, handler)` and `assetUrl(path)` (see "Asset URLs"). `request` SHALL return a promise that resolves with the response's `result`, or rejects with an error whose message is the response's error message and whose `code` is its error code. `on` SHALL call the handler with the event's `params` each time the event arrives, in registration order.
+
+#### Scenario: Request resolves with the result
+- **WHEN** a mod stores `"kallocain"` under key `selected` and then calls `engine.request("storage.get", { key: "selected" })`
+- **THEN** the promise resolves with `"kallocain"`
+
+#### Scenario: Request rejects with the error
+- **WHEN** a mod calls `engine.request("tiles.delete", {})`
+- **THEN** the promise rejects with an error whose `code` is `-32601` and whose message names `tiles.delete`
+
+#### Scenario: Several handlers for one event
+- **WHEN** a mod registers two handlers for `tiles.changed` and the engine pushes it
+- **THEN** both handlers are called once with the event's params, in the order they were registered
+
 ### Requirement: Read the catalog
 `catalog.list` SHALL answer the catalog (see `catalog`) as `{ mods, collections, tiles, mosaics }`, each a list in catalog order. Each mod, collection and tile entry SHALL be `{ source, listedBy, place, provenance }`, where `source` is the resolved address of its file. Each mosaic entry SHALL be `{ source, listedBy, place, defaultOf, provenance }`, where `defaultOf` is `{ source, title }` of the mod whose default mosaic it is, or `null`. `listedBy` and `place` are as "Who listed an entry and where it lives" in `catalog` says. `provenance` is `null` unless `listedBy` is `"user"` (see "Provenance in the catalog"). Params SHALL be ignored.
 
@@ -26,37 +41,45 @@
 - **THEN** the result's `mods` ends with that mod, with a `teselarium-browser:` `source`, `listedBy` `"user"`, `place` `"browser"` and the provenance of that import
 
 ### Requirement: User catalog request params
-`userCatalog.import` SHALL ignore its params. `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` SHALL need exactly one of `mod`, `mosaic`, `collection` or `tile` as a non-empty string. `userCatalog.add` SHALL take at most one optional `mod`, `mosaic`, `collection` or `tile` string that fills the dialog's field. Each SHALL be resolved against the app's address as a reference of its kind, a tile as a tile location. Any other params, or two of them, SHALL fail with `-32602`, naming the method and the param.
+`userCatalog.import` SHALL ignore its params. `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` SHALL need `kind`, the entry's kind, and `entry`, a non-empty string. `userCatalog.add` SHALL take an optional `kind` and an optional `entry` that fills the dialog's field. `kind` SHALL be `"mod"`, `"mosaic"`, `"collection"` or `"tile"` where the method takes it: `update`, `export`, `remove` and `add` take all four. `entry` SHALL be resolved against the app's address as a reference of its kind, a mod as a mod reference and a tile as a tile location. A missing or wrong param, or a kind the method does not take, SHALL fail with `-32602`, naming the method and the param.
 
 #### Scenario: Missing mosaic
 - **WHEN** a mod sends `userCatalog.export` with no params
-- **THEN** the response has an error with code `-32602` whose message is `userCatalog.export: one of "mod", "mosaic", "collection" or "tile" must be a non-empty string`
+- **THEN** the response has an error with code `-32602` whose message is `userCatalog.export: "kind" must be one of "mod", "mosaic", "collection" or "tile"`
 
 #### Scenario: Add with a suggested address
-- **WHEN** the visible mod sends `userCatalog.add` with `{ "mosaic": "https://mosaics.example.net/maps/laureates.yml" }`
+- **WHEN** the visible mod sends `userCatalog.add` with `{ "kind": "mosaic", "entry": "https://mosaics.example.net/maps/laureates.yml" }`
 - **THEN** the "Add by URL" dialog opens with that address in its field, and nothing is added until the user presses "Add"
 
 #### Scenario: Two kinds at once
-- **WHEN** a mod sends `userCatalog.remove` with `{ "mosaic": "teselarium-browser:///r1/a.yaml", "tile": "teselarium-browser:///r1/a.md" }`
-- **THEN** the response has an error with code `-32602` whose message names `userCatalog.remove` and says that only one of `mod`, `mosaic`, `collection` or `tile` can be given
+- **WHEN** a mod sends `userCatalog.remove` with `{ "kind": "mosaic", "entry": "teselarium-browser:///r1/a.yaml", "tile": "teselarium-browser:///r1/a.md" }`
+- **THEN** the response has an error with code `-32602` whose message names `userCatalog.remove` and the unknown param `tile`
 
 #### Scenario: Collection removed by address
-- **WHEN** the visible mod sends `userCatalog.remove` with `{ "collection": "./tiles/laureates" }` while the user catalog holds that collection, added by URL
+- **WHEN** the visible mod sends `userCatalog.remove` with `{ "kind": "collection", "entry": "./tiles/laureates" }` while the user catalog holds that collection, added by URL
 - **THEN** the reference is resolved to the `collection.yaml` of that folder, and the confirmation names the collection
 
+#### Scenario: Kind a method does not take
+- **WHEN** a mod sends `userCatalog.history` with `{ "kind": "tile", "entry": "teselarium-browser:///r1/a.md" }`
+- **THEN** the response has an error with code `-32602` whose message names `userCatalog.history` and says that it takes the kind `mosaic`
+
 #### Scenario: Mod removed by folder
-- **WHEN** the visible mod sends `userCatalog.remove` with `{ "mod": "https://mods.example.net/clock" }` while the user catalog holds that mod, added by URL
+- **WHEN** the visible mod sends `userCatalog.remove` with `{ "kind": "mod", "entry": "https://mods.example.net/clock" }` while the user catalog holds that mod, added by URL
 - **THEN** the reference is resolved to the `mod_conf.yaml` of that folder, and the confirmation names the mod
 
 ## ADDED Requirements
 
-### Requirement: Assets in the mount context
-The mount context's `mod` SHALL have `assets`, a mapping from the path of each delivered asset inside a stored mod's folder, without `./`, to the frame's `blob:` URL for it (see "Assets of a stored mod" in `mod-sandbox`). For a mod that is not stored, `assets` SHALL be an empty mapping.
+### Requirement: Asset URLs
+`engine.assetUrl(path)` SHALL answer, at once and without a request, the URL a mod loads its asset `path` from, a path relative to its mod file. For a stored mod it SHALL be the frame's `blob:` URL of that asset (see "Assets of a stored mod" in `mod-sandbox`); for any other mod, the absolute address `path` resolves to against the mod's source. A stored mod's path that names no delivered asset SHALL throw an error that names the path and the mod.
 
 #### Scenario: Stored mod with an icon
-- **WHEN** a stored mod with `icon.svg` and `fonts/title.woff2` in its folder is mounted
-- **THEN** its `context.mod.assets` has the keys `icon.svg` and `fonts/title.woff2`, each a `blob:` URL
+- **WHEN** a stored mod with `icon.svg` in its folder calls `engine.assetUrl("./icon.svg")`
+- **THEN** the answer is a `blob:` URL that shows the stored icon
 
 #### Scenario: Mod from a site
-- **WHEN** a mod served from `https://mods.example.net/clock/` is mounted
-- **THEN** its `context.mod.assets` is `{}`
+- **WHEN** the mod at `https://mods.example.net/clock/mod_conf.yaml` calls `engine.assetUrl("./icon.svg")`
+- **THEN** the answer is `https://mods.example.net/clock/icon.svg`
+
+#### Scenario: Missing asset
+- **WHEN** a stored mod calls `engine.assetUrl("./missing.png")`, which its folder does not hold
+- **THEN** the call throws an error that names `./missing.png` and the mod

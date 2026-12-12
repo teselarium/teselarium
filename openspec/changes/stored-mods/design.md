@@ -33,15 +33,21 @@ The archive of this change depends on `unified-import` being archived first, sin
 
 The reference walk follows, relative to the mod file: `entrypoint`, `test_path`, `type_path`, the `files` of libraries without `npm`, and `default_mosaic`. A default mosaic is imported as a mosaic entry and walked in turn. The walk also takes every picked image, media, font and stylesheet under the mod's folder as assets, since a mod's code names its assets at run time and no file says which. These files are stored at the mod's root and belong to the mod: they are not entries, the mod's row counts them, and removing or updating the mod removes or replaces them. Text files (`.js`, `.css`, `.json`, `.md`, `.yaml`) are stored as text records, and the rest as media records.
 
-### Assets through `context.mod.assets`
+### Assets through `engine.assetUrl`
 
-Stored media in tiles work by replacing addresses in data the app gives the mod. A mod's assets are named by its code, for example `new URL("./icon.svg", context.mod.source)`, after mount, so they cannot be replaced. The frame loader receives the assets' bytes with the mount message, makes the `blob:` URLs, and adds `assets`, a path-to-URL mapping, to `context.mod`. The mod guide shows the pattern that works wherever a mod is served:
+Stored media in tiles work by replacing addresses in data the app gives the mod. A mod's assets are named by its code at run time, for example `new URL("./icon.svg", context.mod.source)`, so they cannot be replaced. The frame loader receives a stored mod's assets with the mount message, makes their `blob:` URLs, and adds `assetUrl(path)` to the engine object: the `blob:` URL for a stored mod, the address resolved against `context.mod.source` for any other. It answers at once, since everything it needs is in the frame. The mod guide teaches only this way:
 
 ```js
-const icon = context.mod.assets["icon.svg"] ?? new URL("./icon.svg", context.mod.source).href;
+const icon = engine.assetUrl("./icon.svg");
 ```
 
-*Alternative:* a request, `mods.asset`, answering one URL at a time. Rejected for now: assets are few and small, and an async call per image complicates every mod. The same 25 MB per file limit as stored media applies.
+*Alternative:* a mount context mapping, `context.mod.assets`, from path to URL. Rejected: it is empty for mods from a site, so every mod would need a fallback (`assets[path] ?? new URL(...)`), two ways for one thing. `engine.assetUrl` is the engine object's first function that is not a request or an event; it is local, so it needs no channel message.
+
+*Alternative:* a request, `mods.asset`, answering one URL at a time. Rejected: an async call per image complicates every mod, and the frame already holds the answer. The same 25 MB per file limit as stored media applies.
+
+### Modules
+
+A mod's files are found by `src/lib/user_catalog/mod_files.ts` (the files its mod file refers to, its assets, and the other files of its folder), which `reference_walk.ts` calls for each picked mod file. The kinds of mod assets live with the media kinds in `src/lib/files/`. The mod viewer's provenance and buttons use the shared user entry section that `unified-import` moved to `default_mods/ui/`.
 
 ### Default mosaics of user mods
 
@@ -50,7 +56,7 @@ The catalog collects default mosaics from the catalog's mods. User mods are cata
 ## Risks / Trade-offs
 
 - [A stored mod updated with new code keeps the decisions remembered for its address] → It is the same risk as a site that changes its mod's code. The decisions are by host and category, and the consent dialog asks for each new permission declared.
-- [Mods written with `context.mod.source` for assets show no assets when stored] → The mod guide documents `context.mod.assets`. The default and sample mods use it where they load assets.
+- [Mods written with `context.mod.source` for assets show no assets when stored] → The mod guide teaches `engine.assetUrl`. No default or sample mod loads assets from `context.mod.source` today.
 - [An entrypoint that imports other modules by relative path fails as a stored mod] → It fails the same way for every mod today, since the code runs from a `blob:` URL. The guide's "Bundling a mod" already asks for one self-contained file.
 - [Importing a mod imports code the user did not read] → It runs in the same sandbox as any remote mod, with only the permissions the user allows.
 

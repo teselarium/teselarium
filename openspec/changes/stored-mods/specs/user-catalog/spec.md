@@ -120,7 +120,7 @@ The review SHALL list one row per picked mod, per picked mosaic, per picked coll
 - **THEN** the catalog's mods end with it, listed by the user and remote, and its entrypoint is not requested
 
 ### Requirement: Update one entry
-`userCatalog.update` with `{ mod }`, `{ mosaic }`, `{ collection }` or `{ tile }`, the address of a stored entry of that kind, SHALL show a dialog with "Choose file…" and a drop zone, and, for a mod, "Choose folder…". The picked file SHALL be reviewed as that entry's update, whatever its name, as "Changed", "Unchanged" or "Not a …" for the entry's kind. "Update" SHALL replace the entry's file at the same address, with a mod's files, and record the update time. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.update` with `{ kind, entry }`, the kind and address of a stored entry, SHALL show a dialog with "Choose file…" and a drop zone, and, for a mod, "Choose folder…". The picked file SHALL be reviewed as that entry's update, whatever its name, as "Changed", "Unchanged" or "Not a …" for the entry's kind. "Update" SHALL replace the entry's file at the same address, with a mod's files, and record the update time. An `entry` that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Update from a file
 - **WHEN** the visible mod sends `userCatalog.update` for a stored mosaic and the user picks `nobel_map (2).yaml`, whose content differs
@@ -131,34 +131,34 @@ The review SHALL list one row per picked mod, per picked mosaic, per picked coll
 - **THEN** the response has an error with code `-32602` whose message says that the mosaic is not stored in this browser
 
 #### Scenario: Update a collection's file
-- **WHEN** the visible mod sends `userCatalog.update` with `{ collection }` for a stored collection and the user picks a collection file whose tile list differs
+- **WHEN** the visible mod sends `userCatalog.update` with the kind `collection` for a stored collection and the user picks a collection file whose tile list differs
 - **THEN** the review lists it as "Changed", and "Update" replaces only the collection's file, not its tiles
 
 #### Scenario: Update a mod from its folder
-- **WHEN** the visible mod sends `userCatalog.update` with `{ mod }` for a stored mod and the user picks its folder, whose `main.js` changed
+- **WHEN** the visible mod sends `userCatalog.update` with the kind `mod` for a stored mod and the user picks its folder, whose `main.js` changed
 - **THEN** the review lists the mod as "Changed", and "Update" replaces its stored files at the same addresses
 
 ### Requirement: Export an entry
-`userCatalog.export` with `{ mosaic }` or `{ tile }`, the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. A stored tile that refers to stored media SHALL instead be saved as `<name>.zip`, holding the tile and its stored media at their paths relative to the tile. `userCatalog.export` with `{ mod }` SHALL save `<folder>.zip`, holding the mod's file and its stored files at their paths relative to the mod's folder. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.export` with `{ kind, entry }`, the kind `mosaic` or `tile` and the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. A stored tile that refers to stored media SHALL instead be saved as `<name>.zip`, holding the tile and its stored media at their paths relative to the tile. `userCatalog.export` with the kind `mod` SHALL save `<folder>.zip`, holding the mod's file and its stored files at their paths relative to the mod's folder. An `entry` that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Exported
 - **WHEN** the visible mod sends `userCatalog.export` for the entry imported from `my-mosaics/maps/nobel_map.yaml`, and the user presses Save
 - **THEN** the browser downloads `nobel_map.yaml` with exactly the stored text, and the request resolves with `true`
 
 #### Scenario: Tile exported
-- **WHEN** the visible mod sends `userCatalog.export` with `{ tile }` for a stored tile imported as `tiles/han_kang.md`, with no stored media, and the user presses Save
+- **WHEN** the visible mod sends `userCatalog.export` with the kind `tile` for a stored tile imported as `tiles/han_kang.md`, with no stored media, and the user presses Save
 - **THEN** the browser downloads `han_kang.md` with exactly the stored text
 
 #### Scenario: Tile with a cover exported
-- **WHEN** the visible mod sends `userCatalog.export` with `{ tile }` for the stored tile `tiles/han_kang.md`, whose `cover` is `./covers/han_kang.jpg`, stored, and the user presses Save
+- **WHEN** the visible mod sends `userCatalog.export` with the kind `tile` for the stored tile `tiles/han_kang.md`, whose `cover` is `./covers/han_kang.jpg`, stored, and the user presses Save
 - **THEN** the browser downloads `han_kang.zip` holding `han_kang.md` and `covers/han_kang.jpg`
 
 #### Scenario: Mod exported
-- **WHEN** the visible mod sends `userCatalog.export` with `{ mod }` for the stored mod `my_mod/mod_conf.yaml` with `main.js` and `icon.svg`, and the user presses Save
+- **WHEN** the visible mod sends `userCatalog.export` with the kind `mod` for the stored mod `my_mod/mod_conf.yaml` with `main.js` and `icon.svg`, and the user presses Save
 - **THEN** the browser downloads `my_mod.zip` holding `mod_conf.yaml`, `main.js` and `icon.svg`
 
 ### Requirement: Remove an entry
-`userCatalog.remove` with `{ mod }`, `{ mosaic }`, `{ collection }` or `{ tile }`, the address of a user entry of that kind, SHALL show a confirmation that names the entry's title or file name and says whether its file is deleted from this browser. Confirming SHALL remove the entry and, for a stored one, its file, and for a stored mod, the files it brought. An address that is not a user entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.remove` with `{ kind, entry }`, the kind and address of a user entry, SHALL show a confirmation that names the entry's title or file name and says whether its file is deleted from this browser. Confirming SHALL remove the entry and, for a stored one, its file, and for a stored mod, the files it brought. An `entry` that is not a user entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Stored entry removed
 - **WHEN** the visible mod sends `userCatalog.remove` for a stored mosaic and the user confirms

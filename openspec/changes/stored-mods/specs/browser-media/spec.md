@@ -20,7 +20,7 @@ A stored mod's assets SHALL be the files of its folder and below that are stored
 
 #### Scenario: Font of a mod
 - **WHEN** the user imports the folder `my_mod` with `fonts/title.woff2`
-- **THEN** it is stored as an asset of type `font/woff2`, and `context.mod.assets["fonts/title.woff2"]` is a `blob:` URL in that mod's frame
+- **THEN** it is stored as an asset of type `font/woff2`, and `engine.assetUrl("./fonts/title.woff2")` answers a `blob:` URL in that mod's frame
 
 #### Scenario: Font next to a tile
 - **WHEN** a picked loose tile's metadata has `font: "./title.woff2"`, and `title.woff2` is picked outside any mod's folder

@@ -25,7 +25,7 @@ Each card of the mod explorer SHALL show the place badge and the `Added by you` 
 - **THEN** the badge's text has a contrast of at least 4.5:1 with its fill in each scheme
 
 ### Requirement: Mod viewer updates, exports and removes user mods
-For a stored mod, the mod viewer SHALL have "Update from folder…", "Export" and "Remove" buttons, which send `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` with `mod` set to the target's source, and SHALL say its folder and when it was added and updated. For a remote user mod it SHALL have "Remove" only, and for any other mod none of them.
+For a stored mod, the mod viewer SHALL have "Update from folder…", "Export" and "Remove" buttons, which send `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` with the kind `mod` and the target's source as `entry`, and SHALL say its folder and when it was added and updated. For a remote user mod it SHALL have "Remove" only, and for any other mod none of them.
 
 #### Scenario: Instance mod
 - **WHEN** the viewer shows a mod of the instance catalog
