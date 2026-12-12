@@ -29,6 +29,7 @@ rules:
     - Follow `docs/code_conventions.md`, "OpenSpec changes", "Specs".
   tasks:
     - Follow `docs/code_conventions.md`, "OpenSpec changes", "Tasks".
+skillsScope: project
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
