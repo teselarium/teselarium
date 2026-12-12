@@ -50,7 +50,7 @@ A record of the `files` store is `{ address, text }` or `{ address, bytes, type 
 
 ### Import and lifecycle
 
-The review collects, for each tile it plans, the relative metadata strings and body media addresses, with the same rules as the engine's resolution. Those that name picked media files join the tile's plan. On removal and update, the plan lists the stored tiles of the same root and keeps every media file another stored tile still refers to. Media are not versioned: a replaced image is gone, and the history keeps only texts.
+A new module, `src/lib/user_catalog/media_references.ts`, finds a tile's relative media references, in its metadata and its body, with the same rules as the engine's resolution, and is used by both the review and the engine's delivery, so the two never disagree. The review collects, for each tile it plans, the relative metadata strings and body media addresses, with the same rules as the engine's resolution. Those that name picked media files join the tile's plan. On removal and update, the plan lists the stored tiles of the same root and keeps every media file another stored tile still refers to. Media are not versioned: a replaced image is gone, and the history keeps only texts.
 
 ### Media and the media switch
 

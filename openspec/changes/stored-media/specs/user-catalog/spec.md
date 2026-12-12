@@ -18,18 +18,18 @@
 - **THEN** the review lists `a.md` with 1 media file, and says that no file was ignored
 
 ### Requirement: Export an entry
-`userCatalog.export` with `{ mosaic }` or `{ tile }`, the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. A stored tile that refers to stored media SHALL instead be saved as `<name>.zip`, holding the tile and its stored media at their paths relative to the tile. An address that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
+`userCatalog.export` with `{ kind, entry }`, the kind `mosaic` or `tile` and the address of a stored entry of that kind, SHALL show the save dialog of `files.save` for a file named after the entry's provenance file name, with exactly the stored text, of type `application/yaml` for a mosaic and `text/markdown` for a tile. A stored tile that refers to stored media SHALL instead be saved as `<name>.zip`, holding the tile and its stored media at their paths relative to the tile. An `entry` that is not a stored entry of that kind SHALL be refused with error code `-32602` and no dialog.
 
 #### Scenario: Exported
 - **WHEN** the visible mod sends `userCatalog.export` for the entry imported from `my-mosaics/maps/nobel_map.yaml`, and the user presses Save
 - **THEN** the browser downloads `nobel_map.yaml` with exactly the stored text, and the request resolves with `true`
 
 #### Scenario: Tile exported
-- **WHEN** the visible mod sends `userCatalog.export` with `{ tile }` for a stored tile imported as `tiles/han_kang.md`, with no stored media, and the user presses Save
+- **WHEN** the visible mod sends `userCatalog.export` with the kind `tile` for a stored tile imported as `tiles/han_kang.md`, with no stored media, and the user presses Save
 - **THEN** the browser downloads `han_kang.md` with exactly the stored text
 
 #### Scenario: Tile with a cover exported
-- **WHEN** the visible mod sends `userCatalog.export` with `{ tile }` for the stored tile `tiles/han_kang.md`, whose `cover` is `./covers/han_kang.jpg`, stored, and the user presses Save
+- **WHEN** the visible mod sends `userCatalog.export` with the kind `tile` for the stored tile `tiles/han_kang.md`, whose `cover` is `./covers/han_kang.jpg`, stored, and the user presses Save
 - **THEN** the browser downloads `han_kang.zip` holding `han_kang.md` and `covers/han_kang.jpg`
 
 ## ADDED Requirements

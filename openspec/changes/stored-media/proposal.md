@@ -17,7 +17,7 @@ This is the second of five changes (`unified-import`, `stored-media`, `stored-mo
 - Removing a tile also removes its stored media files that no other stored tile refers to. Exporting a collection puts its stored media in the `.zip`. Exporting a tile with stored media downloads a `.zip` of the tile and its media.
 - The tile viewer shows thumbnails of stored images and names stored media by their file name.
 
-Mod API: a patch bump, the next after `unified-import` (`0.3.2` in the roadmap's order). Tiles get the new `media` key, and stored tiles' metadata and bodies hold `blob:` URLs where they held `teselarium-browser:` addresses that no mod could load. Mods that read other metadata keep working.
+Mod API: a patch bump, the next after `unified-import` (`0.4.1` in the roadmap's order). Tiles get the new `media` key, and stored tiles' metadata and bodies hold `blob:` URLs where they held `teselarium-browser:` addresses that no mod could load. Mods that read other metadata keep working.
 
 Phones and color schemes: the review's media counts and warnings wrap within the phone layout of `user-catalog`'s dialogs. The tile viewer's thumbnails keep their size rules. No new color is added.
 
@@ -43,4 +43,4 @@ Phones and color schemes: the review's media counts and warnings wrap within the
 - `src/lib/core/tile_bodies/`: the finishing pass keeps `teselarium-browser:` media addresses.
 - `src/lib/core/engine/` and `src/lib/core/sandbox/`: the media bundle sent with the mount context, the `tiles.changed` event and `tiles.renderBody`; `sandbox_loader.js` makes the `blob:` URLs and replaces the addresses.
 - `default_mods/mod_api.d.ts`, `default_mods/tile_viewer/`.
-- Docs: storage, user catalog, engine, sandbox and tile bodies READMEs, `docs/mod_plugin_spec.md`.
+- Docs: the glossary of `docs/teselarium_spec.md` (stored media), storage, user catalog, engine, sandbox and tile bodies READMEs, `docs/mod_plugin_spec.md`.
