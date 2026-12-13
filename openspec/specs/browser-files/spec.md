@@ -47,7 +47,7 @@ The app SHALL ask the browser to keep its storage persistently (`navigator.stora
 - **THEN** the mosaic is stored and listed, and Settings says the browser may clear it when space runs low
 
 ### Requirement: Storage that cannot be used
-When the browser files store cannot be opened, for example in a private window that refuses IndexedDB, the app SHALL still start. Importing SHALL fail with an error in the import dialog that says the browser does not let the app store files, and the catalog SHALL list no stored mosaic.
+When the browser files store cannot be opened, for example in a private window that refuses IndexedDB, the app SHALL still start. Importing SHALL fail with an error in the import dialog that says the browser does not let the app store files, and the catalog SHALL list no stored entry of any kind.
 
 #### Scenario: Store refused
 - **WHEN** opening the store fails and the user starts an import
