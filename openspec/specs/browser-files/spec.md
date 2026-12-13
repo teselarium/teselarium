@@ -52,3 +52,14 @@ When the browser files store cannot be opened, for example in a private window t
 #### Scenario: Store refused
 - **WHEN** opening the store fails and the user starts an import
 - **THEN** the import dialog shows an error saying that this browser does not let the app store files, and nothing is stored
+
+### Requirement: Binary stored files
+The store SHALL keep a stored media file as its bytes with its media type, at a `teselarium-browser:` address like any stored file. Reading such an address as text SHALL fail with an error that names the address and says it is a media file.
+
+#### Scenario: Image stored next to its tile
+- **WHEN** the user imports the folder `laureates` holding `tiles/a.md`, which refers to `./cover.png`
+- **THEN** the store holds `teselarium-browser:///<root>/tiles/cover.png` with the image's bytes and the type `image/png`
+
+#### Scenario: Read as text
+- **WHEN** the app reads `teselarium-browser:///<root>/tiles/cover.png` as a tile
+- **THEN** it fails with an error that names the address and says it is a media file
