@@ -29,7 +29,7 @@ Messages on the channel SHALL be JSON-RPC 2.0 objects. A request SHALL have `jso
 - **THEN** the message has `"jsonrpc": "2.0"`, `"method": "tiles.changed"`, `params` and no `id`
 
 ### Requirement: Engine API object in the frame
-The engine API object given to `mount` SHALL have `request(method, params)` and `on(event, handler)`. `request` SHALL return a promise that resolves with the response's `result`, or rejects with an error whose message is the response's error message and whose `code` is its error code. `on` SHALL call the handler with the event's `params` each time the event arrives, in registration order.
+The engine API object given to `mount` SHALL have `request(method, params)`, `on(event, handler)` and `assetUrl(path)` (see "Asset URLs"). `request` SHALL return a promise that resolves with the response's `result`, or rejects with an error whose message is the response's error message and whose `code` is its error code. `on` SHALL call the handler with the event's `params` each time the event arrives, in registration order.
 
 #### Scenario: Request resolves with the result
 - **WHEN** a mod stores `"kallocain"` under key `selected` and then calls `engine.request("storage.get", { key: "selected" })`
@@ -631,6 +631,10 @@ A `mosaics.open` request whose `mosaic` is not a non-empty string, whose `params
 - **WHEN** the user imported the folder `laureates` with its `collection.yaml` and two tiles, and a mod sends `catalog.list`
 - **THEN** the result's `collections` ends with the collection and its `tiles` holds the two tiles, each with a `teselarium-browser:` `source`, `listedBy` `"user"`, `place` `"browser"` and the provenance of that import
 
+#### Scenario: Stored user mod
+- **WHEN** the user imported the folder `my_mod` with its `mod_conf.yaml`, and a mod sends `catalog.list`
+- **THEN** the result's `mods` ends with that mod, with a `teselarium-browser:` `source`, `listedBy` `"user"`, `place` `"browser"` and the provenance of that import
+
 ### Requirement: Reading the catalog needs no permission
 Any mod, visible or hidden, SHALL be answered `catalog.list` without any permission. Answering it SHALL request no file while "List the default mosaics of mods" is off, and only the catalog mods' mod files while it is on: no entrypoint, library, collection or mosaic file.
 
@@ -681,11 +685,11 @@ The engine SHALL answer `userCatalog.import`, `userCatalog.update`, `userCatalog
 - **THEN** the import dialog was shown, and the request resolves with `false`
 
 ### Requirement: User catalog request params
-`userCatalog.import` SHALL ignore its params. `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` SHALL need `kind`, the entry's kind, and `entry`, a non-empty string. `userCatalog.add` SHALL take an optional `kind` and an optional `entry` that fills the dialog's field. `entry` SHALL be resolved against the app's address as a reference of its kind, a tile as a tile location. A missing or wrong param, or a kind the method does not take, SHALL fail with `-32602`, naming the method and the param.
+`userCatalog.import` SHALL ignore its params. `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` SHALL need `kind`, the entry's kind, and `entry`, a non-empty string. `userCatalog.add` SHALL take an optional `kind` and an optional `entry` that fills the dialog's field. `kind` SHALL be `"mod"`, `"mosaic"`, `"collection"` or `"tile"` where the method takes it: `update`, `export`, `remove` and `add` take all four. `entry` SHALL be resolved against the app's address as a reference of its kind, a mod as a mod reference and a tile as a tile location. A missing or wrong param, or a kind the method does not take, SHALL fail with `-32602`, naming the method and the param.
 
 #### Scenario: Missing mosaic
 - **WHEN** a mod sends `userCatalog.export` with no params
-- **THEN** the response has an error with code `-32602` whose message is `userCatalog.export: "kind" must be one of "mosaic", "collection" or "tile"`
+- **THEN** the response has an error with code `-32602` whose message is `userCatalog.export: "kind" must be one of "mod", "mosaic", "collection" or "tile"`
 
 #### Scenario: Add with a suggested address
 - **WHEN** the visible mod sends `userCatalog.add` with `{ "kind": "mosaic", "entry": "https://mosaics.example.net/maps/laureates.yml" }`
@@ -702,6 +706,10 @@ The engine SHALL answer `userCatalog.import`, `userCatalog.update`, `userCatalog
 #### Scenario: Kind a method does not take
 - **WHEN** a mod sends `userCatalog.history` with `{ "kind": "tile", "entry": "teselarium-browser:///r1/a.md" }`
 - **THEN** the response has an error with code `-32602` whose message names `userCatalog.history` and says that it takes the kind `mosaic`
+
+#### Scenario: Mod removed by folder
+- **WHEN** the visible mod sends `userCatalog.remove` with `{ "kind": "mod", "entry": "https://mods.example.net/clock" }` while the user catalog holds that mod, added by URL
+- **THEN** the reference is resolved to the `mod_conf.yaml` of that folder, and the confirmation names the mod
 
 ### Requirement: Validate a mosaic draft
 `mosaics.validate` with `{ content, mosaic? }` SHALL validate `content`, the text of a mosaic file, as `mosaic-editing` says, with relative references resolved against `mosaic`, the address it will be saved at. It SHALL need the requester's `open` permission for the origins of the mod and the collection, as `mods.inspect` and `collections.inspect` do, and SHALL ask the user nothing. `content` SHALL be a non-empty string, otherwise `-32602`.
@@ -771,3 +779,18 @@ The tiles the engine gives a mod SHALL have the `media` key, and their stored me
 #### Scenario: Tiles a test passes to mount are used as given
 - **WHEN** a case in a mod's test file calls `mount({ tiles })` with a tile without `media`
 - **THEN** the mod is mounted with that tile as given, without `media`
+
+### Requirement: Asset URLs
+`engine.assetUrl(path)` SHALL answer, at once and without a request, the URL a mod loads its asset `path` from, a path relative to its mod file. For a stored mod it SHALL be the frame's `blob:` URL of that asset (see "Assets of a stored mod" in `mod-sandbox`); for any other mod, the absolute address `path` resolves to against the mod's source. A stored mod's path that names no delivered asset SHALL throw an error that names the path and the mod.
+
+#### Scenario: Stored mod with an icon
+- **WHEN** a stored mod with `icon.svg` in its folder calls `engine.assetUrl("./icon.svg")`
+- **THEN** the answer is a `blob:` URL that shows the stored icon
+
+#### Scenario: Mod from a site
+- **WHEN** the mod at `https://mods.example.net/clock/mod_conf.yaml` calls `engine.assetUrl("./icon.svg")`
+- **THEN** the answer is `https://mods.example.net/clock/icon.svg`
+
+#### Scenario: Missing asset
+- **WHEN** a stored mod calls `engine.assetUrl("./missing.png")`, which its folder does not hold
+- **THEN** the call throws an error that names `./missing.png` and the mod
