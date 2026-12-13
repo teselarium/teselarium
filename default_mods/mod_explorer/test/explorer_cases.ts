@@ -129,3 +129,106 @@ export async function drawsCardBackground(context: CaseContext): Promise<void> {
     .expect(getComputedStyle(card).backgroundColor)
     .toBe(readTokenAs("--tes-card", "color"));
 }
+
+/** The provenance of a stored mod, as a scripted catalog gives it. */
+const STORED_PROVENANCE = {
+  folder: "my_mod",
+  path: "mod_conf.yaml",
+  addedAt: "2026-11-20T10:00:00.000Z",
+};
+
+/** A second fixture mod, listed by the instance in the badge case. */
+const OTHER_MOD_REFERENCE = "./default_mods/mod_explorer/fixtures/other_mod";
+
+function findButtonByText(
+  context: CaseContext,
+  text: string,
+): HTMLButtonElement {
+  for (const button of context.root.querySelectorAll("button")) {
+    if (button.textContent === text) {
+      return button;
+    }
+  }
+  throw new Error(`The explorer draws no button reading "${text}".`);
+}
+
+function findSettledRequest(
+  context: CaseContext,
+  method: string,
+): CaseRequest | undefined {
+  const request = findRequest(context, method);
+  if (request === undefined || !("result" in request || "error" in request)) {
+    return undefined;
+  }
+  return request;
+}
+
+function readStatusText(context: CaseContext): string {
+  return findElement(context, '[role="status"]').textContent;
+}
+
+/** The texts of a card's header items after its title: its badges and its mark. */
+function readHeaderTexts(card: Element): string[] {
+  const texts: string[] = [];
+  for (const item of card.querySelectorAll("header > :not(h2)")) {
+    texts.push(item.textContent);
+  }
+  return texts;
+}
+
+export async function marksUserMods(context: CaseContext): Promise<void> {
+  context.answer("catalog.list", {
+    mods: [
+      { source: OTHER_MOD_REFERENCE },
+      {
+        source: LISTED_MOD_REFERENCE,
+        place: "browser",
+        provenance: STORED_PROVENANCE,
+      },
+    ],
+  });
+  await context.mount();
+
+  const cards = context.root.querySelectorAll("li > article");
+  context.expect(readHeaderTexts(cards[0])).toEqual(["2.0.0", "Remote"]);
+  context
+    .expect(readHeaderTexts(cards[1]))
+    .toEqual(["1.0.0", "Browser", "Added by you"]);
+  const placeBadge = cards[1].querySelector("header > span:nth-of-type(2)");
+  context
+    .expect(placeBadge?.getAttribute("data-tes-variant"))
+    .toBe("secondary");
+}
+
+export async function importsWhenAsked(context: CaseContext): Promise<void> {
+  await mountWithMods(context, [LISTED_MOD_REFERENCE]);
+  context.answer("userCatalog.import", true);
+  const importButton = findButtonByText(context, "Import…");
+
+  importButton.click();
+
+  const importRequest = await context.waitFor(
+    findSettledRequest.bind(undefined, context, "userCatalog.import"),
+  );
+  context.expect(importRequest.result).toBe(true);
+  context.expect(importButton.getAttribute("data-tes-variant")).toBe("outline");
+  context.expect(readStatusText(context)).toBe("");
+}
+
+export async function addsByUrlWhenCancelled(
+  context: CaseContext,
+): Promise<void> {
+  await mountWithMods(context, [LISTED_MOD_REFERENCE]);
+  context.answer("userCatalog.add", false);
+  const addButton = findButtonByText(context, "Add by URL…");
+
+  addButton.click();
+
+  const addRequest = await context.waitFor(
+    findSettledRequest.bind(undefined, context, "userCatalog.add"),
+  );
+  context.expect(addRequest.params).toEqual({});
+  context.expect(addRequest.result).toBe(false);
+  context.expect(addButton.getAttribute("data-tes-variant")).toBe("outline");
+  context.expect(readStatusText(context)).toBe("");
+}

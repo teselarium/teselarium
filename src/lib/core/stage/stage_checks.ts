@@ -7,6 +7,7 @@ import {
   buildModTestDocument,
   checkModBundle,
   connectModSession,
+  deliverModAssets,
   grantLaunchMosaic,
   isMosaicCheckTarget,
   stopModSession,
@@ -32,6 +33,7 @@ import type {
 import { grantModPermissions } from "../permissions/index.ts";
 import type { SiteDecision } from "../permissions/index.ts";
 import { createMemoryStorage } from "../storage/index.ts";
+import type { UserCatalogEntry } from "../../user_catalog/index.ts";
 import type { Theme } from "../theme/index.ts";
 import {
   ACTION_METHODS,
@@ -137,6 +139,8 @@ export interface CheckServices {
   readSiteDecisions: () => readonly SiteDecision[];
   /** The catalog, which answers a `catalog.list` that no case answered. */
   readCatalog: () => Promise<Catalog>;
+  /** The user catalog's entries, where a stored mod's assets are found. */
+  readUserCatalog: () => readonly UserCatalogEntry[];
 }
 
 type CheckDraft = Pick<
@@ -242,11 +246,11 @@ function buildCheckedFiles(
  * grants and the mosaic's, by the remembered decisions only, and the config
  * merged with the mosaic's.
  */
-function buildCheckLaunch(
+async function buildCheckLaunch(
   services: CheckServices,
   mod: LoadedMod,
   bundleCheck: ModBundleCheck,
-): ModLaunch {
+): Promise<ModLaunch> {
   const decisions = services.readSiteDecisions();
   const launch = buildModLaunch(
     mod,
@@ -255,6 +259,12 @@ function buildCheckLaunch(
     grantModPermissions(mod, services.appOrigin, decisions),
     services.loadsTileLinkedMedia,
     grantLaunchMosaic(bundleCheck.mosaic, services.appOrigin, decisions),
+    [],
+    await deliverModAssets(
+      mod.source,
+      services.readUserCatalog(),
+      services.fetchOptions.browserFiles,
+    ),
   );
   return launch;
 }
@@ -295,7 +305,7 @@ export async function runStageCheck(
     source: mod.source,
     mosaic: bundleCheck.mosaicSource,
     runsTests: !isMosaicCheckTarget(request),
-    launch: buildCheckLaunch(services, mod, bundleCheck),
+    launch: await buildCheckLaunch(services, mod, bundleCheck),
     findings: [...bundleCheck.findings],
   };
   const report = await new Promise<ModCheckReport>(

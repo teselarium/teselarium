@@ -59,12 +59,15 @@ export interface SandboxTestParams {
  * The params of `sandbox.connect`. `context` is the mod's mount context,
  * plain data. `media` are the stored media its tiles refer to, whose `blob:`
  * URLs the loader puts in the context before it mounts the mod; absent means
- * none. Without `test`, the frame mounts the mod.
+ * none. `assets` are a stored mod's assets, whose `blob:` URLs
+ * `engine.assetUrl` answers; absent means none. Without `test`, the frame
+ * mounts the mod.
  */
 export interface SandboxConnectParams {
   code: string;
   context: unknown;
   media?: FrameMedia[];
+  assets?: FrameMedia[];
   test?: SandboxTestParams;
 }
 

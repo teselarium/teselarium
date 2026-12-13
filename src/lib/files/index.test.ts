@@ -20,6 +20,7 @@ describe("files module", function describeFilesModule(): void {
       "parseYaml",
       "readDocumentBaseUrl",
       "readMediaType",
+      "readModAssetType",
       "resolveFileReference",
       "resolveLocation",
     ]);

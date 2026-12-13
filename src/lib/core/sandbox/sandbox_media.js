@@ -1,5 +1,5 @@
 // The stored media addresses of a frame, replaced by the frame's `blob:`
-// URLs. Inlined before the frame loader, in the same module script, so it
+// URLs, and the URLs of a mod's assets. Inlined before the frame loader, in the same module script, so it
 // must never contain a closing script tag, and its names must not clash
 // with the loader's, the assertions' or the test runner's. Its functions are
 // pure, and exported for Vitest; nothing in the frame imports them.
@@ -129,4 +129,32 @@ export function replaceBodyMediaAddresses(html, mediaUrls) {
     MEDIA_ADDRESS_ATTRIBUTES,
     replaceMediaAttribute.bind(undefined, mediaUrls),
   );
+}
+
+const STORED_MOD_PROTOCOL = "teselarium-browser:";
+
+// The URL a mod loads its asset `path` from, a path relative to its mod file
+// (see "Asset URLs" in `mod-engine-api`): for a mod stored in this browser,
+// the frame's `blob:` URL of the delivered asset `path` names, from
+// `assetUrls`; for any other mod, the absolute address `path` resolves to
+// against `modSource`. Throws an error naming the path and the mod for a
+// stored mod's path that names no delivered asset, and for a path that is
+// not a string.
+export function resolveModAssetUrl(path, modSource, assetUrls) {
+  if (typeof path !== "string") {
+    throw new TypeError(
+      `engine.assetUrl needs a path relative to the mod "${modSource}", not ${typeof path}`,
+    );
+  }
+  const address = new URL(path, modSource).href;
+  if (new URL(modSource).protocol !== STORED_MOD_PROTOCOL) {
+    return address;
+  }
+  const url = assetUrls.get(address);
+  if (url === undefined) {
+    throw new Error(
+      `The asset "${path}" is not stored with the mod "${modSource}"`,
+    );
+  }
+  return url;
 }

@@ -280,7 +280,7 @@ function ModGroupItem({
   }
 
   function handleRemoveAllClick(): void {
-    removeDeclaredSiteDecisions(siteDecisions, group.declarer);
+    removeDeclaredSiteDecisions(siteDecisions, [group.declarer]);
   }
 
   const groupCheckedState = readGroupCheckedState(group.decisions);

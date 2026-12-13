@@ -4,7 +4,7 @@ import { buildBrowserFileAddress } from "../files/index.ts";
 import type { BrowserDatabaseChanges } from "../core/storage/index.ts";
 import type { UserCatalogEntry } from "./user_catalog_entries.ts";
 
-/** A stored media file a stored tile refers to, to export with it. */
+/** A stored media file a stored tile refers to, or a file a stored mod brought, to export with it. */
 export interface ArchivedMedia {
   address: string;
   bytes: ArrayBuffer;
@@ -13,7 +13,7 @@ export interface ArchivedMedia {
 /**
  * A stored entry to export: its stored text, the `savedAt` of its current
  * version, or `null` when it has none, and, for a tile, the stored media it
- * refers to, which keep no versions.
+ * refers to, or, for a mod, the files it brought, which keep no versions.
  */
 export interface ArchivedEntry {
   entry: UserCatalogEntry;

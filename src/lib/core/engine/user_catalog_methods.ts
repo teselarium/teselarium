@@ -19,6 +19,7 @@ import {
   throwInvalidParams,
 } from "./mod_methods.ts";
 import type { ModMethodContext, ModMethodTable } from "./mod_methods.ts";
+import { resolveRequestedMod } from "./mods_methods.ts";
 import { resolveRequestedMosaic } from "./mosaics_methods.ts";
 
 /** The kinds a method takes until `collection-editor`: saves and histories are of mosaics only. */
@@ -87,8 +88,9 @@ function readEntryKind(
 
 /**
  * Resolves an entry reference against the app's address as a reference of
- * its kind: a mosaic as a mosaic reference, a collection's folder as its
- * `collection.yaml`, and a tile as a tile location. Raises `INVALID_PARAMS`.
+ * its kind: a mod as a mod reference, a mosaic as a mosaic reference, a
+ * collection's folder as its `collection.yaml`, and a tile as a tile
+ * location. Raises `INVALID_PARAMS`.
  */
 function resolveEntryReference(
   context: ModMethodContext,
@@ -96,6 +98,9 @@ function resolveEntryReference(
   reference: string,
   method: string,
 ): string {
+  if (kind === "mod") {
+    return resolveRequestedMod(context, reference, method);
+  }
   if (kind === "mosaic") {
     return resolveRequestedMosaic(context, reference, method);
   }

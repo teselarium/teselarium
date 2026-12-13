@@ -1,0 +1,7 @@
+# A second fixture mod for the explorer's tests (test/explorer_cases.ts), listed by the instance in the badge case: it has no code.
+mod:
+  title: "Other Mod"
+  version: "2.0.0"
+  api: "^0.4.0"
+  description: "Another fixture mod that the explorer's tests list."
+  entrypoint: "./main.js"

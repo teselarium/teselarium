@@ -124,12 +124,10 @@ function describeIgnored(count: number): string {
   return `${count} other files were ignored.`;
 }
 
+/** What a mod's row says of the files it brings: `Brings 1 file.` or `Brings 2 files.`. */
 function describeModFiles(count: number): string {
-  if (count === 0) {
-    return "Mods cannot be imported yet.";
-  }
-  const files = count === 1 ? "1 other file" : `${count} other files`;
-  const description = `Its folder holds ${files}. Mods cannot be imported yet.`;
+  const files = count === 1 ? "1 file" : `${count} files`;
+  const description = `Brings ${files}.`;
   return description;
 }
 
@@ -291,11 +289,11 @@ function ReviewRow({
           isDisabled={isDisabled}
           onChoose={onChoose}
         />
-        {row.kind === "mod" ? (
-          <p className="m-0 text-sm wrap-anywhere">
+        {row.modFileCount === 0 ? null : (
+          <p className="m-0 text-sm wrap-anywhere" data-mod-file-count="">
             {describeModFiles(row.modFileCount)}
           </p>
-        ) : null}
+        )}
         {row.status === "missing" ? (
           <StageDialogDescription>
             Check it to remove it from your catalog.

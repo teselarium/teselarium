@@ -17,6 +17,7 @@ import {
   checkPastLimit,
   ENDLESS_TEST_CODE,
   findModFrame,
+  ICON_SVG,
   ISOLATION_TEST_CODE,
   KEYS_PROBE_TEST_CODE,
   ONE_FAILING_TEST_CODE,
@@ -415,6 +416,46 @@ test.describe(
 
       expect(findCase(report, "shows no tiles")).toMatchObject({
         status: "pass",
+      });
+    });
+
+    test("Asset next to the mod", async function loadsGuideAsset({
+      page,
+    }): Promise<void> {
+      const files: ModFiles = {
+        ...buildTestedProbeFiles(
+          "assets",
+          buildTestCode(
+            [
+              "async function loadsTheIcon(context) {",
+              "  await context.mount();",
+              '  const icon = document.querySelector("img");',
+              "  await icon.decode();",
+              '  context.expect(new URL(icon.src).pathname).toBe("/test-mods/assets/icon.svg");',
+              "}",
+            ],
+            [["loads the icon", "loadsTheIcon"]],
+          ),
+        ),
+        // The mod guide's snippet (docs/mod_plugin_spec.md, "Assets next to the mod").
+        "assets/main.js": [
+          "export default function mount(engine, context) {",
+          '  const icon = document.createElement("img");',
+          '  icon.src = engine.assetUrl("./icon.svg");',
+          '  icon.alt = "";',
+          "  document.body.append(icon);",
+          "}",
+          "",
+        ].join("\n"),
+        "assets/icon.svg": ICON_SVG,
+      };
+
+      const report = await checkTestMod(page, files, "assets");
+
+      expect(findCase(report, "loads the icon")).toEqual({
+        name: "loads the icon",
+        status: "pass",
+        message: null,
       });
     });
 

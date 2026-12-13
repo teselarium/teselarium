@@ -119,6 +119,7 @@ async function buildUserCatalogOptions(
 async function buildEveryKindOptions(): Promise<TestUserCatalogOptions> {
   const database = createMemoryBrowserDatabase<UserCatalogEntry>();
   const addresses: [UserCatalogEntry["kind"], string][] = [
+    ["mod", "teselarium-browser:///r1/my_mod/mod_conf.yaml"],
     ["mosaic", "teselarium-browser:///r1/map.yaml"],
     ["collection", "teselarium-browser:///r1/collection.yaml"],
   ];
@@ -357,7 +358,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
     expect(
       await screen.findByText(
-        "You added 1 mosaic, 1 collection and 12 tiles, all stored in this browser. This browser keeps them.",
+        "You added 1 mod, 1 mosaic, 1 collection and 12 tiles, all stored in this browser. This browser keeps them.",
       ),
     ).toBeInTheDocument();
   });
@@ -366,15 +367,15 @@ describe("SettingsPage", function describeSettingsPage(): void {
     const options = await buildEveryKindOptions();
     const fixture = await startTestApp("#/settings", { userCatalog: options });
     renderApp(fixture);
-    await screen.findByText(/You added 1 mosaic/);
+    await screen.findByText(/You added 1 mod, 1 mosaic/);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove all" }));
     expect(
       screen.getByText(
-        "Remove all 1 mosaic, 1 collection and 12 tiles from your catalog? The 14 stored in this browser are deleted.",
+        "Remove all 1 mod, 1 mosaic, 1 collection and 12 tiles from your catalog? The 15 stored in this browser are deleted.",
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remove all 14" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove all 15" }));
 
     expect(
       await screen.findByText("You have added nothing."),

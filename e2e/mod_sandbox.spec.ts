@@ -39,7 +39,7 @@ import {
   serveAppOriginMod,
   serveForeignMod,
   serveLinkedTiles,
-  showAssetNextToMod,
+  showModAsset,
   showImage,
   stageBar,
   visibleSandbox,
@@ -1257,7 +1257,7 @@ test.describe(
       await waitForProbe(frame);
       const appOrigin = new URL(page.url()).origin;
 
-      const asset = await frame.evaluate(showAssetNextToMod, "./icon.svg");
+      const asset = await frame.evaluate(showModAsset, "./icon.svg");
 
       expect(asset).toEqual({
         url: `${appOrigin}/test-mods/probe/icon.svg`,
@@ -1278,7 +1278,7 @@ test.describe(
       const frame = await findModFrame(page, "probe");
       await waitForProbe(frame);
 
-      const asset = await frame.evaluate(showAssetNextToMod, "./icon.svg");
+      const asset = await frame.evaluate(showModAsset, "./icon.svg");
 
       expect(asset).toEqual({
         url: `${FOREIGN_HOST}/probe/icon.svg`,

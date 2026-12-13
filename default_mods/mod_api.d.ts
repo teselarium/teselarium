@@ -325,13 +325,17 @@ export interface Catalog {
   mosaics: CatalogMosaicEntry[];
 }
 
-/** The kind of a user catalog entry, which the `userCatalog.*` requests that name an entry take with it. */
-export type UserCatalogKind = "mosaic" | "collection" | "tile";
+/**
+ * The kind of a user catalog entry, which the `userCatalog.*` requests that
+ * name an entry take with it. `"mod"` since mod API `0.4.2`.
+ */
+export type UserCatalogKind = "mod" | "mosaic" | "collection" | "tile";
 
 /**
  * The params of a `userCatalog.*` request that names an entry: its kind, and
  * its address, resolved against the app's address as a reference of its
- * kind (a collection's folder means its `collection.yaml`).
+ * kind (a mod's or a collection's folder means its `mod_conf.yaml` or its
+ * `collection.yaml`).
  */
 export interface UserCatalogEntryParams<
   Kind extends UserCatalogKind = UserCatalogKind,
@@ -464,6 +468,14 @@ export interface ModEngine {
   ): void;
   /** The events this file does not type. */
   on(event: string, handler: (params: unknown) => void): void;
+  /**
+   * The URL to load the asset at `path`, relative to the mod file, from: a
+   * `blob:` URL of the frame for a mod stored in this browser, the address
+   * `path` resolves to against the mod's source for any other. Answers at
+   * once. Throws, naming the path and the mod, for a stored mod's path that
+   * names no stored asset. Since mod API `0.4.2`.
+   */
+  assetUrl(path: string): string;
 }
 
 /** The default export of a mod's entrypoint. */

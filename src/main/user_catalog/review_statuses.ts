@@ -20,7 +20,7 @@ export const STATUS_VIEWS: Record<ImportStatus, StatusView> = {
   invalid: { label: "Not a mosaic", variant: "destructive" },
   "not-collection": { label: "Not a collection", variant: "destructive" },
   "not-tile": { label: "Not a tile", variant: "destructive" },
-  "not-importable": { label: "Not importable yet", variant: "outline" },
+  "not-mod": { label: "Not a mod", variant: "destructive" },
   missing: { label: "Not in the folder", variant: "outline" },
 };
 

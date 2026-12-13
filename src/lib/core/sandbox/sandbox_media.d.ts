@@ -23,3 +23,12 @@ export function replaceBodyMediaAddresses(
   html: unknown,
   mediaUrls: MediaUrls,
 ): unknown;
+
+/** The frame's `blob:` URL of each delivered asset's stored address. */
+export type AssetUrls = ReadonlyMap<string, string>;
+
+export function resolveModAssetUrl(
+  path: unknown,
+  modSource: string,
+  assetUrls: AssetUrls,
+): string;

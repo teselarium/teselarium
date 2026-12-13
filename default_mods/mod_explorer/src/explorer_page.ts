@@ -1,4 +1,6 @@
 import { buildCardGrid } from "../../ui/card_grid.ts";
+import { buildCatalogToolbar } from "../../ui/catalog_toolbar.ts";
+import { describeError } from "./error_messages.ts";
 import type { ExplorerView } from "./explorer_view.ts";
 import { buildModCell } from "./mod_cards.ts";
 import type { ModEntry } from "./mod_entries.ts";
@@ -10,15 +12,25 @@ export function showModsLoading(view: ExplorerView): void {
 }
 
 /**
- * The page while the mods load: the region is busy, and the status region
- * waits, empty. The layout and look come from the theme and the shared
- * parts (default_mods/ui/), so the explorer has no style of its own.
+ * The page while the mods load: the user catalog toolbar, the busy region,
+ * and the status region, empty. The layout and look come from the theme
+ * and the shared parts (default_mods/ui/), so the explorer has no style of
+ * its own.
  */
 export function buildExplorerPage(view: ExplorerView, title: string): void {
   const heading = document.createElement("h1");
   heading.textContent = title;
   showModsLoading(view);
-  document.body.replaceChildren(heading, view.content, view.status);
+  document.body.replaceChildren(
+    heading,
+    buildCatalogToolbar({
+      engine: view.engine,
+      status: view.status,
+      describeError,
+    }),
+    view.content,
+    view.status,
+  );
 }
 
 /** Replaces the loading message with the grid of mods, and ends the busy state. */

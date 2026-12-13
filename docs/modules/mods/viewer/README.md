@@ -2,7 +2,7 @@
 
 The mod viewer is the Viewer component for mods. It ships as the default mod `mod_viewer` in `default_mods/mod_viewer/` (see the [default mods folder](../../../../default_mods/README.md)). It shows a mod's metadata without running it, runs it with or without tiles, and checks it.
 
-It is an ordinary sandboxed mod. It uses only the engine API: `mods.inspect` to read the mod's metadata, `mosaics.open` and `mods.open` to run it and `mods.check` to check it. It needs no collection and has no tile type. An instantiation can switch it off or replace it by putting another mod in its folder.
+It is an ordinary sandboxed mod. It uses only the engine API: `mods.inspect` to read the mod's metadata, `mosaics.open` and `mods.open` to run it, `mods.check` to check it, `catalog.list` to tell whether the user added it, and `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` for a mod the user added. It needs no collection and has no tile type. An instantiation can switch it off or replace it by putting another mod in its folder.
 
 ## What it does
 
@@ -19,6 +19,12 @@ The mod opens in a new sandbox, and the viewer stays open behind it, so back ret
 
 The report is drawn by the default mods' shared check report (`default_mods/ui/check_report.ts`), which the [mosaic viewer](../../mosaics/viewer/README.md) also uses.
 
+- For a mod the user added, the catalog lists it with `listedBy: "user"`, and a "Where it comes from" card follows the messages, the shared user entry section (`default_mods/ui/user_entry_section.ts`) the collection and mosaic viewers use:
+  - for a mod stored in this browser, its folder and path, when it was imported and last updated, whether it is kept only in this browser, and the buttons "Update from folder…", "Export" and "Remove". They send `userCatalog.update`, `userCatalog.export` and `userCatalog.remove` with `{ kind: "mod", entry }`, `entry` being the mod's source: the app's update dialog takes the mod file or its folder, the export saves `<folder>.zip` with the mod's stored files, and the removal deletes them;
+  - for a mod added by its address, when the user added it, and "Remove" only;
+  - for any other mod, no card and none of these buttons.
+- After a removal, a `role="status"` message says "The mod was removed from your catalog.", and the card's buttons are gone. After an update, the viewer inspects the mod anew and shows it again. When the catalog changes (`catalog.changed`), the card follows it.
+
 ## Its look
 
 Its TypeScript source, in `default_mods/mod_viewer/src/`, is built from the default mods' shared interface, `default_mods/ui/` (see the [default mods folder](../../../../default_mods/README.md#the-shared-interface)), as the other viewers are:
@@ -26,6 +32,7 @@ Its TypeScript source, in `default_mods/mod_viewer/src/`, is built from the defa
 - the header card is the page header part; "Details", "Permissions" and "Run with a collection" are card sections, `<section>`s named by the `<h2>` of their `<article>`;
 - the details are a data list (`<dl data-tes-variant="data-list">`): each value is beside its term, or below it in a frame narrower than 30rem;
 - the permissions are the shared permission table, whose parts carry explicit table roles (`table`, `rowgroup`, `row`, `columnheader`, `cell`). In a frame narrower than 30rem, such as a phone's, each permission is a block: its category with its status badge at the end, then its host, then its reason, without the header row. The header row is hidden visually, not removed, and the roles keep the table's semantics for assistive technology whatever its layout;
+- "Where it comes from" is a card section too; its "Update from folder…" and "Export" are outline buttons and "Remove" a destructive one, in an action row that wraps on a phone, each at least 32px tall, as in the collection viewer;
 - the version, the API range's match, the permission statuses, the check status, the test cases' statuses and the findings' levels are badges: `<span>`s with `data-tes-variant` (`secondary`, `success`, `warning`, `destructive`, `outline`);
 - "Open default mosaic" is the primary button (`data-tes-variant="primary"`), the page's one primary action, and "Open default mosaic" and "Check mod" have an icon before their text, hidden from assistive technology; "Run with this collection" is a submit button with `data-tes-variant="outline"`;
 - errors and notices are `role="alert"` and `role="status"` elements.
@@ -54,7 +61,7 @@ mod:
 
 ## Tests
 
-Its tests ship with it: `default_mods/mod_viewer/test/`, built into `test.js` and declared with `test_path`, so checking `mod_viewer` in the mod viewer runs them (see [Tests](../../../../default_mods/README.md#tests) in the default mods folder). They mount the viewer with the fixture mods of `default_mods/mod_viewer/fixtures/` and check what it draws, the requests it sends and its look. `e2e/default_mods.spec.ts` tests what a case cannot see: the sandbox, the stage and the links it opens.
+Its tests ship with it: `default_mods/mod_viewer/test/`, built into `test.js` and declared with `test_path`, so checking `mod_viewer` in the mod viewer runs them (see [Tests](../../../../default_mods/README.md#tests) in the default mods folder). They mount the viewer with the fixture mods of `default_mods/mod_viewer/fixtures/` and check what it draws, the requests it sends and its look, its "Where it comes from" for a stored, a remote and an instance mod among them (with a scripted catalog). `e2e/default_mods.spec.ts` tests what a case cannot see: the sandbox, the stage and the links it opens, a removal through the app's dialog, and the buttons on a phone.
 
 ## Links
 

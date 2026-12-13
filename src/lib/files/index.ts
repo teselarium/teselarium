@@ -16,7 +16,11 @@ export {
 } from "./file_fetcher.ts";
 export type { FetchedFile, FileFetchOptions } from "./file_fetcher.ts";
 export { resolveFileReference } from "./file_references.ts";
-export { MAX_STORED_MEDIA_BYTES, readMediaType } from "./media_kinds.ts";
+export {
+  MAX_STORED_MEDIA_BYTES,
+  readMediaType,
+  readModAssetType,
+} from "./media_kinds.ts";
 export { indexLocalFiles } from "./local_files.ts";
 export type { LocalFiles, PickedFile } from "./local_files.ts";
 export { parseMarkdown } from "./markdown_parser.ts";

@@ -2,12 +2,14 @@
 const LOCAL_FILES_ROOT = "file:///";
 
 /** A picked file's kind, as the walk follows it. */
-export type WalkedKind = "mosaic" | "collection" | "tile";
+export type WalkedKind = "mod" | "mosaic" | "collection" | "tile";
 
 /**
  * A picked file the walk follows: its path in the picked folder, its kind,
- * and the resolved addresses it references: a mosaic's collection, or a
- * collection's tiles. Addresses that are not picked files are not followed.
+ * and the resolved addresses it references: a mosaic's mod and collection,
+ * a collection's tiles, or a mod's default mosaic and what that mosaic
+ * references. Addresses that are not
+ * picked files are not followed.
  */
 export interface WalkedFile {
   path: string;
@@ -15,7 +17,21 @@ export interface WalkedFile {
   references: string[];
 }
 
-/** Which picked files a mosaic or a collection brings. */
+/**
+ * The kinds of picked files each kind shares a root with when it references
+ * them: a mosaic its mod and its collection, a collection its tiles, and a
+ * mod its default mosaic's collection, since the mosaic is stored with the
+ * mod (see `listModFiles` for the files a mod brings, which are stored at
+ * its root).
+ */
+const JOINED_KINDS: Record<WalkedKind, readonly WalkedKind[]> = {
+  mod: ["mosaic", "collection"],
+  mosaic: ["mod", "collection"],
+  collection: ["tile"],
+  tile: [],
+};
+
+/** Which picked files a mosaic, a collection or a mod brings. */
 export interface ReferenceWalk {
   /** The picked tiles each picked collection lists, by the collection's path, in its order. */
   collectionTiles: Map<string, string[]>;
@@ -28,73 +44,10 @@ export interface ReferenceWalk {
   rootGroups: Map<string, string>;
 }
 
-/** The picked files that belong to mods, and which ones are mod files. */
-export interface ModFiles {
-  /** Each mod file's path, with the other picked paths in its folder and below. */
-  mods: Map<string, string[]>;
-  /** Every picked path that belongs to a mod, its mod file included. */
-  owned: Set<string>;
-}
-
 /** The `file:///` address the files module gives a picked path. */
 export function buildLocalAddress(path: string): string {
   const localAddress = new URL(path, LOCAL_FILES_ROOT).href;
   return localAddress;
-}
-
-/** The folder a mod file's path is in, with its trailing slash, or `""` at the top. */
-function readModFolder(modPath: string): string {
-  const slashIndex = modPath.lastIndexOf("/");
-  const folder = modPath.slice(0, slashIndex + 1);
-  return folder;
-}
-
-function compareFolderDepth(first: string, second: string): number {
-  return readModFolder(first).length - readModFolder(second).length;
-}
-
-function isInFolder(path: string, folder: string): boolean {
-  return path.startsWith(folder);
-}
-
-/** The picked paths in a mod's folder and below that no outer mod claimed, its own path left out. */
-function claimModFiles(
-  modPath: string,
-  paths: readonly string[],
-  owned: Set<string>,
-): string[] {
-  const folder = readModFolder(modPath);
-  const modFiles: string[] = [];
-  for (const path of paths) {
-    if (path !== modPath && !owned.has(path) && isInFolder(path, folder)) {
-      modFiles.push(path);
-    }
-  }
-  return modFiles;
-}
-
-/**
- * Gives each mod file the picked files in its folder and below. A mod file
- * inside another mod's folder belongs to the outer mod, as any other file.
- */
-export function assignModFiles(
-  paths: readonly string[],
-  modPaths: readonly string[],
-): ModFiles {
-  const modFiles: ModFiles = { mods: new Map(), owned: new Set() };
-  const outerFirst = [...modPaths].sort(compareFolderDepth);
-  for (const modPath of outerFirst) {
-    if (modFiles.owned.has(modPath)) {
-      continue;
-    }
-    const claimed = claimModFiles(modPath, paths, modFiles.owned);
-    modFiles.mods.set(modPath, claimed);
-    modFiles.owned.add(modPath);
-    for (const path of claimed) {
-      modFiles.owned.add(path);
-    }
-  }
-  return modFiles;
 }
 
 /** The walked paths by their `file:///` address. */
@@ -108,16 +61,18 @@ function indexWalkedFiles(
   return byAddress;
 }
 
-/** The picked files of `kind` that a file references, in its order, each once. */
+/** The picked files of `kinds` that a file references, in its order, each once. */
 function listReferencedPaths(
   file: WalkedFile,
-  kind: WalkedKind,
+  kinds: readonly WalkedKind[],
   byAddress: ReadonlyMap<string, WalkedFile>,
 ): string[] {
   const paths: string[] = [];
   for (const reference of file.references) {
     const referenced = byAddress.get(reference);
-    if (referenced?.kind === kind && !paths.includes(referenced.path)) {
+    const isOfKind =
+      referenced !== undefined && kinds.includes(referenced.kind);
+    if (isOfKind && !paths.includes(referenced.path)) {
       paths.push(referenced.path);
     }
   }
@@ -169,7 +124,8 @@ function listGroupStarts(
 
 /**
  * Walks the references between picked files: a collection brings the picked
- * tiles it lists, and a mosaic its picked collection. A tile listed by
+ * tiles it lists, a mosaic its picked collection and mod, and a mod its
+ * picked default mosaic. A tile listed by
  * several collections is brought by each, and a picked tile that no
  * collection lists is loose. A file shares its root with what it references,
  * so relative references keep resolving once stored. References to files
@@ -190,7 +146,7 @@ export function walkReferences(files: readonly WalkedFile[]): ReferenceWalk {
     }
     const brought = listReferencedPaths(
       file,
-      file.kind === "collection" ? "tile" : "collection",
+      JOINED_KINDS[file.kind],
       byAddress,
     );
     for (const path of brought) {

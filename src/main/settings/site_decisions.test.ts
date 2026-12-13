@@ -134,14 +134,16 @@ describe("createSiteDecisions", function describeCreateSiteDecisions(): void {
     expect(readSiteDecisionsSnapshot(store)).toEqual([storedMosaicAllow]);
   });
 
-  it("drops a mod decision whose mod is stored in this browser", function dropsBrowserMod(): void {
-    const storage = buildStoredStorage([
-      { ...COVERS_ALLOW, mod: "teselarium-browser:///r1/mod_conf.yaml" },
-    ]);
+  it("reads a decision of a mod stored in this browser", function readsStoredModDecision(): void {
+    const storedModAllow: SiteDecision = {
+      ...COVERS_ALLOW,
+      mod: "teselarium-browser:///r1/mod_conf.yaml",
+    };
+    const storage = buildStoredStorage([storedModAllow]);
 
     const store = createSiteDecisions({ storage });
 
-    expect(readSiteDecisionsSnapshot(store)).toEqual([]);
+    expect(readSiteDecisionsSnapshot(store)).toEqual([storedModAllow]);
   });
 
   it("drops an entry with both a mod and a mosaic, or neither", function dropsAmbiguousEntries(): void {
@@ -315,10 +317,12 @@ describe("removeDeclaredSiteDecisions", function describeRemoveDeclaredSiteDecis
     ]);
     const store = createSiteDecisions({ storage });
 
-    removeDeclaredSiteDecisions(store, {
-      subject: "mod",
-      source: COVERS_ALLOW.mod,
-    });
+    removeDeclaredSiteDecisions(store, [
+      {
+        subject: "mod",
+        source: COVERS_ALLOW.mod,
+      },
+    ]);
 
     expect(readSiteDecisionsSnapshot(store)).toEqual([ATLAS_ALLOW]);
     expect(readStoredDecisions(storage)).toEqual([ATLAS_ALLOW]);
@@ -331,10 +335,12 @@ describe("removeDeclaredSiteDecisions", function describeRemoveDeclaredSiteDecis
     const listener = vi.fn<() => void>();
     subscribeSiteDecisions(store, listener);
 
-    removeDeclaredSiteDecisions(store, {
-      subject: "mod",
-      source: COVERS_ALLOW.mod,
-    });
+    removeDeclaredSiteDecisions(store, [
+      {
+        subject: "mod",
+        source: COVERS_ALLOW.mod,
+      },
+    ]);
 
     expect(setItemSpy).toHaveBeenCalledOnce();
     expect(listener).toHaveBeenCalledOnce();
@@ -345,10 +351,12 @@ describe("removeDeclaredSiteDecisions", function describeRemoveDeclaredSiteDecis
     storage.setItem = createFullStorage().setItem;
     const store = createSiteDecisions({ storage });
 
-    removeDeclaredSiteDecisions(store, {
-      subject: "mod",
-      source: COVERS_ALLOW.mod,
-    });
+    removeDeclaredSiteDecisions(store, [
+      {
+        subject: "mod",
+        source: COVERS_ALLOW.mod,
+      },
+    ]);
 
     expect(readSiteDecisionsSnapshot(store)).toEqual([ATLAS_ALLOW]);
   });
@@ -368,10 +376,12 @@ describe("removing mosaic decisions", function describeRemoveMosaicDecisions(): 
     const storage = buildStoredStorage([MOSAIC_COVERS_ALLOW, COVERS_ALLOW]);
     const store = createSiteDecisions({ storage });
 
-    removeDeclaredSiteDecisions(store, {
-      subject: "mosaic",
-      source: MOSAIC_SOURCE,
-    });
+    removeDeclaredSiteDecisions(store, [
+      {
+        subject: "mosaic",
+        source: MOSAIC_SOURCE,
+      },
+    ]);
 
     expect(readSiteDecisionsSnapshot(store)).toEqual([COVERS_ALLOW]);
     expect(readStoredDecisions(storage)).toEqual([COVERS_ALLOW]);

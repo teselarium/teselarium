@@ -1,5 +1,5 @@
 import {
-  isDecisionOf,
+  leaveOutDeclaredDecisions,
   readDecisionDeclarer,
 } from "../../lib/core/permissions/index.ts";
 import type {
@@ -50,8 +50,13 @@ function isPermissionCategory(value: unknown): boolean {
   return (PERMISSION_CATEGORIES as readonly unknown[]).includes(value);
 }
 
-/** A mosaic is on a site, or stored in this browser, whose lines the save confirmation allows. */
-function isMosaicAddress(value: unknown): boolean {
+/**
+ * A mod or a mosaic is on a site, or stored in this browser: a stored
+ * mod's decisions are remembered under its `teselarium-browser:` address
+ * (see "Stored mods are mods from another site"), and a stored mosaic's
+ * lines are allowed by the save confirmation.
+ */
+function isDeclarerAddress(value: unknown): boolean {
   return (
     isWebAddress(value) ||
     (typeof value === "string" && isBrowserFileAddress(value))
@@ -59,9 +64,9 @@ function isMosaicAddress(value: unknown): boolean {
 }
 
 /**
- * Whether the entry names exactly one declarer: a `mod` web address or a
- * `mosaic` address, web or stored in this browser, never both. An older app
- * reads a mosaic entry as invalid.
+ * Whether the entry names exactly one declarer, a `mod` or a `mosaic`
+ * address, web or stored in this browser, never both. An older app reads
+ * an entry of a stored declarer as invalid.
  */
 function hasOneDeclarer(fields: Record<string, unknown>): boolean {
   const hasMod = fields.mod !== undefined;
@@ -69,10 +74,7 @@ function hasOneDeclarer(fields: Record<string, unknown>): boolean {
   if (hasMod === hasMosaic) {
     return false;
   }
-  if (hasMod) {
-    return isWebAddress(fields.mod);
-  }
-  return isMosaicAddress(fields.mosaic);
+  return isDeclarerAddress(hasMod ? fields.mod : fields.mosaic);
 }
 
 function isSiteDecision(entry: unknown): entry is SiteDecision {
@@ -206,31 +208,18 @@ export function removeSiteDecision(
   publishDecisions(store, Object.freeze(leaveOutLine(store.snapshot, line)));
 }
 
-/** The decisions of every mod and mosaic but `declarer`. */
-function leaveOutDeclarer(
-  decisions: readonly SiteDecision[],
-  declarer: DecisionDeclarer,
-): SiteDecision[] {
-  const keptDecisions: SiteDecision[] = [];
-  for (const decision of decisions) {
-    if (!isDecisionOf(decision, declarer)) {
-      keptDecisions.push(decision);
-    }
-  }
-  return keptDecisions;
-}
-
 /**
- * Forgets every decision of one mod file or one mosaic file with one write,
- * stored when the storage allows. Running mods keep their permissions.
+ * Forgets every decision of the given mod files and mosaic files with one
+ * write, stored when the storage allows. Running mods keep their
+ * permissions.
  */
 export function removeDeclaredSiteDecisions(
   store: SiteDecisions,
-  declarer: DecisionDeclarer,
+  declarers: readonly DecisionDeclarer[],
 ): void {
   publishDecisions(
     store,
-    Object.freeze(leaveOutDeclarer(store.snapshot, declarer)),
+    Object.freeze(leaveOutDeclaredDecisions(store.snapshot, declarers)),
   );
 }
 

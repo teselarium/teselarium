@@ -46,7 +46,7 @@ The user catalog SHALL hold entries in order of addition, each of one kind: `mod
 - **THEN** each of its entries is a `mosaic` entry, with the same address and provenance
 
 ### Requirement: A mod brings its files
-A picked mod file SHALL have a row of its kind, checked when new or changed, and SHALL be imported with its entrypoint, its `test_path`, its `type_path`, the files of its libraries without `npm`, and its `default_mosaic`, when they are relative and picked, and with its assets: the images, media, fonts and stylesheets in its folder and below (see "Kinds of mod assets" in `browser-media`). The other picked files in its folder and below SHALL belong to it and SHALL NOT be imported, except its default mosaic. These files SHALL NOT have rows of their own; the mod's row SHALL count them, and SHALL warn for each referenced file that is neither picked nor stored. A mod whose entrypoint is missing SHALL still be importable.
+A picked mod file SHALL have a row of its kind, checked when new or changed, and SHALL be imported with its entrypoint, its `test_path`, its `type_path`, the files of its libraries without `npm`, and its `default_mosaic`, when they are relative and picked, and with its assets: the images, media, fonts and stylesheets in its folder and below (see "Kinds of mod assets" in `browser-media`). Its default mosaic SHALL be one of its files, as an instance mod's is, and SHALL NOT be a mosaic entry, so the catalog lists it only as a default mosaic (see "The user catalog joins the catalog's mods" in `catalog`). The other picked files in its folder and below SHALL belong to it and SHALL NOT be imported, except the picked files its default mosaic brings: its collection and that collection's tiles, which SHALL be imported as entries of their own, at the mod's root. The mod's files SHALL NOT have rows of their own; the mod's row SHALL count them, and SHALL warn for each referenced file that is neither picked nor stored. A mod whose entrypoint is missing SHALL still be importable.
 
 #### Scenario: Folder with a mod
 - **WHEN** the picked folder holds `my_mod/mod_conf.yaml` with `entrypoint: "./main.js"` and `test_path: "./test.js"`, both picked, `my_mod/icon.svg`, and `nobel_map.yaml`
@@ -60,6 +60,12 @@ A picked mod file SHALL have a row of its kind, checked when new or changed, and
 #### Scenario: Missing entrypoint
 - **WHEN** a picked mod file's `entrypoint` is `./main.js`, which is not picked
 - **THEN** the mod's row warns that `./main.js` is not in this browser, so the mod will not run until it is
+
+#### Scenario: Default mosaic with its collection
+- **WHEN** the picked folder `book_copy` holds `mod_conf.yaml` with `default_mosaic: "./mosaic.yaml"`, its entrypoint `main.js`, `mosaic.yaml`, whose `collection` is `./books.yaml`, `books.yaml`, which lists `books/a.md`, `books/a.md` and `README.md`
+- **THEN** the review lists the mod with 2 files, `main.js` and `mosaic.yaml`, and the collection with its tile
+- **AND** "Import" adds a `mod`, a `collection` and a `tile` entry at one root, stores `mosaic.yaml` with the mod, and does not store `README.md`
+- **AND** the mod viewer's "Open default mosaic" opens the mosaic with its tile
 
 #### Scenario: Mosaic of a picked mod
 - **WHEN** a picked mosaic's `mod` is `./my_mod`, and `my_mod/mod_conf.yaml` is picked

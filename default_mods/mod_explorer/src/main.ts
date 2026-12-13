@@ -1,6 +1,8 @@
 /**
- * Default mod: lists the mods of the catalog and opens the viewer for
- * the one the user picks. It lists the catalog again when it changes.
+ * Default mod: lists the mods of the catalog, with where each file lives
+ * and whether the user added it, and opens the viewer for the one the user
+ * picks. "Import…" and "Add by URL…" open the app's user catalog dialogs.
+ * It lists the catalog again when it changes.
  *
  * Like the other default mods, it is built from the default mods' shared
  * interface (default_mods/ui/): its cards are in the shared card grid, with
@@ -15,7 +17,7 @@ import {
   showModsLoading,
 } from "./explorer_page.ts";
 import type { ExplorerView } from "./explorer_view.ts";
-import { inspectMods, readModSources } from "./mod_entries.ts";
+import { inspectMods } from "./mod_entries.ts";
 
 /** The viewer opened for a selected mod when the config names none. */
 const DEFAULT_VIEWER = "mod_viewer";
@@ -33,7 +35,7 @@ async function drawListing(
   listing: number,
   catalog: Catalog,
 ): Promise<void> {
-  const entries = await inspectMods(view.engine, readModSources(catalog));
+  const entries = await inspectMods(view.engine, catalog.mods);
   if (listing !== view.listingCount) {
     return;
   }

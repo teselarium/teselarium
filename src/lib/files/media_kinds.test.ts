@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MAX_STORED_MEDIA_BYTES, readMediaType } from "./media_kinds.ts";
+import {
+  MAX_STORED_MEDIA_BYTES,
+  readMediaType,
+  readModAssetType,
+} from "./media_kinds.ts";
 
 describe("readMediaType", function describeReadMediaType(): void {
   it("Cover image", function readsUpperCaseJpeg(): void {
@@ -38,5 +42,30 @@ describe("readMediaType", function describeReadMediaType(): void {
 
   it("limits stored media to 25 MB", function namesLimit(): void {
     expect(MAX_STORED_MEDIA_BYTES).toBe(25 * 1024 * 1024);
+  });
+});
+
+describe("readModAssetType", function describeReadModAssetType(): void {
+  it("Font of a mod", function readsFont(): void {
+    expect(readModAssetType("fonts/title.woff2")).toBe("font/woff2");
+  });
+
+  it("reads each kind of mod asset", function readsEachKind(): void {
+    expect(readModAssetType("a.woff")).toBe("font/woff");
+    expect(readModAssetType("a.TTF")).toBe("font/ttf");
+    expect(readModAssetType("a.otf")).toBe("font/otf");
+    expect(readModAssetType("styles/a.Css")).toBe("text/css");
+    expect(readModAssetType("icon.svg")).toBe("image/svg+xml");
+    expect(readModAssetType("theme.mp3")).toBe("audio/mpeg");
+  });
+
+  it("reads no code or data file", function rejectsCode(): void {
+    expect(readModAssetType("main.js")).toBeNull();
+    expect(readModAssetType("data.json")).toBeNull();
+    expect(readModAssetType("README.md")).toBeNull();
+  });
+
+  it("Font next to a tile", function keepsFontsOutOfMedia(): void {
+    expect(readMediaType("title.woff2")).toBeNull();
   });
 });

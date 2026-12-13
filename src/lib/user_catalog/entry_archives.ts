@@ -9,7 +9,7 @@ import type { ArchivedEntry, ArchivedMedia } from "./folder_archive.ts";
 import { readExportFileName } from "./user_catalog_entries.ts";
 import type { UserCatalogEntry } from "./user_catalog_entries.ts";
 
-/** The `.zip` of a stored collection or tile, its name, and the changes that make its files unchanged since export. */
+/** The `.zip` of a stored collection, tile or mod, its name, and the changes that make its files unchanged since export. */
 export interface CollectionArchive {
   /** `<name>.zip`, after the collection's folder, or its file's name. */
   name: string;
@@ -172,20 +172,19 @@ function removeYamlExtension(fileName: string): string {
 }
 
 /**
- * The `.zip`'s name of a stored collection: the folder its file is in, by
- * its provenance path, or the picked folder for a file at the folder's top,
- * or the file's name without its extension for a collection imported alone.
+ * The `.zip`'s name of a stored collection or mod: the folder its file is
+ * in, by its provenance path, or the picked folder for a file at the
+ * folder's top, or the file's name without its extension for a file
+ * imported alone.
  */
-export function readCollectionArchiveName(
-  collection: UserCatalogEntry,
-): string {
-  const path = collection.provenance.path ?? "collection.yaml";
+export function readFolderArchiveName(entry: UserCatalogEntry): string {
+  const path = entry.provenance.path ?? readExportFileName(entry);
   const segments = path.split("/");
   let name = removeYamlExtension(segments[segments.length - 1]);
   if (segments.length > 1) {
     name = segments[segments.length - 2];
-  } else if (collection.provenance.folder !== null) {
-    name = collection.provenance.folder;
+  } else if (entry.provenance.folder !== null) {
+    name = entry.provenance.folder;
   }
   const archiveName = `${name}.zip`;
   return archiveName;
@@ -214,7 +213,7 @@ export function buildCollectionArchive(
     changes,
   );
   const archive: CollectionArchive = {
-    name: readCollectionArchiveName(collection.entry),
+    name: readFolderArchiveName(collection.entry),
     bytes: zipFiles(files),
     changes,
   };
@@ -246,6 +245,27 @@ export function buildTileArchive(tile: ArchivedEntry): CollectionArchive {
   );
   const archive: CollectionArchive = {
     name: readTileArchiveName(tile.entry),
+    bytes: zipFiles(files),
+    changes,
+  };
+  return archive;
+}
+
+/**
+ * The `.zip` of a stored mod (see "Export an entry"): its mod file and the
+ * files it brought, given as its `media`, at their paths from the mod
+ * file's folder, or from the folder it shares with a file outside it. The
+ * changes sync the mod file with its current version.
+ */
+export function buildModArchive(mod: ArchivedEntry): CollectionArchive {
+  const changes = buildNoChanges();
+  const files = buildArchiveFiles(
+    [mod],
+    listRootMedia([mod], mod.entry.root),
+    changes,
+  );
+  const archive: CollectionArchive = {
+    name: readFolderArchiveName(mod.entry),
     bytes: zipFiles(files),
     changes,
   };

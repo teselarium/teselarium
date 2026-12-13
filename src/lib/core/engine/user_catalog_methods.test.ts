@@ -166,7 +166,7 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     expect(error.code).toBe(INVALID_PARAMS);
     expect(error.message).toBe(
-      'userCatalog.export: "kind" must be one of "mosaic", "collection" or "tile"',
+      'userCatalog.export: "kind" must be one of "mod", "mosaic", "collection" or "tile"',
     );
     expect(requestSpy).not.toHaveBeenCalled();
   });
@@ -609,6 +609,96 @@ describe("entries of each kind", function describeEntryKinds(): void {
 
     expect(error.message).toBe(
       `userCatalog.export: the tile "${STORED_ADDRESS}" is not stored in this browser`,
+    );
+  });
+
+  it("Mod removed by folder", async function resolvesModFolder(): Promise<void> {
+    const modAddress = "https://mods.example.net/clock/mod_conf.yaml";
+    const { context, requestSpy } = await buildUserCatalogContext(true, [
+      { ...REMOTE_ENTRY, kind: "mod", address: modAddress },
+    ]);
+
+    await sendRequest(context, "userCatalog.remove", {
+      kind: "mod",
+      entry: "https://mods.example.net/clock",
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "catalogRemove", address: modAddress }),
+    );
+  });
+
+  it("updates and exports a stored mod", async function asksModDialogs(): Promise<void> {
+    const modAddress = "teselarium-browser:///r1/my_mod/mod_conf.yaml";
+    const { context, requestSpy } = await buildUserCatalogContext(true, [
+      { ...STORED_ENTRY, kind: "mod", address: modAddress },
+    ]);
+
+    await sendRequest(context, "userCatalog.update", {
+      kind: "mod",
+      entry: modAddress,
+    });
+    await sendRequest(context, "userCatalog.export", {
+      kind: "mod",
+      entry: modAddress,
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "catalogUpdate", address: modAddress }),
+    );
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "catalogExport", address: modAddress }),
+    );
+  });
+
+  it("refuses to update a mod that is not stored", async function refusesRemoteModUpdate(): Promise<void> {
+    const modAddress = "https://mods.example.net/clock/mod_conf.yaml";
+    const { context, requestSpy } = await buildUserCatalogContext(true, [
+      { ...REMOTE_ENTRY, kind: "mod", address: modAddress },
+    ]);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.update", {
+        kind: "mod",
+        entry: modAddress,
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toBe(
+      `userCatalog.update: the mod "${modAddress}" is not stored in this browser`,
+    );
+    expect(requestSpy).not.toHaveBeenCalled();
+  });
+
+  it("adds a suggested mod resolved as a mod reference", async function suggestsMod(): Promise<void> {
+    const { context, requestSpy } = await buildUserCatalogContext(true);
+
+    await sendRequest(context, "userCatalog.add", {
+      kind: "mod",
+      entry: "https://mods.example.net/clock/",
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "catalogAdd",
+        suggested: "https://mods.example.net/clock/mod_conf.yaml",
+      }),
+    );
+  });
+
+  it("refuses the history of a mod", async function refusesModHistory(): Promise<void> {
+    const { context } = await buildUserCatalogContext(true);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.history", {
+        kind: "mod",
+        entry: STORED_ADDRESS,
+      }),
+    );
+
+    expect(error.message).toBe(
+      'userCatalog.history: it takes the kind "mosaic", not "mod"',
     );
   });
 

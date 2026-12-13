@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  assignModFiles,
-  buildLocalAddress,
-  walkReferences,
-} from "./reference_walk.ts";
+import { buildLocalAddress, walkReferences } from "./reference_walk.ts";
 import type { WalkedFile, WalkedKind } from "./reference_walk.ts";
 
 function walked(
@@ -95,6 +91,21 @@ describe("walkReferences", function describeWalk(): void {
     expect(walk.rootGroups.get("poets.yaml")).toBe("poets.yaml");
   });
 
+  it("Mosaic of a picked mod", function groupsMosaicWithMod(): void {
+    const walk = walkReferences([
+      walked("nobel_map.yaml", "mosaic", [
+        buildLocalAddress("my_mod/mod_conf.yaml"),
+      ]),
+      walked("my_mod/mod_conf.yaml", "mod", [
+        buildLocalAddress("my_mod/mosaic.yaml"),
+      ]),
+      walked("my_mod/mosaic.yaml", "mosaic"),
+    ]);
+
+    expect(walk.rootGroups.get("my_mod/mod_conf.yaml")).toBe("nobel_map.yaml");
+    expect(walk.rootGroups.get("my_mod/mosaic.yaml")).toBe("nobel_map.yaml");
+  });
+
   it("follows only references to files of the expected kind", function followsKinds(): void {
     const walk = walkReferences([
       walked("laureates.yaml", "collection", [
@@ -105,43 +116,5 @@ describe("walkReferences", function describeWalk(): void {
 
     expect(walk.collectionTiles.get("laureates.yaml")).toEqual([]);
     expect(walk.rootGroups.get("nobel_map.yaml")).toBe("nobel_map.yaml");
-  });
-});
-
-describe("assignModFiles", function describeModFiles(): void {
-  it("Tile type file of a mod", function claimsModFolder(): void {
-    const modFiles = assignModFiles(
-      [
-        "my_mod/mod_conf.yaml",
-        "my_mod/item_type.md",
-        "my_mod/README.md",
-        "nobel_map.yaml",
-        "my_mod_notes.md",
-      ],
-      ["my_mod/mod_conf.yaml"],
-    );
-
-    expect(modFiles.mods.get("my_mod/mod_conf.yaml")).toEqual([
-      "my_mod/item_type.md",
-      "my_mod/README.md",
-    ]);
-    expect([...modFiles.owned]).toEqual([
-      "my_mod/mod_conf.yaml",
-      "my_mod/item_type.md",
-      "my_mod/README.md",
-    ]);
-  });
-
-  it("gives a nested mod file to the outer mod", function claimsNestedMod(): void {
-    const modFiles = assignModFiles(
-      ["mods/a/mod_conf.yaml", "mods/a/b/mod_conf.yaml", "mods/a/b/main.js"],
-      ["mods/a/b/mod_conf.yaml", "mods/a/mod_conf.yaml"],
-    );
-
-    expect([...modFiles.mods.keys()]).toEqual(["mods/a/mod_conf.yaml"]);
-    expect(modFiles.mods.get("mods/a/mod_conf.yaml")).toEqual([
-      "mods/a/b/mod_conf.yaml",
-      "mods/a/b/main.js",
-    ]);
   });
 });

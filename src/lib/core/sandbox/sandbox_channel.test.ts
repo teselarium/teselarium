@@ -96,6 +96,36 @@ describe("Stored media sent to the frame", function describeFrameMedia(): void {
     enginePort.close();
   });
 
+  it("transfers copies of a stored mod's assets with sandbox.connect", function transfersConnectAssets(): void {
+    const fakeFrame = createFakeFrame();
+    const cover = buildCover();
+    const icon: FrameMedia = {
+      source: "teselarium-browser:///r1/my_mod/icon.svg",
+      type: "image/svg+xml",
+      bytes: new TextEncoder().encode("<svg></svg>").buffer,
+    };
+
+    const enginePort = openSandboxChannel(fakeFrame.target, {
+      ...CONNECT_PARAMS,
+      media: [cover],
+      assets: [icon],
+    });
+
+    const posted = fakeFrame.posted[0];
+    const params = (posted.message as ConnectMessage).params;
+    const sentAssets = params.assets ?? [];
+    expect(posted.transfer).toHaveLength(3);
+    expect(posted.transfer[1]).toBe(params.media?.[0].bytes);
+    expect(posted.transfer[2]).toBe(sentAssets[0].bytes);
+    expect(sentAssets[0]).toMatchObject({
+      source: icon.source,
+      type: "image/svg+xml",
+    });
+    expect(sentAssets[0].bytes).not.toBe(icon.bytes);
+    expect(icon.bytes.byteLength).toBe(11);
+    enginePort.close();
+  });
+
   it("transfers the bytes with a notification, and keeps the originals whole", async function transfersNotificationMedia(): Promise<void> {
     const channel = new MessageChannel();
     const cover = buildCover();

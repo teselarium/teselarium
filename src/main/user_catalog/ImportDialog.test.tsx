@@ -136,8 +136,8 @@ describe("ImportDialog", function describeImportDialog(): void {
     expect(tiles).toHaveTextContent("laureates/tiles/b.mdTileNot a tile");
     expect(findReviewRow("notes.md")).toHaveTextContent("TileNew");
     const mod = findReviewRow("my_mod/mod_conf.yaml");
-    expect(mod).toHaveTextContent("ModNot importable yet");
-    expect(mod).toHaveTextContent("Its folder holds 1 other file.");
+    expect(mod).toHaveTextContent("ModNot a mod");
+    expect(mod).toHaveTextContent('"version" must be a non-empty string');
     expect(
       within(mod).getByRole("checkbox", {
         name: "Import my_mod/mod_conf.yaml",
@@ -158,6 +158,65 @@ describe("ImportDialog", function describeImportDialog(): void {
         "tile notes.md",
       ]);
     });
+  });
+
+  it("Folder with a mod and its mosaic", async function importsModAndMosaic(): Promise<void> {
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, IMPORT);
+    const modText = [
+      "mod:",
+      '  title: "My mod"',
+      '  version: "1.0.0"',
+      '  entrypoint: "./main.js"',
+      '  test_path: "./test.js"',
+      "",
+    ].join("\n");
+    const mosaicText = 'mosaic:\n  title: "Nobel map"\n  mod: "./my_mod"\n';
+
+    pickWithInput("Folder to import", [
+      buildPickedFile("mod_conf.yaml", modText, "mixed/my_mod/mod_conf.yaml"),
+      buildPickedFile(
+        "main.js",
+        "export default function mount() {}\n",
+        "mixed/my_mod/main.js",
+      ),
+      buildPickedFile("icon.svg", "<svg></svg>", "mixed/my_mod/icon.svg"),
+      buildPickedFile("README.md", "# My mod\n", "mixed/my_mod/README.md"),
+      buildPickedFile("nobel_map.yaml", mosaicText, "mixed/nobel_map.yaml"),
+    ]);
+    await waitForReview();
+
+    const list = screen.getByRole("list", { name: "Picked files" });
+    expect(list.querySelectorAll(":scope > li")).toHaveLength(2);
+    const mod = findReviewRow("my_mod/mod_conf.yaml");
+    expect(mod).toHaveTextContent("ModNew");
+    expect(mod).toHaveTextContent("My mod");
+    expect(mod).toHaveTextContent("Brings 2 files.");
+    expect(mod).toHaveTextContent(
+      '"./test.js" is not in this browser, so its tests will not run until it is',
+    );
+    const mosaic = findReviewRow("nobel_map.yaml");
+    expect(mosaic).toHaveTextContent("MosaicNew");
+    expect(mosaic).not.toHaveTextContent("is not in this browser");
+    expect(screen.queryByText(/ignored/)).toBeNull();
+
+    fireEvent.click(readImportButton());
+
+    await waitFor(function expectModAndMosaicStored(): void {
+      const kinds: string[] = [];
+      for (const entry of readUserCatalogSnapshot(fixture.store).entries) {
+        kinds.push(`${entry.kind} ${entry.provenance.path ?? ""}`);
+      }
+      expect(kinds).toEqual([
+        "mod my_mod/mod_conf.yaml",
+        "mosaic nobel_map.yaml",
+      ]);
+    });
+    const [modEntry] = readUserCatalogSnapshot(fixture.store).entries;
+    expect(modEntry.files).toHaveLength(2);
+    expect(await fixture.database.readText(modEntry.files?.[0] ?? "")).toBe(
+      "export default function mount() {}\n",
+    );
   });
 
   it("Picked again after a change", async function showsStatuses(): Promise<void> {

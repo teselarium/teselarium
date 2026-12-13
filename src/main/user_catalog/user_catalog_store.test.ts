@@ -13,6 +13,10 @@ import {
 } from "../settings/recently_used.ts";
 import type { RecentlyUsed } from "../settings/recently_used.ts";
 import {
+  readSiteDecisionsSnapshot,
+  rememberSiteDecisions,
+} from "../settings/site_decisions.ts";
+import {
   applyUserCatalogChanges,
   createUserCatalogNotices,
   createUserCatalogStore,
@@ -380,6 +384,72 @@ describe("applyUserCatalogChanges", function describeApply(): void {
 
     expect(readUserCatalogSnapshot(store).entries).toEqual([]);
     expect(readRecentlyUsedSnapshot(recentlyUsed).mosaics).toEqual([]);
+  });
+
+  it("Re-added mod asks again", async function forgetsModDecisions(): Promise<void> {
+    const { store } = buildStoreFixture();
+    const clock: UserCatalogEntry = {
+      ...REMOTE_ENTRY,
+      kind: "mod",
+      address: "https://mods.example.net/clock/mod_conf.yaml",
+    };
+    const otherDecision = {
+      mod: "https://mods.example.net/probe/mod_conf.yaml",
+      title: "Probe",
+      category: "show",
+      host: "https://upload.wikimedia.org",
+      allowed: true,
+    } as const;
+    await applyUserCatalogChanges(store, {
+      putFiles: [],
+      putEntries: [clock],
+      deleteAddresses: [],
+    });
+    rememberSiteDecisions(store.siteDecisions, [
+      { ...otherDecision, mod: clock.address, title: "Clock" },
+      otherDecision,
+    ]);
+
+    await applyUserCatalogChanges(store, {
+      putFiles: [],
+      putEntries: [],
+      deleteAddresses: [clock.address],
+    });
+    await applyUserCatalogChanges(store, {
+      putFiles: [],
+      putEntries: [clock],
+      deleteAddresses: [],
+    });
+
+    expect(readSiteDecisionsSnapshot(store.siteDecisions)).toEqual([
+      otherDecision,
+    ]);
+  });
+
+  it("keeps the decisions of a mod still in the catalog", async function keepsModDecisions(): Promise<void> {
+    const { store } = buildStoreFixture();
+    const clock: UserCatalogEntry = {
+      ...REMOTE_ENTRY,
+      kind: "mod",
+      address: "https://mods.example.net/clock/mod_conf.yaml",
+    };
+    const decision = {
+      mod: clock.address,
+      title: "Clock",
+      category: "show",
+      host: "https://upload.wikimedia.org",
+      allowed: true,
+    } as const;
+    await applyUserCatalogChanges(store, {
+      putFiles: [],
+      putEntries: [clock],
+      deleteAddresses: [],
+    });
+    rememberSiteDecisions(store.siteDecisions, [decision]);
+
+    await addRemoteMosaic(store);
+
+    expect(readSiteDecisionsSnapshot(store.siteDecisions)).toEqual([decision]);
   });
 
   it("refuses to write without a database", async function refusesWithoutDatabase(): Promise<void> {

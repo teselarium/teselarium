@@ -240,8 +240,8 @@ export async function serveLinkedTiles(
  */
 export const TEST_MOD_API_RANGE = "^0.4.0";
 
-/** `0.4.1`: the app's mod API version, as mods read it in `context.api.version`. */
-export const APP_MOD_API_VERSION = "0.4.1";
+/** `0.4.2`: the app's mod API version, as mods read it in `context.api.version`. */
+export const APP_MOD_API_VERSION = "0.4.2";
 
 /** `^1.0.0`: an `api` range for a later mod API, which the app's version does not match. */
 export const OTHER_API_RANGE = "^1.0.0";
@@ -546,6 +546,7 @@ interface ProbeGlobal {
     engine: {
       request: (method: string, params?: object) => Promise<unknown>;
       on: (event: string, handler: (params: unknown) => void) => void;
+      assetUrl: (path: string) => string;
     };
     context: Record<string, unknown>;
   };
@@ -883,10 +884,26 @@ export function isPageFullscreen(): boolean {
 export const ICON_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 
-/** What `showAssetNextToMod` found: the image's address, and whether it loaded. */
+/** What `showModAsset` or `showAssetNextToMod` found: the image's address, and whether it loaded. */
 export interface ShownAsset {
   url: string;
   loaded: boolean;
+}
+
+/** Runs in a probe frame: shows the image at `engine.assetUrl(path)`, as the mod guide teaches. */
+export async function showModAsset(path: string): Promise<ShownAsset> {
+  const url = (globalThis as unknown as ProbeGlobal).probe.engine.assetUrl(
+    path,
+  );
+  const image = document.createElement("img");
+  image.src = url;
+  document.body.append(image);
+  try {
+    await image.decode();
+    return { url, loaded: true };
+  } catch {
+    return { url, loaded: false };
+  }
 }
 
 /** Runs in a probe frame: shows the image at `path` resolved against `context.mod.source`. */

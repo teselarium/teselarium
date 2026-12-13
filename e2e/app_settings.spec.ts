@@ -566,18 +566,21 @@ function buildSettingsSeed(page: Page): UserCatalogSeed {
   return seed;
 }
 
-/** The settings seed, with a stored collection and a stored tile of it too. */
+/** The settings seed, with a stored mod, a stored collection and a stored tile of it too. */
 function buildEveryKindSeed(page: Page): UserCatalogSeed {
   const seed = buildSettingsSeed(page);
+  const mod = buildStoredSeedEntry("my_mod/mod_conf.yaml", "mod");
   const collection = buildStoredSeedEntry(
     "laureates/collection.yaml",
     "collection",
   );
   const tile = buildStoredSeedEntry("laureates/tiles/a.md", "tile");
   const everyKind: UserCatalogSeed = {
-    entries: [...seed.entries, collection, tile],
+    entries: [mod, ...seed.entries, collection, tile],
     files: {
       ...seed.files,
+      [mod.address]:
+        'mod:\n  title: "My mod"\n  version: "1.0.0"\n  entrypoint: "./main.js"\n',
       [collection.address]:
         'collection:\n  title: "Laureates"\n  tiles:\n    - path: "./tiles/a.md"\n',
       [tile.address]: '---\ntitle: "A"\n---\n',
@@ -628,7 +631,7 @@ test.describe("Your catalog in Settings", function describeUserCatalog(): void {
 
       const row = userMosaicsRow(page);
       await expect(row).toContainText(
-        "You added 2 mosaics, 1 collection and 1 tile, 3 of them stored in this browser.",
+        "You added 1 mod, 2 mosaics, 1 collection and 1 tile, 4 of them stored in this browser.",
       );
       const rowBox = await row.boundingBox();
       const textBox = await row.locator("p").first().boundingBox();

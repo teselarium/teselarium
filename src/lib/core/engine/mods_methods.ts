@@ -28,8 +28,8 @@ import type {
   OpenLinkOutcome,
 } from "./mod_methods.ts";
 
-/** Resolves a reference against the app's address and the default mods folder. */
-function resolveRequestedMod(
+/** Resolves a mod reference against the app's address and the default mods folder. Raises `INVALID_PARAMS`. */
+export function resolveRequestedMod(
   context: ModMethodContext,
   reference: string,
   method: string,

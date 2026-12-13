@@ -1,7 +1,8 @@
 import { fetchFile, parseYaml } from "../../lib/files/index.ts";
 import type { BrowserFileReader, LocalFiles } from "../../lib/files/index.ts";
 import type { StoredMedia } from "../../lib/core/storage/index.ts";
-import type { ModLoadOptions } from "../../lib/mod/index.ts";
+import { loadModFile } from "../../lib/mod/index.ts";
+import type { ModFile, ModLoadOptions } from "../../lib/mod/index.ts";
 import { validateMosaicDraft } from "../../lib/core/engine/index.ts";
 import type {
   DraftLoadCache,
@@ -104,7 +105,15 @@ function readPickedTile(
   return loadTile(address, { ...readMosaicOptions(store), localFiles });
 }
 
-/** What the import and update reviews read: the current entries, the stored texts, and the real mosaic, collection and tile loaders. */
+function readPickedMod(
+  store: UserCatalogStore,
+  address: string,
+  localFiles: LocalFiles,
+): Promise<ModFile> {
+  return loadModFile(address, { ...readMosaicOptions(store), localFiles });
+}
+
+/** What the import and update reviews read: the current entries, the stored texts, and the real mod file, mosaic, collection and tile loaders. */
 export function buildReviewSources(store: UserCatalogStore): ReviewSources {
   const sources: ReviewSources = {
     entries: store.snapshot.entries,
@@ -115,6 +124,7 @@ export function buildReviewSources(store: UserCatalogStore): ReviewSources {
     readMosaic: readPickedMosaic.bind(undefined, store),
     readCollection: readPickedCollection.bind(undefined, store),
     readTile: readPickedTile.bind(undefined, store),
+    readMod: readPickedMod.bind(undefined, store),
   };
   return sources;
 }
@@ -139,6 +149,7 @@ export function loadUserMosaic(
 
 /** The catalog list of each entry kind. */
 const CATALOG_LISTS = {
+  mod: "mods",
   mosaic: "mosaics",
   collection: "collections",
   tile: "tiles",
@@ -182,8 +193,9 @@ export async function readRemoteFileKind(
 
 /**
  * Loads a remote file with its kind's loader, so a file the loader refuses
- * is not added: a mosaic without its mod or collection, and a collection's
- * index without any of its tiles. Raises the loader's error.
+ * is not added: a mod file without any file it names, a mosaic without its
+ * mod or collection, and a collection's index without any of its tiles.
+ * Raises the loader's error.
  */
 export async function checkRemoteEntry(
   store: UserCatalogStore,
@@ -191,7 +203,9 @@ export async function checkRemoteEntry(
   kind: UserCatalogKind,
 ): Promise<void> {
   const options = readMosaicOptions(store);
-  if (kind === "collection") {
+  if (kind === "mod") {
+    await loadModFile(address, options);
+  } else if (kind === "collection") {
     await readTileCollectionIndex(address, options);
   } else if (kind === "tile") {
     await loadTile(address, options);
@@ -250,9 +264,62 @@ async function readTileMedia(
   return media;
 }
 
+/** A stored file a mod brought, as bytes: a media file's own, or a text's in UTF-8. */
+async function readModFile(
+  store: UserCatalogStore,
+  address: string,
+): Promise<ArchivedMedia | null> {
+  const media = await readUserCatalogBlob(store, address);
+  if (media !== null) {
+    const archived: ArchivedMedia = { address, bytes: media.bytes };
+    return archived;
+  }
+  const text = await readUserCatalogText(store, address);
+  if (text === null) {
+    return null;
+  }
+  const encoded = new TextEncoder().encode(text);
+  const archived: ArchivedMedia = {
+    address,
+    bytes: encoded.buffer.slice(0, encoded.byteLength),
+  };
+  return archived;
+}
+
+/** The files a stored mod brought that the store holds, as bytes. */
+async function readModFiles(
+  store: UserCatalogStore,
+  entry: UserCatalogEntry,
+): Promise<ArchivedMedia[]> {
+  const files: ArchivedMedia[] = [];
+  for (const address of entry.files ?? []) {
+    const file = await readModFile(store, address);
+    if (file !== null) {
+      files.push(file);
+    }
+  }
+  return files;
+}
+
+/** What an export takes with an entry's file: a tile's stored media, a mod's files, or none. */
+async function readEntryFiles(
+  store: UserCatalogStore,
+  entry: UserCatalogEntry,
+  text: string,
+): Promise<ArchivedMedia[]> {
+  if (entry.kind === "tile") {
+    return readTileMedia(store, text, entry);
+  }
+  if (entry.kind === "mod") {
+    return readModFiles(store, entry);
+  }
+  const none: ArchivedMedia[] = [];
+  return none;
+}
+
 /**
- * A stored entry's text and current version, and a tile's stored media, for
- * an export, or `null` when its file is gone.
+ * A stored entry's text and current version, and a tile's stored media or
+ * a mod's files, for an export, or `null` when its file is gone.
  */
 export async function readArchivedEntry(
   store: UserCatalogStore,
@@ -267,7 +334,7 @@ export async function readArchivedEntry(
     entry,
     text,
     currentVersion: versions[0]?.savedAt ?? null,
-    media: entry.kind === "tile" ? await readTileMedia(store, text, entry) : [],
+    media: await readEntryFiles(store, entry, text),
   };
   return archived;
 }
@@ -329,6 +396,10 @@ export async function loadEntryTitle(
   entry: UserCatalogEntry,
 ): Promise<string | null> {
   const options = readMosaicOptions(store);
+  if (entry.kind === "mod") {
+    const modFile = await loadModFile(entry.address, options);
+    return modFile.title;
+  }
   if (entry.kind === "mosaic") {
     const mosaic = await loadMosaicFile(entry.address, options);
     return mosaic.title;

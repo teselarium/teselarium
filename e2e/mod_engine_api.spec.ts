@@ -157,7 +157,7 @@ test.describe(
       expect(answer).toEqual({
         code: -32602,
         message:
-          'userCatalog.export: "kind" must be one of "mosaic", "collection" or "tile"',
+          'userCatalog.export: "kind" must be one of "mod", "mosaic", "collection" or "tile"',
       });
       await expect(actionDialog(page)).toBeHidden();
     });

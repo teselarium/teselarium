@@ -19,6 +19,7 @@ import type {
   StoredVersionKind,
 } from "../core/storage/index.ts";
 import { resolveModReference } from "../mod/index.ts";
+import type { ModFile } from "../mod/index.ts";
 import type { LoadedMosaic } from "../mosaic/index.ts";
 import { resolveCollectionReference } from "../tile/index.ts";
 import type { Tile, TileCollectionIndex } from "../tile/index.ts";
@@ -33,12 +34,17 @@ import {
   listUnreferencedMedia,
   readStoredMediaReferences,
 } from "./media_references.ts";
+import { assignModFolders, listModFiles } from "./mod_files.ts";
+import type { ModFileList, ModFolders } from "./mod_files.ts";
 import {
-  assignModFiles,
-  buildLocalAddress,
-  walkReferences,
-} from "./reference_walk.ts";
-import type { ModFiles, ReferenceWalk, WalkedFile } from "./reference_walk.ts";
+  buildEmptyModPlan,
+  hasModFileChanges,
+  listPlannedAddresses,
+  planModFiles,
+} from "./mod_plans.ts";
+import type { ModFilesPlan, PlannedModFile } from "./mod_plans.ts";
+import { buildLocalAddress, walkReferences } from "./reference_walk.ts";
+import type { ReferenceWalk, WalkedFile } from "./reference_walk.ts";
 import { findStoredEntry } from "./user_catalog_entries.ts";
 import type {
   UserCatalogEntry,
@@ -51,17 +57,17 @@ export const MAX_MOSAIC_BYTES = 1024 * 1024;
 
 const LOCAL_FILES_ROOT = "file:///";
 
-/** What a row of the review is: an entry kind, or a mod file, which is recognized but not imported. */
-export type ImportRowKind = UserCatalogKind | "mod";
+/** What a row of the review is: the kind of the entry it imports, updates or removes. */
+export type ImportRowKind = UserCatalogKind;
 
 /**
  * The status of a row of the review: a picked file that is `new`, or
  * against its entry `changed` (only the file changed since the text it was
- * last synced with), `unchanged`, `changed-here` (only the stored text
- * changed) or a `conflict` (both changed, differently); a picked file its
- * kind's loader refused, `invalid` (not a mosaic), `not-collection` or
- * `not-tile`; a mod file, `not-importable`; or an entry of the picked
- * folder that is `missing` from it.
+ * last synced with, or, for a mod, one of its files changed),
+ * `unchanged`, `changed-here` (only the stored text changed) or a
+ * `conflict` (both changed, differently); a picked file its kind's loader
+ * refused, `invalid` (not a mosaic), `not-collection`, `not-tile` or
+ * `not-mod`; or an entry of the picked folder that is `missing` from it.
  */
 export type ImportStatus =
   | "new"
@@ -72,7 +78,7 @@ export type ImportStatus =
   | "invalid"
   | "not-collection"
   | "not-tile"
-  | "not-importable"
+  | "not-mod"
   | "missing";
 
 /**
@@ -134,8 +140,12 @@ export interface ImportReviewRow {
   tiles: ImportReviewRow[];
   /** For a collection that loaded, what it says of its tiles, otherwise `null`. */
   tileSummary: CollectionTileSummary | null;
-  /** For a mod file, how many other picked files its folder holds, otherwise 0. */
+  /** For a mod, how many picked files it brings (see "A mod brings its files"), otherwise 0. */
   modFileCount: number;
+  /** For a mod, the picked files writing it stores at its root, otherwise empty. */
+  modFiles: PlannedModFile[];
+  /** For a mod's update from its file alone, the stored files it keeps, otherwise empty. */
+  keptModFiles: string[];
 }
 
 /** What an import or an update would change, before the user applies it. */
@@ -145,7 +155,8 @@ export interface ImportReview {
   rows: ImportReviewRow[];
   /**
    * How many picked files are not `.yaml`, `.yml` or `.md`, nor in a mod's
-   * folder, nor media a tile refers to, and were not read.
+   * folder, nor brought by a mod, nor media a tile refers to, and were not
+   * read.
    */
   ignoredCount: number;
   /**
@@ -180,6 +191,8 @@ export interface ReviewSources {
   readCollection: PickedFileLoader<TileCollectionIndex>;
   /** The real tile loader. */
   readTile: PickedFileLoader<Tile>;
+  /** The real mod file loader, which fetches none of the files it names. */
+  readMod: PickedFileLoader<ModFile>;
   /** Makes a new root. Defaults to `crypto.randomUUID()`. */
   createRoot?: () => string;
 }
@@ -202,11 +215,13 @@ interface ReadPickedFile {
   title: string | null;
   error: string | null;
   text: string | null;
-  /** The resolved addresses it references: a mosaic's collection, or a collection's tiles. */
+  /** The resolved addresses it references: a mosaic's mod and collection, a collection's tiles, or a mod's default mosaic. */
   references: string[];
   mosaic: LoadedMosaic | null;
   /** The loaded tile, whose media the review plans, or `null`. */
   tile: Tile | null;
+  /** The loaded mod file, whose files the review plans, or `null`. */
+  mod: ModFile | null;
 }
 
 /** What a loader gives the review: a title and the references it resolved. */
@@ -215,6 +230,7 @@ interface LoadedFile {
   references: string[];
   mosaic: LoadedMosaic | null;
   tile: Tile | null;
+  mod: ModFile | null;
 }
 
 const TOO_LARGE_ERROR = "larger than 1 MB";
@@ -245,6 +261,9 @@ async function loadMosaicFile(
 ): Promise<LoadedFile> {
   const mosaic = await sources.readMosaic(address, localFiles);
   const references: string[] = [];
+  if (mosaic.mod !== null) {
+    references.push(mosaic.mod);
+  }
   if (mosaic.collection !== null) {
     references.push(mosaic.collection);
   }
@@ -253,6 +272,7 @@ async function loadMosaicFile(
     references,
     mosaic,
     tile: null,
+    mod: null,
   };
   return loaded;
 }
@@ -268,6 +288,7 @@ async function loadCollectionFile(
     references: [...collectionIndex.tiles],
     mosaic: null,
     tile: null,
+    mod: null,
   };
   return loaded;
 }
@@ -284,11 +305,32 @@ async function loadTileFile(
     references: [],
     mosaic: null,
     tile,
+    mod: null,
   };
   return loaded;
 }
 
-/** Loads a picked file with its kind's loader. A mod file is not loaded. */
+async function loadModFileOfKind(
+  address: string,
+  localFiles: LocalFiles,
+  sources: ReviewSources,
+): Promise<LoadedFile> {
+  const modFile = await sources.readMod(address, localFiles);
+  const references: string[] = [];
+  if (modFile.defaultMosaic !== null) {
+    references.push(modFile.defaultMosaic);
+  }
+  const loaded: LoadedFile = {
+    title: modFile.title,
+    references,
+    mosaic: null,
+    tile: null,
+    mod: modFile,
+  };
+  return loaded;
+}
+
+/** Loads a picked file with its kind's loader. */
 function loadFileOfKind(
   kind: ImportRowKind,
   address: string,
@@ -300,6 +342,9 @@ function loadFileOfKind(
   }
   if (kind === "tile") {
     return loadTileFile(address, localFiles, sources);
+  }
+  if (kind === "mod") {
+    return loadModFileOfKind(address, localFiles, sources);
   }
   return loadMosaicFile(address, localFiles, sources);
 }
@@ -317,21 +362,11 @@ async function readPickedFile(
       references: [],
       mosaic: null,
       tile: null,
+      mod: null,
     };
     return tooLarge;
   }
   const text = await file.content.text();
-  if (file.kind === "mod") {
-    const modFile: ReadPickedFile = {
-      title: null,
-      error: null,
-      text,
-      references: [],
-      mosaic: null,
-      tile: null,
-    };
-    return modFile;
-  }
   try {
     const loaded = await loadFileOfKind(
       file.kind,
@@ -349,6 +384,7 @@ async function readPickedFile(
       references: [],
       mosaic: null,
       tile: null,
+      mod: null,
     };
     return invalid;
   }
@@ -576,7 +612,7 @@ const REFUSED_STATUSES: Record<ImportRowKind, ImportStatus> = {
   mosaic: "invalid",
   collection: "not-collection",
   tile: "not-tile",
-  mod: "not-importable",
+  mod: "not-mod",
 };
 
 function readPickedStatus(
@@ -585,7 +621,7 @@ function readPickedStatus(
   entry: UserCatalogEntry | null,
   history: EntryHistory,
 ): ImportStatus {
-  if (kind === "mod" || picked.error !== null || picked.text === null) {
+  if (picked.error !== null || picked.text === null) {
     return REFUSED_STATUSES[kind];
   }
   if (entry === null) {
@@ -638,25 +674,105 @@ async function planRowMedia(
   return plan;
 }
 
+/** What the review knows of the picked mods. */
+interface PickedMods {
+  /** The files each picked mod brings, by its path. A mod not listed brings none of the picked files. */
+  lists: ReadonlyMap<string, ModFileList>;
+  /** Every picked file's content, by its trimmed path. */
+  contents: ReadonlyMap<string, Blob>;
+  /** Whether a mod's stored files that are not picked stay, as in an update from the mod file alone. */
+  keepsStoredFiles: boolean;
+}
+
+/** What building a row reads besides its own file. */
+interface RowInputs {
+  localFiles: LocalFiles;
+  sources: ReviewSources;
+  pickedMedia: PickedMediaFiles;
+  mods: PickedMods;
+  /** The picked files already read, by path, so each is loaded once. */
+  reads: Map<string, ReadPickedFile>;
+}
+
+/** Reads a picked file with its kind's loader once per review. */
+async function readPickedFileOnce(
+  file: PlannedFile,
+  inputs: RowInputs,
+): Promise<ReadPickedFile> {
+  const read = inputs.reads.get(file.path);
+  if (read !== undefined) {
+    return read;
+  }
+  const picked = await readPickedFile(file, inputs.localFiles, inputs.sources);
+  inputs.reads.set(file.path, picked);
+  return picked;
+}
+
+/** The plan of the files a row brings when its file loaded as a mod, otherwise none. */
+async function planRowModFiles(
+  picked: ReadPickedFile,
+  path: string,
+  address: string,
+  entry: UserCatalogEntry | null,
+  inputs: RowInputs,
+): Promise<ModFilesPlan> {
+  if (picked.mod === null) {
+    return buildEmptyModPlan();
+  }
+  const list =
+    inputs.mods.lists.get(path) ?? listModFiles(picked.mod, [], [path]);
+  return planModFiles(
+    list,
+    { path, address, entry, keepsStoredFiles: inputs.mods.keepsStoredFiles },
+    inputs.mods.contents,
+    inputs.sources.storedFiles,
+  );
+}
+
+/** A mod whose file is unchanged is changed when one of the files it brings is. */
+async function readModStatus(
+  status: ImportStatus,
+  plan: ModFilesPlan,
+  entry: UserCatalogEntry | null,
+  sources: ReviewSources,
+): Promise<ImportStatus> {
+  if (status !== "unchanged" || entry === null || entry.kind !== "mod") {
+    return status;
+  }
+  const isChanged = await hasModFileChanges(plan, entry, sources.storedFiles);
+  return isChanged ? "changed" : status;
+}
+
 async function buildPickedRow(
   file: PlannedFile,
   target: RowTarget,
-  localFiles: LocalFiles,
-  sources: ReviewSources,
-  pickedMedia: PickedMediaFiles,
+  inputs: RowInputs,
 ): Promise<ImportReviewRow> {
-  const picked = await readPickedFile(file, localFiles, sources);
+  const { localFiles, sources } = inputs;
+  const picked = await readPickedFileOnce(file, inputs);
   const address =
     target.entry?.address ?? buildBrowserFileAddress(target.root, file.path);
   const mediaPlan = await planRowMedia(
     picked,
     address,
     target.root,
-    pickedMedia,
+    inputs.pickedMedia,
     sources,
   );
+  const modPlan = await planRowModFiles(
+    picked,
+    file.path,
+    address,
+    target.entry,
+    inputs,
+  );
   const history = await readEntryHistory(target.entry, sources);
-  const status = readPickedStatus(file.kind, picked, target.entry, history);
+  const status = await readModStatus(
+    readPickedStatus(file.kind, picked, target.entry, history),
+    modPlan,
+    target.entry,
+    sources,
+  );
   const createRoot = sources.createRoot ?? createRandomRoot;
   const row: ImportReviewRow = {
     kind: file.kind,
@@ -664,15 +780,18 @@ async function buildPickedRow(
     status,
     title: picked.title,
     error: picked.error,
-    warnings: listReferenceWarnings(
-      file.kind,
-      picked,
-      file.path,
-      address,
-      localFiles,
-      sources.entries,
-    ),
-    mediaWarnings: mediaPlan.warnings,
+    warnings: [
+      ...listReferenceWarnings(
+        file.kind,
+        picked,
+        file.path,
+        address,
+        localFiles,
+        sources.entries,
+      ),
+      ...modPlan.warnings,
+    ],
+    mediaWarnings: [...mediaPlan.warnings, ...modPlan.mediaWarnings],
     media: mediaPlan.media,
     mediaReferences: mediaPlan.references,
     address,
@@ -684,7 +803,9 @@ async function buildPickedRow(
     replacesLocalChanges: false,
     tiles: [],
     tileSummary: null,
-    modFileCount: 0,
+    modFileCount: modPlan.count,
+    modFiles: modPlan.files,
+    keptModFiles: modPlan.kept,
   };
   return row;
 }
@@ -741,6 +862,8 @@ function buildMissingRow(entry: UserCatalogEntry): ImportReviewRow {
     tiles: [],
     tileSummary: null,
     modFileCount: 0,
+    modFiles: [],
+    keptModFiles: [],
   };
   return row;
 }
@@ -831,17 +954,17 @@ function listModPaths(files: readonly PlannedFile[]): string[] {
   return modPaths;
 }
 
-/** How many picked files are neither read, nor in a mod's folder, nor media a tile refers to. */
+/** How many picked files are neither read, nor a mod's, nor media a tile refers to. */
 function countIgnoredFiles(
   paths: readonly string[],
-  modFiles: ModFiles,
+  modFolders: ModFolders,
   usedMedia: ReadonlySet<string>,
 ): number {
   let count = 0;
   for (const path of paths) {
     const isKept =
       isImportableFileName(path) ||
-      modFiles.owned.has(path) ||
+      modFolders.owned.has(path) ||
       usedMedia.has(path);
     if (!isKept) {
       count += 1;
@@ -888,20 +1011,18 @@ class RootChooser {
   }
 }
 
-/** The picked files the walk follows: not mods, and not in a mod's folder. */
+/** The picked files the walk follows: those with rows, the files a mod brings left out. */
 function listWalkedFiles(
   files: readonly PlannedFile[],
   references: ReadonlyMap<string, string[]>,
 ): WalkedFile[] {
   const walked: WalkedFile[] = [];
   for (const file of files) {
-    if (file.kind !== "mod") {
-      walked.push({
-        path: file.path,
-        kind: file.kind,
-        references: references.get(file.path) ?? [],
-      });
-    }
+    walked.push({
+      path: file.path,
+      kind: file.kind,
+      references: references.get(file.path) ?? [],
+    });
   }
   return walked;
 }
@@ -909,13 +1030,12 @@ function listWalkedFiles(
 /** The resolved references of each file the walk follows, read by its kind's loader. */
 async function readFileReferences(
   files: readonly PlannedFile[],
-  localFiles: LocalFiles,
-  sources: ReviewSources,
+  inputs: RowInputs,
 ): Promise<Map<string, string[]>> {
   const references = new Map<string, string[]>();
   for (const file of files) {
-    if (file.kind === "mosaic" || file.kind === "collection") {
-      const picked = await readPickedFile(file, localFiles, sources);
+    if (file.kind !== "tile") {
+      const picked = await readPickedFileOnce(file, inputs);
       references.set(file.path, picked.references);
     }
   }
@@ -984,13 +1104,12 @@ function attachCollectionTiles(
     row.error === null ? summarizeTiles(row, tiles, listed) : null;
 }
 
-/** The rows of the review, in the order picked: mosaics, collections with their tiles, loose tiles and mods. */
+/** The rows of the review, in the order picked: mods, mosaics, collections with their tiles, and loose tiles. */
 function listTopLevelRows(
   files: readonly PlannedFile[],
   rowsByPath: ReadonlyMap<string, ImportReviewRow>,
   walk: ReferenceWalk,
   references: ReadonlyMap<string, string[]>,
-  modFiles: ModFiles,
 ): ImportReviewRow[] {
   const rows: ImportReviewRow[] = [];
   const looseTiles = new Set(walk.looseTiles);
@@ -1010,28 +1129,210 @@ function listTopLevelRows(
         references.get(file.path)?.length ?? 0,
       );
     }
-    if (file.kind === "mod") {
-      row.modFileCount = modFiles.mods.get(file.path)?.length ?? 0;
-    }
     rows.push(row);
   }
   return rows;
 }
 
+/** Every picked file's content, by its path trimmed of leading slashes. */
+function indexPickedContents(picked: readonly PickedFile[]): Map<string, Blob> {
+  const contents = new Map<string, Blob>();
+  for (const pickedFile of picked) {
+    contents.set(trimLeadingSlashes(pickedFile.path), pickedFile.content);
+  }
+  return contents;
+}
+
+/** The picked files that belong to mods, the files each mod brings, and what its default mosaic references. */
+interface PickedModFiles {
+  folders: ModFolders;
+  lists: Map<string, ModFileList>;
+  /**
+   * By mod path, the addresses its picked default mosaic references. The
+   * collection among them shares the mod's root, so the stored mosaic
+   * still finds it.
+   */
+  defaultMosaicReferences: Map<string, string[]>;
+}
+
+/** The mod files of the classified files that the mod loader accepted, by path. */
+async function readPickedModFiles(
+  classified: readonly PlannedFile[],
+  inputs: RowInputs,
+): Promise<Map<string, ModFile>> {
+  const modFiles = new Map<string, ModFile>();
+  for (const file of classified) {
+    if (file.kind !== "mod") {
+      continue;
+    }
+    const picked = await readPickedFileOnce(file, inputs);
+    if (picked.mod !== null) {
+      modFiles.set(file.path, picked.mod);
+    }
+  }
+  return modFiles;
+}
+
+/** The kinds of picked files a default mosaic brings as entries: its collection, and that collection's tiles. */
+const DEFAULT_MOSAIC_ENTRY_KINDS: readonly ImportRowKind[] = [
+  "collection",
+  "tile",
+];
+
+/** The classified files by their `file:///` address. */
+function indexPlannedFiles(
+  classified: readonly PlannedFile[],
+): Map<string, PlannedFile> {
+  const byAddress = new Map<string, PlannedFile>();
+  for (const file of classified) {
+    byAddress.set(buildLocalAddress(file.path), file);
+  }
+  return byAddress;
+}
+
+/** The picked collections and tiles a mosaic or a collection references, in its order. */
+async function listReferencedEntryFiles(
+  file: PlannedFile,
+  byAddress: ReadonlyMap<string, PlannedFile>,
+  inputs: RowInputs,
+): Promise<PlannedFile[]> {
+  const picked = await readPickedFileOnce(file, inputs);
+  const referenced: PlannedFile[] = [];
+  for (const address of picked.references) {
+    const target = byAddress.get(address);
+    if (
+      target !== undefined &&
+      DEFAULT_MOSAIC_ENTRY_KINDS.includes(target.kind)
+    ) {
+      referenced.push(target);
+    }
+  }
+  return referenced;
+}
+
+/**
+ * The paths of the picked files the default mosaics bring: each one's
+ * collection and that collection's tiles. They are entries of their own,
+ * even in their mod's folder (see "A mod brings its files").
+ */
+async function listDefaultMosaicEntries(
+  defaultMosaics: readonly PlannedFile[],
+  classified: readonly PlannedFile[],
+  inputs: RowInputs,
+): Promise<Set<string>> {
+  const byAddress = indexPlannedFiles(classified);
+  const entryPaths = new Set<string>();
+  const pending: PlannedFile[] = [...defaultMosaics];
+  let file = pending.shift();
+  while (file !== undefined) {
+    for (const target of await listReferencedEntryFiles(
+      file,
+      byAddress,
+      inputs,
+    )) {
+      if (!entryPaths.has(target.path)) {
+        entryPaths.add(target.path);
+        pending.push(target);
+      }
+    }
+    file = pending.shift();
+  }
+  return entryPaths;
+}
+
+function findPlannedFile(
+  classified: readonly PlannedFile[],
+  path: string | null,
+): PlannedFile | null {
+  for (const file of classified) {
+    if (file.path === path) {
+      return file;
+    }
+  }
+  return null;
+}
+
+/**
+ * Gives each picked mod file the picked files of its folder, except the
+ * collection and tiles its default mosaic brings, which have rows of their
+ * own, and lists the files each one brings (`listModFiles`), its default
+ * mosaic among them, which then belong to it too, wherever they are.
+ */
+async function assignPickedModFiles(
+  paths: readonly string[],
+  classified: readonly PlannedFile[],
+  inputs: RowInputs,
+): Promise<PickedModFiles> {
+  const modFiles = await readPickedModFiles(classified, inputs);
+  const defaultMosaics: PlannedFile[] = [];
+  const defaultMosaicReferences = new Map<string, string[]>();
+  for (const [modPath, modFile] of modFiles) {
+    const defaultMosaic = findPlannedFile(
+      classified,
+      listModFiles(modFile, [], paths).defaultMosaic,
+    );
+    if (defaultMosaic !== null) {
+      defaultMosaics.push(defaultMosaic);
+      const read = await readPickedFileOnce(defaultMosaic, inputs);
+      defaultMosaicReferences.set(modPath, read.references);
+    }
+  }
+  const folders = assignModFolders(
+    paths,
+    listModPaths(classified),
+    await listDefaultMosaicEntries(defaultMosaics, classified, inputs),
+  );
+  const lists = new Map<string, ModFileList>();
+  for (const [modPath, folderPaths] of folders.mods) {
+    const modFile = modFiles.get(modPath);
+    if (modFile === undefined) {
+      continue;
+    }
+    const list = listModFiles(modFile, folderPaths, paths);
+    lists.set(modPath, list);
+    for (const path of list.brought) {
+      folders.owned.add(path);
+    }
+  }
+  const pickedModFiles: PickedModFiles = {
+    folders,
+    lists,
+    defaultMosaicReferences,
+  };
+  return pickedModFiles;
+}
+
+/** The files with rows: those no mod owns, and the mod files that own the others. */
+function listRowFiles(
+  classified: readonly PlannedFile[],
+  folders: ModFolders,
+): PlannedFile[] {
+  const files: PlannedFile[] = [];
+  for (const file of classified) {
+    const isOwned = folders.owned.has(file.path);
+    if (!isOwned || folders.mods.has(file.path)) {
+      files.push(file);
+    }
+  }
+  return files;
+}
+
 /**
  * The review of picked files. `picked` holds each file's path inside the
  * picked folder, or its file name when `folderName` is `null`. Files that
- * are not `.yaml`, `.yml` or `.md` are counted and never read, and so are
- * the files in a mod file's folder, except the media files a tile refers
- * to, which the tile's row plans to store (`planTileMedia`) and which are
- * not counted. Each file's kind is read from its
- * content, and it is loaded with its kind's loader. A file matches the
- * stored entry of the same folder name and path, and is its update. A
- * collection brings the picked tiles it lists, which have no row of their
- * own, and the picked tiles no collection lists are loose tiles. A folder
- * keeps the root of its earlier import, and single files get one root per
- * group of files that reference each other. The entries of the folder that
- * the picked files lack are `missing` rows.
+ * are not `.yaml`, `.yml` or `.md` are counted and never read, except the
+ * media files a tile refers to, which the tile's row plans to store
+ * (`planTileMedia`), and the files a mod brings, which the mod's row plans
+ * to store (`planModFiles`). The other files of a mod's folder belong to it
+ * and are neither read nor counted, except the collection and tiles its
+ * default mosaic brings, which are entries of their own. Each file's
+ * kind is read from its content, and it is loaded with its kind's loader.
+ * A file matches the stored entry of the same folder name and path, and is
+ * its update. A collection brings the picked tiles it lists, which have no
+ * row of their own, and the picked tiles no collection lists are loose
+ * tiles. A folder keeps the root of its earlier import, and single files
+ * get one root per group of files that reference each other. The entries
+ * of the folder that the picked files lack are `missing` rows.
  */
 export async function planImport(
   picked: readonly PickedFile[],
@@ -1039,26 +1340,37 @@ export async function planImport(
   sources: ReviewSources,
 ): Promise<ImportReview> {
   const createRoot = sources.createRoot ?? createRandomRoot;
-  const localFiles = indexLocalFiles(picked);
   let folderRoot: string | null = null;
   if (folderName !== null) {
     folderRoot = findFolderRoot(sources.entries, folderName) ?? createRoot();
   }
   const paths = listTrimmedPaths(picked);
+  const inputs: RowInputs = {
+    localFiles: indexLocalFiles(picked),
+    sources,
+    pickedMedia: { files: listPickedMedia(picked), used: new Set() },
+    mods: {
+      lists: new Map(),
+      contents: indexPickedContents(picked),
+      keepsStoredFiles: false,
+    },
+    reads: new Map(),
+  };
   const classified = await classifyPickedFiles(
     listReadableFiles(picked),
     folderName,
     sources.entries,
   );
-  const modFiles = assignModFiles(paths, listModPaths(classified));
-  const files: PlannedFile[] = [];
-  for (const file of classified) {
-    const isOwned = modFiles.owned.has(file.path);
-    if (!isOwned || modFiles.mods.has(file.path)) {
-      files.push(file);
-    }
+  const modFiles = await assignPickedModFiles(paths, classified, inputs);
+  inputs.mods.lists = modFiles.lists;
+  const files = listRowFiles(classified, modFiles.folders);
+  const references = await readFileReferences(files, inputs);
+  for (const [modPath, mosaicReferences] of modFiles.defaultMosaicReferences) {
+    references.set(modPath, [
+      ...(references.get(modPath) ?? []),
+      ...mosaicReferences,
+    ]);
   }
-  const references = await readFileReferences(files, localFiles, sources);
   const walk = walkReferences(listWalkedFiles(files, references));
   const roots = new RootChooser(folderRoot, createRoot);
   const entries = new Map<string, UserCatalogEntry | null>();
@@ -1067,29 +1379,26 @@ export async function planImport(
     entries.set(file.path, entry);
     roots.claimEntryRoot(walk.rootGroups.get(file.path) ?? file.path, entry);
   }
-  const pickedMedia: PickedMediaFiles = {
-    files: listPickedMedia(picked),
-    used: new Set(),
-  };
   const rowsByPath = new Map<string, ImportReviewRow>();
   for (const file of files) {
     const target = roots.chooseTarget(
       walk.rootGroups.get(file.path) ?? file.path,
       entries.get(file.path) ?? null,
     );
-    rowsByPath.set(
-      file.path,
-      await buildPickedRow(file, target, localFiles, sources, pickedMedia),
-    );
+    rowsByPath.set(file.path, await buildPickedRow(file, target, inputs));
   }
-  const rows = listTopLevelRows(files, rowsByPath, walk, references, modFiles);
+  const rows = listTopLevelRows(files, rowsByPath, walk, references);
   rows.push(
     ...listMissingRows(sources.entries, folderName, new Set(rowsByPath.keys())),
   );
   const review: ImportReview = {
     folder: folderName,
     rows,
-    ignoredCount: countIgnoredFiles(paths, modFiles, pickedMedia.used),
+    ignoredCount: countIgnoredFiles(
+      paths,
+      modFiles.folders,
+      inputs.pickedMedia.used,
+    ),
     storedMediaReferences: await readStoredMediaReferences(
       sources.entries,
       sources.storedFiles,
@@ -1114,13 +1423,130 @@ export async function planUpdate(
   sources: ReviewSources,
 ): Promise<ImportReview> {
   const path = entry.provenance.path ?? picked.path;
-  const localFiles = indexLocalFiles([{ path, content: picked.content }]);
+  const placed: PickedFile[] = [{ path, content: picked.content }];
+  return planEntryUpdate(placed, path, entry, sources, true);
+}
+
+/** The folder of a path, with its trailing slash, or `""` at the top. */
+function readPathFolder(path: string): string {
+  const folder = path.slice(0, path.lastIndexOf("/") + 1);
+  return folder;
+}
+
+function compareDepth(first: PickedFile, second: PickedFile): number {
+  return first.path.split("/").length - second.path.split("/").length;
+}
+
+/** The picked mod file closest to the picked folder's top, or `null` when it holds none. */
+async function findPickedModFile(
+  picked: readonly PickedFile[],
+): Promise<PickedFile | null> {
+  const outerFirst = [...listReadableFiles(picked)].sort(compareDepth);
+  for (const file of outerFirst) {
+    const isSmall = file.content.size <= MAX_MOSAIC_BYTES;
+    if (isSmall && (await readContentKind(file)) === "mod") {
+      return file;
+    }
+  }
+  return null;
+}
+
+/**
+ * The review of a picked folder as the update of a stored mod (see "Update
+ * a mod from its folder"): its mod file closest to the top is read at the
+ * entry's path, and the other picked files at the same paths relative to
+ * it, so they resolve as they will once stored. The files the mod brings
+ * replace its stored ones, which a file that is no longer brought leaves.
+ * Raises an `Error` when the folder holds no mod file.
+ */
+export async function planModUpdate(
+  picked: readonly PickedFile[],
+  entry: UserCatalogEntry,
+  sources: ReviewSources,
+): Promise<ImportReview> {
+  const modFile = await findPickedModFile(picked);
+  if (modFile === null) {
+    throw new Error(
+      `The picked folder holds no mod file to update "${entry.address}" with`,
+    );
+  }
+  const path = entry.provenance.path ?? modFile.path;
+  const pickedFolder = readPathFolder(modFile.path);
+  const placed: PickedFile[] = [];
+  for (const file of listTrimmedFiles(picked)) {
+    if (file.path.startsWith(pickedFolder)) {
+      placed.push({
+        path: readPathFolder(path) + file.path.slice(pickedFolder.length),
+        content: file.content,
+      });
+    }
+  }
+  return planEntryUpdate(placed, path, entry, sources, false);
+}
+
+function listTrimmedFiles(picked: readonly PickedFile[]): PickedFile[] {
+  const trimmed: PickedFile[] = [];
+  for (const file of picked) {
+    trimmed.push({
+      path: trimLeadingSlashes(file.path),
+      content: file.content,
+    });
+  }
+  return trimmed;
+}
+
+/** The files a mod at `path` brings of the placed files, or none for any other entry. */
+async function listUpdateModFiles(
+  placed: readonly PickedFile[],
+  path: string,
+  inputs: RowInputs,
+): Promise<Map<string, ModFileList>> {
+  const file: PlannedFile = {
+    path,
+    kind: "mod",
+    content: inputs.mods.contents.get(path) ?? new Blob(),
+  };
+  const modFiles = await assignPickedModFiles(
+    listTrimmedPaths(placed),
+    [file],
+    inputs,
+  );
+  return modFiles.lists;
+}
+
+/**
+ * The review of the placed files as the update of a stored entry: the file
+ * at `path` is the entry's, and, for a mod, the others are those it may
+ * bring. `keepsStoredFiles` keeps a mod's stored files that are not picked.
+ */
+async function planEntryUpdate(
+  placed: readonly PickedFile[],
+  path: string,
+  entry: UserCatalogEntry,
+  sources: ReviewSources,
+  keepsStoredFiles: boolean,
+): Promise<ImportReview> {
+  const inputs: RowInputs = {
+    localFiles: indexLocalFiles(placed),
+    sources,
+    pickedMedia: { files: [], used: new Set() },
+    mods: {
+      lists: new Map(),
+      contents: indexPickedContents(placed),
+      keepsStoredFiles,
+    },
+    reads: new Map(),
+  };
   const target: RowTarget = { root: entry.root ?? "", entry };
-  const file: PlannedFile = { path, kind: entry.kind, content: picked.content };
-  const row = await buildPickedRow(file, target, localFiles, sources, {
-    files: [],
-    used: new Set(),
-  });
+  const file: PlannedFile = {
+    path,
+    kind: entry.kind,
+    content: inputs.mods.contents.get(path) ?? new Blob(),
+  };
+  if (entry.kind === "mod") {
+    inputs.mods.lists = await listUpdateModFiles(placed, path, inputs);
+  }
+  const row = await buildPickedRow(file, target, inputs);
   const isReplacing =
     row.status === "new" ||
     row.status === "changed-here" ||
@@ -1181,12 +1607,22 @@ export function listDefaultChecked(review: ImportReview): Set<string> {
   return checked;
 }
 
-/** The kind of the entry a row is stored as. A mod row is never stored. */
-function readEntryKind(row: ImportReviewRow): UserCatalogKind {
-  if (row.kind === "mod") {
-    throw new Error(`The mod file "${row.path}" cannot be stored`);
+/** The files a mod row's entry holds once written: the planned ones, then those it keeps. */
+function listRowModFiles(row: ImportReviewRow): string[] {
+  const files = [...listPlannedAddresses(row.modFiles), ...row.keptModFiles];
+  return files;
+}
+
+/** A mod's entry with the files its row writes; any other entry as it is. */
+function withRowModFiles(
+  entry: UserCatalogEntry,
+  row: ImportReviewRow,
+): UserCatalogEntry {
+  if (row.kind !== "mod") {
+    return entry;
   }
-  return row.kind;
+  const modEntry: UserCatalogEntry = { ...entry, files: listRowModFiles(row) };
+  return modEntry;
 }
 
 function buildStoredEntry(
@@ -1204,10 +1640,10 @@ function buildStoredEntry(
       },
       syncedAt: now,
     };
-    return updatedEntry;
+    return withRowModFiles(updatedEntry, row);
   }
   const newEntry: UserCatalogEntry = {
-    kind: readEntryKind(row),
+    kind: row.kind,
     address: row.address,
     place: "browser",
     root: row.root,
@@ -1221,7 +1657,7 @@ function buildStoredEntry(
     },
     syncedAt: now,
   };
-  return newEntry;
+  return withRowModFiles(newEntry, row);
 }
 
 /** The extension of the single file "Keep both" makes, by the row's kind. */
@@ -1318,9 +1754,29 @@ function writeRowMedia(
 }
 
 /**
+ * Puts a mod's files, which replace any stored at their addresses, and
+ * deletes the files its entry held that it no longer brings. They keep no
+ * versions.
+ */
+function writeRowModFiles(writes: ReviewWrites, row: ImportReviewRow): void {
+  if (row.kind !== "mod") {
+    return;
+  }
+  for (const planned of row.modFiles) {
+    writes.changes.putFiles.push(planned.file);
+  }
+  const written = new Set(listRowModFiles(row));
+  for (const address of row.entry?.files ?? []) {
+    if (!written.has(address)) {
+      writes.changes.deleteAddresses.push(address);
+    }
+  }
+}
+
+/**
  * Puts a row's file, its entry and its new version, and prunes the entry's
- * versions, with a tile's media. The entry is synced with the new version,
- * so it is not changed since export.
+ * versions, with a tile's media or a mod's files. The entry is synced with
+ * the new version, so it is not changed since export.
  */
 function writePickedFile(
   writes: ReviewWrites,
@@ -1341,6 +1797,9 @@ function writePickedFile(
     ...pruneVersions([version, ...row.versions], time),
   );
   writeRowMedia(writes, row, entry.address);
+  if (entry.address === row.address) {
+    writeRowModFiles(writes, row);
+  }
 }
 
 /** "Keep both": the conflicting file as a new single-file entry of its own root. */
@@ -1380,7 +1839,7 @@ function applyConflictChoice(
   }
 }
 
-/** Writes a new or changed file, or deletes a missing entry, which then refers to no media. */
+/** Writes a new or changed file, or deletes a missing entry, with a mod's files, which then refers to no media. */
 function applyRowFile(
   writes: ReviewWrites,
   row: ImportReviewRow,
@@ -1388,7 +1847,10 @@ function applyRowFile(
   time: string,
 ): void {
   if (row.status === "missing") {
-    writes.changes.deleteAddresses.push(row.address);
+    writes.changes.deleteAddresses.push(
+      row.address,
+      ...(row.entry?.files ?? []),
+    );
     writes.mediaReferences.delete(row.address);
     return;
   }

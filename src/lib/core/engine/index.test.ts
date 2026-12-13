@@ -25,6 +25,7 @@ describe("engine module entry point", function describeEntryPoint(): void {
       "collectModTileLinks",
       "connectModSession",
       "createDraftLoadCache",
+      "deliverModAssets",
       "deliverTileMedia",
       "describeCancelledApiMismatch",
       "describeMissingApiRange",

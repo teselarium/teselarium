@@ -12,6 +12,7 @@ import {
   buildTileBodies,
   collectModTileLinks,
   connectModSession,
+  deliverModAssets,
   describeCancelledApiMismatch,
   expandMosaicRequest,
   grantInputsMosaic,
@@ -408,6 +409,7 @@ function startPendingRuntime(
     services.loadsTileLinkedMedia,
     mosaicGrants,
     inputs.sitesIssues,
+    inputs.assets,
   );
   runtime.mosaicGrants = mosaicGrants;
   runtime.pending = null;
@@ -791,7 +793,15 @@ async function loadRuntimeInputs(
     sites,
   );
   keepRuntimeCollection(runtime, sandbox, services, inputs);
-  return inputs;
+  const withAssets: ModLaunchInputs = {
+    ...inputs,
+    assets: await deliverModAssets(
+      mod.source,
+      services.readUserCatalog(),
+      services.fetchOptions.browserFiles,
+    ),
+  };
+  return withAssets;
 }
 
 /**

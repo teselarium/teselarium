@@ -1,16 +1,40 @@
-import type { ModInspection } from "../../mod_api.d.ts";
+import type { CatalogEntry, ModInspection } from "../../mod_api.d.ts";
 import { buildActionButton } from "../../ui/actions.ts";
 import { buildFailureAlert } from "../../ui/alerts.ts";
 import { buildBadge } from "../../ui/badges.ts";
+import {
+  ADDED_BY_YOU,
+  buildListedByMark,
+  buildPlaceBadge,
+} from "../../ui/catalog_marks.ts";
 import { buildGridCard, buildGridCell } from "../../ui/card_grid.ts";
 import { openViewer } from "./explorer_view.ts";
 import type { ExplorerView } from "./explorer_view.ts";
 import type { ModEntry } from "./mod_entries.ts";
 
-/** A mod as a card: its title, its version as a secondary badge, its description and "View". */
+/**
+ * The items of the card's header after its title: its version, where its
+ * file lives, and "Added by you" for a mod the user added.
+ */
+function buildHeaderItems(
+  inspection: ModInspection,
+  catalogEntry: CatalogEntry,
+): HTMLElement[] {
+  const items = [
+    buildBadge(inspection.version, "secondary"),
+    buildPlaceBadge(catalogEntry.place),
+  ];
+  if (catalogEntry.listedBy === "user") {
+    items.push(buildListedByMark(ADDED_BY_YOU));
+  }
+  return items;
+}
+
+/** A mod as a card: its title and header items, its description and "View". */
 function buildModCard(
   view: ExplorerView,
   inspection: ModInspection,
+  catalogEntry: CatalogEntry,
 ): HTMLElement {
   const description = document.createElement("p");
   description.textContent = inspection.description;
@@ -23,7 +47,7 @@ function buildModCard(
   });
   const card = buildGridCard({
     title: inspection.title,
-    badges: [buildBadge(inspection.version, "secondary")],
+    badges: buildHeaderItems(inspection, catalogEntry),
     content: [description],
     actions: [viewButton],
   });
@@ -34,8 +58,8 @@ function buildModCard(
 export function buildModCell(view: ExplorerView, entry: ModEntry): HTMLElement {
   const content =
     entry.inspection === null
-      ? buildFailureAlert(entry.source, entry.error)
-      : buildModCard(view, entry.inspection);
+      ? buildFailureAlert(entry.catalogEntry.source, entry.error)
+      : buildModCard(view, entry.inspection, entry.catalogEntry);
   const cell = buildGridCell(content);
   return cell;
 }

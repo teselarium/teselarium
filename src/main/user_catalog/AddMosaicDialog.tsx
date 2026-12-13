@@ -8,10 +8,7 @@ import {
 } from "@/vendor/shadcn/ui/field.tsx";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
 import { buildRemoteEntry } from "../../lib/user_catalog/index.ts";
-import type {
-  FileKind,
-  UserCatalogKind,
-} from "../../lib/user_catalog/index.ts";
+import type { UserCatalogKind } from "../../lib/user_catalog/index.ts";
 import { CatalogDialogFrame } from "./CatalogDialogFrame.tsx";
 import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
 import {
@@ -31,12 +28,9 @@ import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 export const WRONG_SCHEME_MESSAGE =
   "The address must start with http:// or https://.";
 
-/** The message of a mod file, which cannot be added yet. */
-export const MOD_REFUSED_MESSAGE = "Mods cannot be added yet.";
-
-/** The message of a file that is not a mosaic, a tile collection or a tile. */
+/** The message of a file that is not a mod, a mosaic, a tile collection or a tile. */
 function describeNoKind(address: string): string {
-  const message = `"${address}" is not a mosaic, a tile collection or a tile: a YAML file needs a "mosaic" or a "collection" mapping, and a tile ends in .md.`;
+  const message = `"${address}" is not a mod, a mosaic, a tile collection or a tile: a YAML file needs a "mod", a "mosaic" or a "collection" mapping, and a tile ends in .md.`;
   return message;
 }
 
@@ -70,30 +64,19 @@ function readWebAddress(typed: string): string | null {
   return resolveRemoteEntryAddress(trimmed);
 }
 
-/** Why a file that is no entry kind cannot be added: a mod, or a file of no kind. */
-function describeRefusedKind(
-  kind: Exclude<FileKind, UserCatalogKind>,
-  address: string,
-): string {
-  if (kind === "mod") {
-    return MOD_REFUSED_MESSAGE;
-  }
-  return describeNoKind(address);
-}
-
 /**
  * Adds the file at `address` as a remote entry of its kind, read from its
- * content: a mosaic without its mod or collection, a collection without any
- * of its tiles, or a tile. Resolves with the reason it was not added, or
- * `null` once it is.
+ * content: a mod file without any file it names, a mosaic without its mod
+ * or collection, a collection without any of its tiles, or a tile.
+ * Resolves with the reason it was not added, or `null` once it is.
  */
 async function addRemoteFile(
   store: UserCatalogStore,
   address: string,
 ): Promise<string | null> {
   const kind = await readRemoteFileKind(store, address);
-  if (kind === "mod" || kind === "unknown") {
-    return describeRefusedKind(kind, address);
+  if (kind === "unknown") {
+    return describeNoKind(address);
   }
   if (await isListedEntry(store, address, kind)) {
     return describeAlreadyListed(kind);

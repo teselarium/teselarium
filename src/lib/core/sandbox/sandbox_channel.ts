@@ -8,25 +8,31 @@ interface PreparedConnectParams {
   transfer: ArrayBuffer[];
 }
 
+/** Copies of the params' media and assets, each list kept only when the params have it. */
 function prepareConnectParams(
   params: SandboxConnectParams,
 ): PreparedConnectParams {
-  if (params.media === undefined) {
-    const unchanged: PreparedConnectParams = { params, transfer: [] };
-    return unchanged;
-  }
-  const prepared = prepareFrameMedia(params.media);
-  const withMedia: PreparedConnectParams = {
-    params: { ...params, media: prepared.media },
-    transfer: prepared.transfer,
+  const prepared: PreparedConnectParams = {
+    params: { ...params },
+    transfer: [],
   };
-  return withMedia;
+  if (params.media !== undefined) {
+    const media = prepareFrameMedia(params.media);
+    prepared.params.media = media.media;
+    prepared.transfer.push(...media.transfer);
+  }
+  if (params.assets !== undefined) {
+    const assets = prepareFrameMedia(params.assets);
+    prepared.params.assets = assets.media;
+    prepared.transfer.push(...assets.transfer);
+  }
+  return prepared;
 }
 
 /**
  * Opens the private channel to a mod's frame: posts the `sandbox.connect`
- * notification with the mod's code and context, its tiles' stored media,
- * whose copied bytes are transferred, and one end of a new `MessageChannel`,
+ * notification with the mod's code and context, its tiles' stored media and
+ * a stored mod's assets, whose copied bytes are transferred, and one end of a new `MessageChannel`,
  * and returns the engine's end. The target origin is `"*"` because an opaque
  * origin cannot be named; the message goes to the frame object the app
  * itself created.

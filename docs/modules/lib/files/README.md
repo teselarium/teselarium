@@ -35,7 +35,7 @@ Implemented in `src/lib/files/`. Other modules import only from the public entry
 - `isBrowserFileAddress(source)`: true for an absolute `teselarium-browser:` address.
 - `buildBrowserFileAddress(root, path)`: the address of a stored file, `teselarium-browser:///<root>/<path>`. `root` stands for one imported folder or single file. Each segment of `path` is encoded as `indexLocalFiles` encodes a picked path (a space becomes `%20`), and `#` and `?` are encoded too, so they stay in the path.
 - `BrowserFileReader`: `readText(address)` resolves with the stored text, or `null` when the store does not hold the address. The stage passes one built on the browser database (see [the storage module](../core/storage/README.md)).
-- `readMediaType(path)` and `MAX_STORED_MEDIA_BYTES`: see [Media kinds](#media-kinds).
+- `readMediaType(path)`, `readModAssetType(path)` and `MAX_STORED_MEDIA_BYTES`: see [Media kinds](#media-kinds).
 - `FileFetchOptions`: `baseUrl` for relative locations, `fetch` to replace `globalThis.fetch`, `localFiles` for `file:` locations, `browserFiles` for `teselarium-browser:` locations.
 - Errors: `FileFetchError` (file cannot be fetched or read). It exposes the failing `source`. Its message is `Cannot load file "<source>": <reason>`, where the reason is:
   - `HTTP <status> <status text>` when the server answers outside 200–299, for example `HTTP 404 Not Found`;
@@ -85,7 +85,8 @@ The images, videos and audio files the app stores in the browser with the tiles 
 | Audio | `.mp3` `audio/mpeg`, `.ogg` and `.oga` `audio/ogg`, `.wav` `audio/wav`, `.m4a` `audio/mp4`, `.flac` `audio/flac` |
 
 - `readMediaType(path)`: the media type of the path's extension, or `null` when the file is not media. `readMediaType("covers/cover.JPG")` is `"image/jpeg"`, `readMediaType("notes.pdf")` is `null`.
-- `MAX_STORED_MEDIA_BYTES`: 25 MB (`25 * 1024 * 1024` bytes), the largest media file the app stores. The [user catalog](../user_catalog/README.md#media)'s import review warns about a larger one, and does not store it.
+- `readModAssetType(path)`: the media type of a *mod asset*, a file a stored mod may load at run time: a media file of the kinds above, a font (`.woff` `font/woff`, `.woff2` `font/woff2`, `.ttf` `font/ttf`, `.otf` `font/otf`) or a stylesheet (`.css` `text/css`), or `null`. Fonts and stylesheets are stored only as a mod's assets (see [Mods and their files](../user_catalog/README.md#mods-and-their-files)), never with a tile, so `readMediaType("title.woff2")` is `null`.
+- `MAX_STORED_MEDIA_BYTES`: 25 MB (`25 * 1024 * 1024` bytes), the largest media file, or mod file, the app stores. The [user catalog](../user_catalog/README.md#media)'s import review warns about a larger one, and does not store it.
 
 ### Md parser
 

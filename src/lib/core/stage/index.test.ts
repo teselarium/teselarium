@@ -32,6 +32,7 @@ describe("stage module entry point", function describeEntryPoint(): void {
       "frameLoadedAgain",
       "isCatalogAction",
       "isCombinationSandbox",
+      "listStageCatalogMods",
       "markMessagesRead",
       "markStageActionPlaying",
       "openStageCombination",

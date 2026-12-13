@@ -6,6 +6,7 @@ import type { ActionAnswer } from "../../lib/core/engine/index.ts";
 import type { BrowserDatabaseChanges } from "../../lib/core/storage/index.ts";
 import {
   buildCollectionArchive,
+  buildModArchive,
   buildTileArchive,
   findStoredEntry,
   planExportSync,
@@ -13,6 +14,7 @@ import {
 } from "../../lib/user_catalog/index.ts";
 import type {
   ArchivedEntry,
+  CollectionArchive,
   UserCatalogEntry,
 } from "../../lib/user_catalog/index.ts";
 import { ActionDialog } from "../stage/ActionDialog.tsx";
@@ -35,6 +37,7 @@ import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** The type of an exported file, by its kind. A collection is exported as a `.zip`. */
 const EXPORT_FILE_TYPES: Record<UserCatalogEntry["kind"], string> = {
+  mod: "application/zip",
   mosaic: "application/yaml",
   collection: "application/zip",
   tile: "text/markdown",
@@ -47,6 +50,10 @@ export const LARGE_COLLECTION_MESSAGE =
 /** The message of a tile whose `.zip` with its media is above the limit of `files.save`. */
 export const LARGE_TILE_MESSAGE =
   "The tile's .zip is larger than 20 MB, so it cannot be saved.";
+
+/** The message of a mod whose `.zip` with its files is above the limit of `files.save`. */
+export const LARGE_MOD_MESSAGE =
+  "The mod's .zip is larger than 20 MB, so it cannot be saved.";
 
 /** The type of an exported `.zip`: a collection, or a tile with its stored media. */
 const ARCHIVE_TYPE = "application/zip";
@@ -90,11 +97,13 @@ function buildFileExport(archived: ArchivedEntry): ExportState {
   return ready;
 }
 
-/** A stored tile with stored media: a `.zip` of the tile and its media. */
-function buildTileArchiveExport(archived: ArchivedEntry): ExportState {
-  const archive = buildTileArchive(archived);
+/** The `.zip` of a stored tile with its media, or of a stored mod with its files, unless it is too large. */
+function buildArchiveExport(
+  archive: CollectionArchive,
+  largeMessage: string,
+): ExportState {
   if (archive.bytes.byteLength > MAX_SAVE_BYTES) {
-    return buildFailedState(LARGE_TILE_MESSAGE);
+    return buildFailedState(largeMessage);
   }
   const ready: ExportState = {
     kind: "ready",
@@ -168,7 +177,10 @@ async function readExportState(
     return buildFailedState(GONE_ENTRY_MESSAGE);
   }
   if (archived.entry.kind === "tile" && archived.media.length > 0) {
-    return buildTileArchiveExport(archived);
+    return buildArchiveExport(buildTileArchive(archived), LARGE_TILE_MESSAGE);
+  }
+  if (archived.entry.kind === "mod") {
+    return buildArchiveExport(buildModArchive(archived), LARGE_MOD_MESSAGE);
   }
   if (archived.entry.kind !== "collection") {
     return buildFileExport(archived);
@@ -185,8 +197,9 @@ async function readExportState(
 /**
  * `userCatalog.export`: the save dialog of `files.save` for a stored entry's
  * file, once its text is read: a mosaic's or a tile's exact text, a tile's
- * `.zip` with the stored media it refers to, or a collection's `.zip`, with
- * the stored tiles it lists at its root and their media. Save
+ * `.zip` with the stored media it refers to, a collection's `.zip`, with
+ * the stored tiles it lists at its root and their media, or a mod's `.zip`
+ * with the files it brought. Save
  * downloads it, makes what it holds unchanged since export, and answers
  * `true`. Cancel and Escape answer `false`.
  */

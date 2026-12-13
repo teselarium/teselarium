@@ -418,6 +418,9 @@ function buildConnectParams(
   if (launch.media.length > 0) {
     connectParams.media = launch.media;
   }
+  if (launch.assets.length > 0) {
+    connectParams.assets = launch.assets;
+  }
   if (options.test !== undefined) {
     connectParams.test = options.test;
   }

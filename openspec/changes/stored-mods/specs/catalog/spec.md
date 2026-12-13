@@ -29,3 +29,7 @@ The catalog's mods SHALL end with the user catalog's mods, in the order they wer
 #### Scenario: Default mosaic of an imported mod
 - **WHEN** the user imported a mod that declares a default mosaic, and the switch is on
 - **THEN** the catalog's default mosaics end with that mod's default mosaic, marked with the mod's title
+
+#### Scenario: Default mosaic of an imported mod with the switch off
+- **WHEN** the user imported a mod that declares a default mosaic, and the switch is off
+- **THEN** the catalog's mosaics do not hold that default mosaic, since it is one of the mod's files and not a user catalog entry

@@ -92,6 +92,35 @@ describe("planRemoval", function describeRemoval(): void {
     expect(await database.readText(TILE_A)).toBe("A");
   });
 
+  it("Stored mod removed", async function removesModFiles(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    const main = "teselarium-browser:///r1/my_mod/main.js";
+    const icon = "teselarium-browser:///r1/my_mod/icon.svg";
+    const mod: UserCatalogEntry = {
+      ...buildStoredEntry(
+        "mod",
+        "teselarium-browser:///r1/my_mod/mod_conf.yaml",
+      ),
+      files: [main, icon],
+    };
+    await database.apply({
+      putFiles: [
+        { address: mod.address, text: "mod: {}" },
+        { address: main, text: "export function mount() {}" },
+        { address: icon, bytes: new ArrayBuffer(4), type: "image/svg+xml" },
+      ],
+      putEntries: [mod],
+      deleteAddresses: [],
+    });
+
+    await database.apply(planRemoval(mod));
+
+    expect(await database.readEntries()).toEqual([]);
+    expect(await database.readText(mod.address)).toBeNull();
+    expect(await database.readText(main)).toBeNull();
+    expect(await database.readBlob(icon)).toBeNull();
+  });
+
   it("removes a tile's entry and file only", function removesTile(): void {
     const tile = buildStoredEntry("tile", TILE_A);
 

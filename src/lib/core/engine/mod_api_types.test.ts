@@ -11,7 +11,9 @@ import type {
   MosaicDraftEdits as DeclaredMosaicDraftEdits,
   MosaicDraftValidation as DeclaredMosaicDraftValidation,
   MosaicOpenParams as DeclaredMosaicOpenParams,
+  UserCatalogKind as DeclaredUserCatalogKind,
 } from "../../../../default_mods/mod_api.d.ts";
+import type { UserCatalogKind } from "../../user_catalog/index.ts";
 import type { MosaicEdits } from "../../mosaic/index.ts";
 import type { DraftValidation } from "./mosaic_draft.ts";
 import type { TileCollectionIndex } from "../../tile/index.ts";
@@ -28,6 +30,10 @@ import type { MosaicInspection } from "./mosaics_methods.ts";
 describe("default_mods/mod_api.d.ts", function describeModApiTypes(): void {
   it("declares a mount context the engine's fits", function checksModContext(): void {
     expectTypeOf<ModContext>().toExtend<DeclaredModContext>();
+  });
+
+  it("declares the entry kinds the engine takes", function checksEntryKinds(): void {
+    expectTypeOf<DeclaredUserCatalogKind>().toEqualTypeOf<UserCatalogKind>();
   });
 
   it("declares layout.changed params the engine's fit", function checksLayoutChanged(): void {

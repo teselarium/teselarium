@@ -81,8 +81,14 @@ export function buildRelativeAddress(
   return relative;
 }
 
-/** A stored address as a path relative to a tile, decoded, as a tile would write it. */
-function describeRelativeAddress(address: string, tileSource: string): string {
+/**
+ * An address as a path relative to a file, decoded, as the file would write
+ * it: `./map.png`, `../covers/a.jpg`.
+ */
+export function describeRelativeAddress(
+  address: string,
+  tileSource: string,
+): string {
   const decoded: string[] = [];
   for (const segment of buildRelativeAddress(address, tileSource).split("/")) {
     decoded.push(decodeSegment(segment));

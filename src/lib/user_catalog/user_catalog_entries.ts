@@ -3,11 +3,12 @@ import type { UpgradedEntry } from "../core/storage/index.ts";
 /** Where an entry's file lives: stored in this browser, or on a site. */
 export type UserCatalogPlace = "browser" | "remote";
 
-/** What an entry's file is: a mosaic, a tile collection or a tile. */
-export type UserCatalogKind = "mosaic" | "collection" | "tile";
+/** What an entry's file is: a mod file, a mosaic, a tile collection or a tile. */
+export type UserCatalogKind = "mod" | "mosaic" | "collection" | "tile";
 
-/** Every entry kind, in the order the catalog lists them. */
+/** Every entry kind, in the order messages and counts name them. */
 export const USER_CATALOG_KINDS: readonly UserCatalogKind[] = [
+  "mod",
   "mosaic",
   "collection",
   "tile",
@@ -51,6 +52,13 @@ export interface UserCatalogEntry {
    * app and never exported.
    */
   syncedAt: string | null;
+  /**
+   * For a stored mod, the `teselarium-browser:` addresses of the files it
+   * brought (see "A mod brings its files"), at its root. They are not
+   * entries: updating or removing the mod replaces or removes them. Absent
+   * for every other entry.
+   */
+  files?: string[];
 }
 
 /** A user entry as the catalog lists it. */
@@ -76,6 +84,13 @@ export function buildUserEntriesOfKind(
     }
   }
   return listed;
+}
+
+/** The catalog's user mods, in order of addition. */
+export function buildUserModEntries(
+  entries: readonly UserCatalogEntry[],
+): UserListedEntry[] {
+  return buildUserEntriesOfKind(entries, "mod");
 }
 
 /** The catalog's user mosaics, in order of addition. */

@@ -173,6 +173,17 @@ function markUserEntry(entry: UserCatalogEntry): CatalogEntry {
   return marked;
 }
 
+async function readStoredText(
+  texts: ReadonlyMap<string, string>,
+  address: string,
+): Promise<string | null> {
+  return texts.get(address) ?? null;
+}
+
+async function readNoBlob(): Promise<null> {
+  return null;
+}
+
 describe("buildCatalog", function describeBuildCatalog(): void {
   it("lists the catalog with nothing fetched while the switch is off", async function listsWithoutFetching(): Promise<void> {
     const recording = buildRecordingFetch();
@@ -307,6 +318,92 @@ describe("buildCatalog", function describeBuildCatalog(): void {
       markUserMosaic(REMOTE_ENTRY),
     ]);
     expect(recording.requested).toEqual([BOOK_LIST_MOD_SOURCE]);
+  });
+
+  it("With a user mod", async function addsUserMods(): Promise<void> {
+    const recording = buildRecordingFetch();
+    const userMod = buildUserEntry(
+      "mod",
+      "teselarium-browser:///r2/my_mod/mod_conf.yaml",
+    );
+    const remoteMod: UserCatalogEntry = {
+      ...REMOTE_ENTRY,
+      kind: "mod",
+      address: "https://mods.example.net/clock/mod_conf.yaml",
+    };
+
+    const catalog = await buildCatalog(
+      buildInstanceCatalog({ mods: [BOOK_LIST_MOD_SOURCE] }),
+      false,
+      [STORED_ENTRY, userMod, remoteMod],
+      recording.fetchOptions,
+    );
+
+    expect(catalog.mods).toEqual([
+      markInstanceEntry(BOOK_LIST_MOD_SOURCE),
+      markUserEntry(userMod),
+      markUserEntry(remoteMod),
+    ]);
+    expect(recording.requested).toEqual([]);
+  });
+
+  it("lists a user mod of the instance catalog once, at its place", async function dedupesInstanceMod(): Promise<void> {
+    const recording = buildRecordingFetch();
+    const addedMod: UserCatalogEntry = {
+      ...REMOTE_ENTRY,
+      kind: "mod",
+      address: BOOK_LIST_MOD_SOURCE,
+    };
+
+    const catalog = await buildCatalog(
+      buildInstanceCatalog({ mods: [BOOK_LIST_MOD_SOURCE] }),
+      false,
+      [addedMod],
+      recording.fetchOptions,
+    );
+
+    expect(catalog.mods).toEqual([markInstanceEntry(BOOK_LIST_MOD_SOURCE)]);
+  });
+
+  it("Default mosaic of an imported mod", async function addsUserModDefault(): Promise<void> {
+    const recording = buildRecordingFetch();
+    const storedModText = [
+      "mod:",
+      '  title: "My mod"',
+      '  version: "1.0.0"',
+      '  entrypoint: "./main.js"',
+      '  default_mosaic: "./mosaic.yaml"',
+      "",
+    ].join("\n");
+    const userMod = buildUserEntry(
+      "mod",
+      "teselarium-browser:///r2/my_mod/mod_conf.yaml",
+    );
+    const storedTexts = new Map([[userMod.address, storedModText]]);
+
+    const catalog = await buildCatalog(
+      buildInstanceCatalog({ mods: [BOOK_LIST_MOD_SOURCE] }),
+      true,
+      [userMod],
+      {
+        ...recording.fetchOptions,
+        browserFiles: {
+          readText: readStoredText.bind(undefined, storedTexts),
+          readBlob: readNoBlob,
+        },
+      },
+    );
+
+    expect(catalog.mosaics).toEqual([
+      markDefaultMosaic(BOOK_LIST_DEFAULT_MOSAIC_SOURCE),
+      {
+        source: "teselarium-browser:///r2/my_mod/mosaic.yaml",
+        listedBy: "default",
+        place: "browser",
+        defaultOf: { source: userMod.address, title: "My mod" },
+        provenance: null,
+      },
+    ]);
   });
 
   it("Marks of user collections and tiles", async function marksUserCollections(): Promise<void> {

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { LocalFiles, PickedFile } from "../files/index.ts";
 import { createMemoryBrowserDatabase } from "../core/storage/index.ts";
 import type { BrowserDatabase } from "../core/storage/index.ts";
+import { loadModFile } from "../mod/index.ts";
+import type { ModFile } from "../mod/index.ts";
 import { loadMosaicFile } from "../mosaic/index.ts";
 import type { LoadedMosaic } from "../mosaic/index.ts";
 import { loadTile, readTileCollectionIndex } from "../tile/index.ts";
@@ -74,6 +76,13 @@ function readPickedTile(
   return loadTile(address, { localFiles });
 }
 
+function readPickedMod(
+  address: string,
+  localFiles: LocalFiles,
+): Promise<ModFile> {
+  return loadModFile(address, { localFiles });
+}
+
 /** Gives roots `root-1`, `root-2`… in order. */
 class CountingRoots {
   private count = 0;
@@ -95,6 +104,7 @@ async function readSources(
     readMosaic: readPickedMosaic,
     readCollection: readPickedCollection,
     readTile: readPickedTile,
+    readMod: readPickedMod,
     createRoot: roots.createRoot.bind(roots),
   };
   return sources;
@@ -224,6 +234,8 @@ describe("planImport", function describePlanImport(): void {
         tiles: [],
         tileSummary: null,
         modFileCount: 0,
+        modFiles: [],
+        keptModFiles: [],
       },
     ]);
   });
@@ -910,7 +922,6 @@ const LAUREATES_TEXT = writeCollection("Laureates", [
   "./tiles/a.md",
   "./tiles/b.md",
 ]);
-const MOD_TEXT = 'mod:\n  title: "My mod"\n  type_path: "./item_type.md"\n';
 
 async function importFolder(
   database: BrowserDatabase<UserCatalogEntry>,
@@ -1207,47 +1218,6 @@ describe("Loose tiles", function describeLooseTiles(): void {
       "tile a.md",
       "tile b.md",
     ]);
-  });
-});
-
-describe("Mods are recognized", function describeMods(): void {
-  it("Folder with a mod", async function plansMod(): Promise<void> {
-    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
-
-    const review = await importFolder(database, "mixed", [
-      pickFile("my_mod/mod_conf.yaml", MOD_TEXT),
-      pickFile("nobel_map.yaml", NOBEL_TEXT),
-    ]);
-
-    expect(review.rows.map(readKindSummary)).toEqual([
-      "mod my_mod/mod_conf.yaml: not-importable",
-      "mosaic nobel_map.yaml: new",
-    ]);
-    expect(isCheckableRow(review.rows[0])).toBe(false);
-    expect(await listEntrySummaries(database)).toEqual([
-      "mosaic nobel_map.yaml",
-    ]);
-  });
-
-  it("Tile type file of a mod", async function plansModFiles(): Promise<void> {
-    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
-
-    const review = await planImport(
-      [
-        pickFile("my_mod/mod_conf.yaml", MOD_TEXT),
-        pickFile("my_mod/item_type.md", "---\ntitle: Item\n---\n"),
-        pickFile("my_mod/README.md", "# My mod\n"),
-        pickFile("my_mod/main.js", "export {};\n"),
-      ],
-      "mods",
-      await readSources(database),
-    );
-
-    expect(review.rows.map(readKindSummary)).toEqual([
-      "mod my_mod/mod_conf.yaml: not-importable",
-    ]);
-    expect(review.rows[0].modFileCount).toBe(3);
-    expect(review.ignoredCount).toBe(0);
   });
 });
 

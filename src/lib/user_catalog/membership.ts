@@ -34,7 +34,8 @@ export function listTileCollections(
 
 /**
  * The changes that remove a user entry of any kind: its entry and, for a
- * stored one, its file and versions. A collection's tiles are entries of
+ * stored one, its file and versions, and, for a stored mod, the files it
+ * brought (see "A mod brings its files"). A collection's tiles are entries of
  * their own, so they stay, and a removed tile stays listed by the
  * collections that list it, which then report it missing. A removed stored
  * tile's media are removed too, unless another stored tile still refers to
@@ -53,6 +54,7 @@ export function planRemoval(
     deleteVersions: [],
     deleteAddresses: [
       entry.address,
+      ...(entry.files ?? []),
       ...listUnreferencedMedia(storedMediaReferences, remaining),
     ],
   };

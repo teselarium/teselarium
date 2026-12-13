@@ -105,6 +105,36 @@ export function isDecisionOf(
   );
 }
 
+/**
+ * The decisions of every mod and mosaic but those `declarers` declared, as
+ * when the user forgets them in Settings, or removes a user mod (see
+ * "Removing a mod forgets its decisions"), so the same address asks again.
+ */
+export function leaveOutDeclaredDecisions(
+  decisions: readonly SiteDecision[],
+  declarers: readonly DecisionDeclarer[],
+): SiteDecision[] {
+  const keptDecisions: SiteDecision[] = [];
+  for (const decision of decisions) {
+    if (!isDeclaredByAny(decision, declarers)) {
+      keptDecisions.push(decision);
+    }
+  }
+  return keptDecisions;
+}
+
+function isDeclaredByAny(
+  decision: SiteDecision,
+  declarers: readonly DecisionDeclarer[],
+): boolean {
+  for (const declarer of declarers) {
+    if (isDecisionOf(decision, declarer)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function decidesPermission(
   decision: SiteDecision,
   declarer: DecisionDeclarer,

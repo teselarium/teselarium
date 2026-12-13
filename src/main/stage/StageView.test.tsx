@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/vendor/shadcn/ui/tooltip.tsx";
 import {
   attachFrame,
+  changeStageUserCatalog,
   checkFrameLoadedAgain,
   followHistory,
   openStageLink,
@@ -18,6 +19,7 @@ import {
   reloadTiles,
 } from "../../lib/core/stage/index.ts";
 import type { CheckSnapshot, Stage } from "../../lib/core/stage/index.ts";
+import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
 import {
   collectMessages,
   createFakeFrame,
@@ -94,6 +96,23 @@ function renderStageView(
 }
 
 const OTHER_API_HASH = `#/run?mod=${encodeURIComponent(OTHER_API_MOD_SOURCE)}`;
+
+/** The untyped mod, added by URL to the user catalog. */
+const USER_UNTYPED_MOD_ENTRY: UserCatalogEntry = {
+  kind: "mod",
+  address: UNTYPED_MOD_SOURCE,
+  place: "remote",
+  root: null,
+  provenance: {
+    folder: null,
+    path: null,
+    addedAt: "2026-12-13T10:00:00.000Z",
+    updatedAt: null,
+    changedSinceExport: false,
+    copiedFrom: null,
+  },
+  syncedAt: null,
+};
 
 const openPorts: MessagePort[] = [];
 const appendedFrames: HTMLIFrameElement[] = [];
@@ -1342,6 +1361,17 @@ describe("combination capsules", function describeCombinationCapsules(): void {
     }
     expect(names[0]).toBe("More actions");
     expect(readStageBar().querySelector("[data-slot=badge]")).not.toBeNull();
+  });
+
+  it("User catalog mod without a collection: capsules", async function showsUserModCapsules(): Promise<void> {
+    serveUntypedMod();
+    const stage = await startTestStage(
+      `#/run?mod=${encodeURIComponent(UNTYPED_MOD_SOURCE)}`,
+    );
+    await changeStageUserCatalog(stage, [USER_UNTYPED_MOD_ENTRY]);
+    renderStageView(stage);
+
+    expect(findCapsule("Mod: untyped")).toBeInTheDocument();
   });
 
   it("Missing mod file of a combination: Mod not loaded in the mod capsule", async function showsMissingMod(): Promise<void> {

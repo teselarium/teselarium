@@ -17,6 +17,7 @@ export {
   dismissMessage,
   followHistory,
   frameLoadedAgain,
+  listStageCatalogMods,
   markMessagesRead,
   markStageActionPlaying,
   openStageCombination,

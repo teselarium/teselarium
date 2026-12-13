@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildRemoteEntry,
   buildUserCollectionEntries,
+  buildUserModEntries,
   buildUserMosaicEntries,
   buildUserTileEntries,
   findStoredEntry,
@@ -97,6 +98,8 @@ describe("entries of each kind", function describeEntryKinds(): void {
     buildEntryOfKind("tile", "tiles/a.md"),
     buildEntryOfKind("collection", "poets.yml"),
     buildEntryOfKind("mosaic", "poets_map.yaml"),
+    buildEntryOfKind("mod", "clock/mod_conf.yaml"),
+    buildEntryOfKind("mod", "my_mod/mod_conf.yaml"),
   ];
 
   it("lists each kind's entries in order of addition", function keepsOrderPerKind(): void {
@@ -111,6 +114,10 @@ describe("entries of each kind", function describeEntryKinds(): void {
     expect(listSources(buildUserTileEntries(entries))).toEqual([
       "teselarium-browser:///r1/tiles/b.md",
       "teselarium-browser:///r1/tiles/a.md",
+    ]);
+    expect(listSources(buildUserModEntries(entries))).toEqual([
+      "teselarium-browser:///r1/clock/mod_conf.yaml",
+      "teselarium-browser:///r1/my_mod/mod_conf.yaml",
     ]);
   });
 

@@ -177,6 +177,74 @@ describe("UpdateDialog", function describeUpdateDialog(): void {
   });
 });
 
+const MOD_ADDRESS = "teselarium-browser:///r3/my_mod/mod_conf.yaml";
+const MOD_MAIN_ADDRESS = "teselarium-browser:///r3/my_mod/main.js";
+const MOD_TEXT =
+  'mod:\n  title: "My mod"\n  version: "1.0.0"\n  entrypoint: "./main.js"\n';
+
+/** A user catalog with the stored mod "My mod" and its entrypoint. */
+function buildModFixture(): Promise<DialogFixture> {
+  const mod: UserCatalogEntry = {
+    ...STORED_ENTRY,
+    kind: "mod",
+    address: MOD_ADDRESS,
+    root: "r3",
+    provenance: {
+      ...STORED_ENTRY.provenance,
+      folder: "mods",
+      path: "my_mod/mod_conf.yaml",
+    },
+    files: [MOD_MAIN_ADDRESS],
+  };
+  return buildDialogFixture(
+    [mod],
+    new Map([
+      [MOD_ADDRESS, MOD_TEXT],
+      [MOD_MAIN_ADDRESS, "export default function mount() {}\n"],
+    ]),
+  );
+}
+
+describe("UpdateDialog of a mod", function describeUpdateMod(): void {
+  it("Update a mod from its folder", async function updatesModFolder(): Promise<void> {
+    const fixture = await buildModFixture();
+    renderCatalogDialog(fixture, {
+      kind: "catalogUpdate",
+      address: MOD_ADDRESS,
+    });
+    expect(
+      screen.getByRole("heading", { name: "Update a mod" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Choose folder…" }),
+    ).toBeEnabled();
+    const changedCode = "export default function mount() { /* v2 */ }\n";
+
+    pickWithInput("Mod folder", [
+      buildPickedFile("mod_conf.yaml", MOD_TEXT, "my_mod/mod_conf.yaml"),
+      buildPickedFile("main.js", changedCode, "my_mod/main.js"),
+    ]);
+    const list = await screen.findByRole("list", { name: "Picked files" });
+    expect(within(list).getByText("Changed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    expect(await fixture.database.readText(MOD_MAIN_ADDRESS)).toBe(changedCode);
+  });
+
+  it("offers no folder for a mosaic", async function offersFileOnly(): Promise<void> {
+    const fixture = await buildStoredFixture();
+    renderCatalogDialog(fixture, {
+      kind: "catalogUpdate",
+      address: STORED_ENTRY.address,
+    });
+
+    expect(screen.queryByRole("button", { name: "Choose folder…" })).toBeNull();
+  });
+});
+
 describe("UpdateDialog over local edits", function describeUpdateOverEdits(): void {
   it("Update over local edits", async function warnsAboutLocalEdits(): Promise<void> {
     const edited: UserCatalogEntry = {
@@ -322,7 +390,34 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
     ]);
   });
 
-  it("Mod file refused", async function refusesModFile(): Promise<void> {
+  it("Mod added", async function addsRemoteMod(): Promise<void> {
+    const modAddress = "https://mods.example.net/clock/mod_conf.yaml";
+    testTexts.set(
+      modAddress,
+      'mod:\n  title: "Clock"\n  version: "1.0.0"\n  entrypoint: "./main.js"\n',
+    );
+    const fixture = await buildDialogFixture();
+    const requested: string[] = [];
+    recordRequests(fixture, requested);
+    renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
+
+    typeAddress(modAddress);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([
+      expect.objectContaining({
+        kind: "mod",
+        address: modAddress,
+        place: "remote",
+      }),
+    ]);
+    expect(requested).not.toContain("https://mods.example.net/clock/main.js");
+  });
+
+  it("refuses a mod file the mod loader refuses", async function refusesInvalidMod(): Promise<void> {
     const modAddress = "https://mods.example.net/my_mod/mod_conf.yaml";
     testTexts.set(modAddress, 'mod:\n  title: "My mod"\n');
     const fixture = await buildDialogFixture();
@@ -332,7 +427,7 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Mods cannot be added yet.",
+      '"version" must be a non-empty string',
     );
     expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([]);
   });
@@ -347,7 +442,7 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "is not a mosaic, a tile collection or a tile",
+      "is not a mod, a mosaic, a tile collection or a tile",
     );
     expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([]);
   });

@@ -168,6 +168,8 @@ export interface ModLaunch {
   tileBodies: TileBodies;
   /** The stored media the tiles refer to, delivered to every frame of the launch. */
   media: FrameMedia[];
+  /** A stored mod's assets (`deliverModAssets`), delivered to every frame of the launch. */
+  assets: FrameMedia[];
   /** The frame's Content-Security-Policy, which the frames of the mod's tests also get. */
   policy: string;
   /** The frame's `srcdoc` HTML. */
@@ -267,6 +269,8 @@ export interface ModLaunchInputs {
   link: RunLink;
   /** `null` when the link names no collection and no tile. */
   modTiles: ModTiles | null;
+  /** A stored mod's assets, none until the stage reads them (`deliverModAssets`). */
+  assets: FrameMedia[];
 }
 
 /** The mosaic a link names as `sites` once loaded (`loadLaunchSites`), and the warning of a failure. */
@@ -684,7 +688,8 @@ function readGrantsMosaic(
  * host, and the mosaic's granted `show` lines join the mod's in the policy
  * and the mount context. For a mosaic the link names as `sites`, only its
  * granted `show` lines join. `loadIssues`, such as the warning of a `sites`
- * mosaic that failed, lead the launch's issues. Requests nothing.
+ * mosaic that failed, lead the launch's issues. A stored mod's `assets` are
+ * delivered to its frames. Requests nothing.
  */
 export function buildModLaunch(
   mod: LoadedMod,
@@ -694,6 +699,7 @@ export function buildModLaunch(
   loadsTileLinkedMedia: boolean,
   mosaicGrants: LaunchMosaicGrants | null = null,
   loadIssues: readonly ModIssue[] = [],
+  assets: readonly FrameMedia[] = [],
 ): ModLaunch {
   const mosaic = readGrantsMosaic(mosaicGrants, "mosaic");
   const grants = joinLaunchGrants(modGrants, mosaicGrants);
@@ -725,6 +731,7 @@ export function buildModLaunch(
     tileLinks,
     tileBodies,
     media: modTiles === null ? [] : modTiles.media,
+    assets: [...assets],
     policy,
     sandboxDocument: buildSandboxDocument(policy, mod.theme),
     apiCompatible: matchModApiRange(mod.api),
@@ -899,6 +906,7 @@ export async function loadLaunchTiles(
     sitesIssues: sites.issues,
     link,
     modTiles,
+    assets: [],
   };
   return inputs;
 }

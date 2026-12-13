@@ -7,10 +7,13 @@
 
 import type { ModTestRegistration } from "../../mod_api.d.ts";
 import {
+  addsByUrlWhenCancelled,
   drawsCardBackground,
+  importsWhenAsked,
   keepsOwnStylesToLayout,
   listsFailureAsAlert,
   listsModsAsCards,
+  marksUserMods,
   opensViewerForSelectedMod,
 } from "./explorer_cases.ts";
 
@@ -21,6 +24,12 @@ export default function registerExplorerTests(t: ModTestRegistration): void {
     listsFailureAsAlert,
   );
   t.test("opens the viewer for the selected mod", opensViewerForSelectedMod);
+  t.test(
+    "marks a user mod Browser and Added by you, and others Remote",
+    marksUserMods,
+  );
+  t.test("imports with an answer", importsWhenAsked);
+  t.test("adds by URL, cancelled", addsByUrlWhenCancelled);
   t.test("keeps its own styles to layout", keepsOwnStylesToLayout);
   t.test("draws each mod on the card background", drawsCardBackground);
 }

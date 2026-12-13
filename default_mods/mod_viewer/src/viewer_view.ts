@@ -4,15 +4,18 @@ import { buildErrorAlert } from "../../ui/alerts.ts";
 
 /**
  * What the viewer shows and runs: the engine, the app's mod API version, the
- * viewed mod's inspection, the collection field once it is drawn, and the
- * region for errors, notices and the check report.
+ * `target` parameter, the viewed mod's inspection, the collection field once
+ * it is drawn, the region for errors, notices and the check report, and the
+ * place of "Where it comes from". Mutable: an update inspects the mod anew.
  */
 export interface ViewerView {
   engine: ModEngine;
   apiVersion: string;
+  target: string;
   inspection: ModInspection;
   collectionInput: HTMLInputElement | null;
   messages: HTMLElement;
+  userEntry: HTMLElement;
 }
 
 export function showError(view: ViewerView, error: unknown): void {

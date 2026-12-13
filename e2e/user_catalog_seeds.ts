@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 /** A user catalog entry as the browser database keeps it (see the storage module's README). */
 export interface SeededEntry {
-  kind: "mosaic" | "collection" | "tile";
+  kind: "mod" | "mosaic" | "collection" | "tile";
   address: string;
   place: "browser" | "remote";
   root: string | null;
@@ -16,6 +16,8 @@ export interface SeededEntry {
   };
   /** The `savedAt` of the version it was imported with, or `null` for a remote entry. */
   syncedAt: string | null;
+  /** For a stored mod, the addresses of the files it brought. */
+  files?: string[];
 }
 
 /** A stored media file as the seed writes it: its media type and its bytes. */

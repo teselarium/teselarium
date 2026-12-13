@@ -7,6 +7,7 @@ export {
   grantMosaicPermissions,
   isDecisionOf,
   joinGrants,
+  leaveOutDeclaredDecisions,
   listConsentLines,
   readDecisionDeclarer,
 } from "./mod_grants.ts";

@@ -4,6 +4,7 @@ import {
   replaceMetadataMediaAddresses,
   replaceTileMediaAddresses,
   replaceTilesMediaAddresses,
+  resolveModAssetUrl,
 } from "./sandbox_media.js";
 
 const COVER_ADDRESS = "teselarium-browser:///r1/tiles/cover.jpg";
@@ -120,5 +121,53 @@ describe("replaceTileMediaAddresses", function describeTileMedia(): void {
     ]);
     expect(replaceTilesMediaAddresses(null, MEDIA_URLS)).toBeNull();
     expect(replaceMetadataMediaAddresses(7, MEDIA_URLS)).toBe(7);
+  });
+});
+
+describe("resolveModAssetUrl", function describeAssetUrl(): void {
+  const storedSource = "teselarium-browser:///r1/my_mod/mod_conf.yaml";
+  const iconUrl = "blob:null/5c1d7f0e-icon";
+  const assetUrls: ReadonlyMap<string, string> = new Map([
+    ["teselarium-browser:///r1/my_mod/icon.svg", iconUrl],
+    ["teselarium-browser:///r1/my_mod/fonts/title.woff2", "blob:null/font"],
+  ]);
+
+  it("Stored mod with an icon", function answersBlobUrl(): void {
+    expect(resolveModAssetUrl("./icon.svg", storedSource, assetUrls)).toBe(
+      iconUrl,
+    );
+    expect(resolveModAssetUrl("icon.svg", storedSource, assetUrls)).toBe(
+      iconUrl,
+    );
+  });
+
+  it("Font of a mod", function answersFontUrl(): void {
+    expect(
+      resolveModAssetUrl("./fonts/title.woff2", storedSource, assetUrls),
+    ).toBe("blob:null/font");
+  });
+
+  it("Mod from a site", function resolvesAgainstSource(): void {
+    expect(
+      resolveModAssetUrl(
+        "./icon.svg",
+        "https://mods.example.net/clock/mod_conf.yaml",
+        assetUrls,
+      ),
+    ).toBe("https://mods.example.net/clock/icon.svg");
+  });
+
+  it("Missing asset", function throwsForMissingAsset(): void {
+    expect(function readMissing(): string {
+      return resolveModAssetUrl("./missing.png", storedSource, assetUrls);
+    }).toThrow(
+      `The asset "./missing.png" is not stored with the mod "${storedSource}"`,
+    );
+  });
+
+  it("refuses a path that is not a string", function throwsForNonString(): void {
+    expect(function readNumber(): string {
+      return resolveModAssetUrl(42, storedSource, assetUrls);
+    }).toThrow(`relative to the mod "${storedSource}", not number`);
   });
 });

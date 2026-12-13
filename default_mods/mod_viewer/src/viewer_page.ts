@@ -21,13 +21,15 @@ export function addViewerStyle(): void {
 }
 
 /**
- * The viewed mod: its header card with the run actions, the messages, then
- * "Details", "Permissions" and "Run with a collection".
+ * The viewed mod: its header card with the run actions, the messages,
+ * "Where it comes from" for a user mod, then "Details", "Permissions" and
+ * "Run with a collection".
  */
 export function renderInspection(view: ViewerView): void {
   document.body.replaceChildren(
     buildModHeader(view.inspection, buildRunActions(view)),
     view.messages,
+    view.userEntry,
     buildDetailsSection(view.inspection, view.apiVersion),
     buildPermissionsSection(view.inspection),
     buildCollectionSection(view),

@@ -143,6 +143,7 @@ function buildRecordingEngine(requests) {
   const recordingEngine = Object.freeze({
     request: requestRecorded.bind(undefined, requests),
     on: onEngineEvent,
+    assetUrl: readAssetUrl,
   });
   return recordingEngine;
 }

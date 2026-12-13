@@ -64,6 +64,7 @@ export type {
   ModTestResult,
 } from "./mod_check_report.ts";
 export { inspectMod } from "./mod_inspection.ts";
+export { deliverModAssets } from "./mod_assets.ts";
 export type { ModInspection } from "./mod_inspection.ts";
 export {
   attachTileMedia,

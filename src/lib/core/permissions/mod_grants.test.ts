@@ -10,6 +10,7 @@ import {
   describeDeniedPermission,
   describePermissionLine,
   grantModPermissions,
+  leaveOutDeclaredDecisions,
   listConsentLines,
 } from "./index.ts";
 import type { ConsentLine, ModGrants, SiteDecision } from "./index.ts";
@@ -216,6 +217,45 @@ describe("listConsentLines", function describeListConsentLines(): void {
     const lines = listConsentLines(BOOK_LIST_MOD, APP_ORIGIN, []);
 
     expect(lines).toEqual([]);
+  });
+});
+
+describe("leaveOutDeclaredDecisions", function describeLeaveOutDeclared(): void {
+  it("Re-added mod asks again", function asksAgainAfterRemoval(): void {
+    const storedMod = {
+      source: "teselarium-browser:///r1/my_mod/mod_conf.yaml",
+      permissions: FOREIGN_MOD.permissions,
+    };
+    const decisions = [
+      buildCoversDecision(storedMod.source, COVERS_HOST, true),
+      buildCoversDecision(CLOCK_SOURCE, COVERS_HOST, true),
+    ];
+
+    const kept = leaveOutDeclaredDecisions(decisions, [
+      { subject: "mod", source: storedMod.source },
+    ]);
+
+    expect(kept).toEqual([decisions[1]]);
+    expect(listConsentLines(storedMod, APP_ORIGIN, kept)).toEqual(
+      asModLines(storedMod.permissions),
+    );
+  });
+
+  it("keeps a mosaic's decisions at the same address", function keepsMosaicDecision(): void {
+    const mosaicDecision: SiteDecision = {
+      mosaic: CLOCK_SOURCE,
+      title: "Clock",
+      category: "show",
+      host: COVERS_HOST,
+      allowed: true,
+    };
+
+    const kept = leaveOutDeclaredDecisions(
+      [mosaicDecision],
+      [{ subject: "mod", source: CLOCK_SOURCE }],
+    );
+
+    expect(kept).toEqual([mosaicDecision]);
   });
 });
 
@@ -566,6 +606,7 @@ describe("permissions module entry point", function describeEntryPoint(): void {
       "grantMosaicPermissions",
       "isDecisionOf",
       "joinGrants",
+      "leaveOutDeclaredDecisions",
       "listConsentLines",
       "readDecisionDeclarer",
     ]);

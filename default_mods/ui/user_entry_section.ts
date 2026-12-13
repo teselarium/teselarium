@@ -12,9 +12,9 @@ import { buildDataList } from "./data_list.ts";
 import type { DataListEntry } from "./data_list.ts";
 
 /**
- * A button of the section: "Update from file…", "Export", "History…",
- * "Export folder" (for an entry imported with a folder) and "Remove". The
- * first four are for a stored entry only.
+ * A button of the section: "Update from file…" ("Update from folder…" for a
+ * mod), "Export", "History…", "Export folder" (for an entry imported with a
+ * folder) and "Remove". The first four are for a stored entry only.
  */
 export type UserEntryAction =
   "update" | "export" | "history" | "exportFolder" | "remove";
@@ -209,6 +209,19 @@ const ENTRY_BUTTONS: Record<
   history: ["History…", showHistory],
 };
 
+/** A mod is updated from its folder, which the app's update dialog also takes. */
+const MOD_UPDATE_LABEL = "Update from folder…";
+
+function readButtonLabel(
+  options: UserEntrySectionOptions,
+  action: "update" | "export" | "history",
+): string {
+  if (action === "update" && options.kind === "mod") {
+    return MOD_UPDATE_LABEL;
+  }
+  return ENTRY_BUTTONS[action][0];
+}
+
 /** "Export folder" for an entry imported with a folder, or `null`. */
 function buildExportFolderButton(
   options: UserEntrySectionOptions,
@@ -243,9 +256,9 @@ function buildSectionButton(
   if (action === "exportFolder") {
     return buildExportFolderButton(options);
   }
-  const [label, send] = ENTRY_BUTTONS[action];
+  const send = ENTRY_BUTTONS[action][1];
   return buildActionButton({
-    label,
+    label: readButtonLabel(options, action),
     handleClick: send.bind(undefined, options),
     variant: "outline",
   });

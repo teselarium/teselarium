@@ -312,6 +312,7 @@ The work behind the public API is split so each file has one reason to change:
 - `buildModChoice`, `buildCollectionChoice`, `buildMosaicChoice`, `buildSitesDrop`, `isCombinationSandbox` and `NO_COLLECTION`: the rules of what a stage bar choice opens (see [Opening a combination](#opening-a-combination)).
 - `buildRunLink(link)`: the run link hash of a `RunLink` (`#/run?…`), as the stage writes it in the address. The stage bar's list details build their viewer links with it.
 - `readStageCatalog(stage)`: the catalog as `catalog.list` answers it now, with the current value of "List the default mosaics of mods" and the current user catalog. The stage bar's lists read it, so the page and the mods read one catalog.
+- `listStageCatalogMods(stage)`: the catalog's mods, the instance catalog's then the user catalog's, read without loading any file. The stage bar passes them, with the recently used mods, as `isCombinationSandbox`'s `knownMods`.
 - `closeSandbox(stage, id)`: the × button.
 - `reloadTiles(stage, id)`: the "Reload tiles" button.
 - `markMessagesRead(stage, sandboxId, level)`: marks every message of a level of a sandbox read, when its popover opens and when it closes. Does nothing for an unknown sandbox.

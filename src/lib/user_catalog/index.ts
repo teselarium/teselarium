@@ -6,8 +6,10 @@ export {
   listDefaultChecked,
   MAX_MOSAIC_BYTES,
   planImport,
+  planModUpdate,
   planUpdate,
 } from "./import_review.ts";
+export type { PlannedModFile } from "./mod_plans.ts";
 export {
   isImportableFileName,
   isTileFileName,
@@ -29,6 +31,7 @@ export {
   buildRemoteEntry,
   buildUserCollectionEntries,
   buildUserEntriesOfKind,
+  buildUserModEntries,
   buildUserMosaicEntries,
   buildUserTileEntries,
   findStoredEntry,
@@ -64,8 +67,9 @@ export { diffMosaics } from "./mosaic_changes.ts";
 export type { MosaicChange, MosaicTextField } from "./mosaic_changes.ts";
 export {
   buildCollectionArchive,
+  buildModArchive,
   buildTileArchive,
-  readCollectionArchiveName,
+  readFolderArchiveName,
 } from "./entry_archives.ts";
 export type { CollectionArchive } from "./entry_archives.ts";
 export { listTileCollections, planRemoval } from "./membership.ts";

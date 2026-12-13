@@ -3,6 +3,8 @@ import { MAX_STORED_MEDIA_BYTES } from "../files/index.ts";
 import type { LocalFiles, PickedFile } from "../files/index.ts";
 import { createMemoryBrowserDatabase } from "../core/storage/index.ts";
 import type { BrowserDatabase } from "../core/storage/index.ts";
+import { loadModFile } from "../mod/index.ts";
+import type { ModFile } from "../mod/index.ts";
 import { loadMosaicFile } from "../mosaic/index.ts";
 import type { LoadedMosaic } from "../mosaic/index.ts";
 import { loadTile, readTileCollectionIndex } from "../tile/index.ts";
@@ -88,6 +90,13 @@ function readPickedTile(
   return loadTile(address, { localFiles });
 }
 
+function readPickedMod(
+  address: string,
+  localFiles: LocalFiles,
+): Promise<ModFile> {
+  return loadModFile(address, { localFiles });
+}
+
 function createRootOne(): string {
   return "r1";
 }
@@ -100,6 +109,7 @@ async function readSources(database: Database): Promise<ReviewSources> {
     readMosaic: readPickedMosaic,
     readCollection: readPickedCollection,
     readTile: readPickedTile,
+    readMod: readPickedMod,
     createRoot: createRootOne,
   };
   return sources;

@@ -31,7 +31,9 @@ The archive of this change depends on `unified-import` being archived first, sin
 
 ### What a mod brings
 
-The reference walk follows, relative to the mod file: `entrypoint`, `test_path`, `type_path`, the `files` of libraries without `npm`, and `default_mosaic`. A default mosaic is imported as a mosaic entry and walked in turn. The walk also takes every picked image, media, font and stylesheet under the mod's folder as assets, since a mod's code names its assets at run time and no file says which. These files are stored at the mod's root and belong to the mod: they are not entries, the mod's row counts them, and removing or updating the mod removes or replaces them. Text files (`.js`, `.css`, `.json`, `.md`, `.yaml`) are stored as text records, and the rest as media records.
+The reference walk follows, relative to the mod file: `entrypoint`, `test_path`, `type_path`, the `files` of libraries without `npm`, and `default_mosaic`. A default mosaic is one of the mod's files, as an instance mod's is, so "List the default mosaics of mods" shows or hides it like any other default mosaic. It is walked in turn: its picked collection and that collection's picked tiles are entries, at the mod's root, even inside the mod's folder, where every sample mod keeps them.
+
+*Alternative:* import the default mosaic as a mosaic entry. Rejected: user mosaics are always listed, so the switch could not hide it, and it would be listed by the user while the same mosaic of an instance mod is not. The walk also takes every picked image, media, font and stylesheet under the mod's folder as assets, since a mod's code names its assets at run time and no file says which. These files are stored at the mod's root and belong to the mod: they are not entries, the mod's row counts them, and removing or updating the mod removes or replaces them. Text files (`.js`, `.css`, `.json`, `.md`, `.yaml`) are stored as text records, and the rest as media records.
 
 ### Assets through `engine.assetUrl`
 

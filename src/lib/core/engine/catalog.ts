@@ -3,6 +3,7 @@ import { loadModFile } from "../../mod/index.ts";
 import type { ModLoadOptions } from "../../mod/index.ts";
 import {
   buildUserCollectionEntries,
+  buildUserModEntries,
   buildUserMosaicEntries,
   buildUserTileEntries,
 } from "../../user_catalog/index.ts";
@@ -152,6 +153,14 @@ async function loadDefaultMosaicEntry(
   }
 }
 
+function listSources(entries: readonly { source: string }[]): string[] {
+  const sources: string[] = [];
+  for (const entry of entries) {
+    sources.push(entry.source);
+  }
+  return sources;
+}
+
 /** The default mosaics of the catalog's mods, in catalog order, loaded in parallel. */
 async function loadDefaultMosaicEntries(
   modSources: readonly string[],
@@ -191,12 +200,13 @@ function dedupeEntries<Entry extends { source: string }>(
  * The catalog as `catalog.list` answers it, built from the instance catalog,
  * the default mosaics while `includesDefaultMosaics` is on, and the user
  * catalog. With the switch off, nothing is fetched. With it on, each catalog
- * mod's file is loaded, without its entrypoint, and its default mosaic
- * follows the instance catalog's mosaics, in mod order, marked with its mod.
- * The user catalog's mosaics come last, in order of addition, and so do its
- * collections after the instance catalog's. Its tiles are the catalog's
- * tiles. An entry already listed keeps its first place and its marks, and a
- * mod that fails or declares no default mosaic adds nothing.
+ * mod's file is loaded, the user's mods' included, without its entrypoint,
+ * and its default mosaic follows the instance catalog's mosaics, in mod
+ * order, marked with its mod. The user catalog's mods, mosaics and
+ * collections come last in their lists, in order of addition, and its tiles
+ * are the catalog's tiles. An entry already listed keeps its first place and
+ * its marks, and a mod that fails or declares no default mosaic adds
+ * nothing.
  */
 export async function buildCatalog(
   instanceCatalog: ResolvedInstanceCatalog,
@@ -204,15 +214,19 @@ export async function buildCatalog(
   userCatalog: readonly UserCatalogEntry[],
   fetchOptions: ModLoadOptions,
 ): Promise<Catalog> {
+  const mods = dedupeEntries([
+    ...buildCatalogEntries(instanceCatalog.mods),
+    ...buildUserListedEntries(buildUserModEntries(userCatalog)),
+  ]);
   let defaultMosaics: CatalogMosaicEntry[] = [];
   if (includesDefaultMosaics) {
     defaultMosaics = await loadDefaultMosaicEntries(
-      instanceCatalog.mods,
+      listSources(mods),
       fetchOptions,
     );
   }
   const catalog: Catalog = {
-    mods: buildCatalogEntries(instanceCatalog.mods),
+    mods,
     collections: dedupeEntries([
       ...buildCatalogEntries(instanceCatalog.collections),
       ...buildUserListedEntries(buildUserCollectionEntries(userCatalog)),

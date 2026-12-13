@@ -1,17 +1,27 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./instance_content_guard.ts";
 import { strFromU8, unzipSync } from "fflate";
-import type { Frame, Locator, Page } from "@playwright/test";
+import type { Frame, Locator, Page, Request } from "@playwright/test";
 import { pickNamedFolder } from "./folder_picks.ts";
 import type { FolderFiles } from "./folder_picks.ts";
 import { SMALL_PHONE_VIEWPORT } from "./layout_probes.ts";
 import {
+  answerSiteConsent,
   buildProbeFiles,
+  COVER_HOST,
+  expectNoIssues,
   findModFrame,
   readProbeAnswers,
   readProbeContext,
   requestFromProbe,
+  expectMessages,
+  ICON_SVG,
+  routeCovers,
   serveAppOriginMod,
+  showAssetNextToMod,
+  showImage,
+  showModAsset,
+  siteConsentDialog,
   stageBar,
   startProbeRequests,
   waitForProbe,
@@ -215,7 +225,7 @@ const EXPECTED_VARIANTS: Record<string, string> = {
   "Not a mosaic": "destructive",
   "Not a collection": "destructive",
   "Not a tile": "destructive",
-  "Not importable yet": "outline",
+  "Not a mod": "destructive",
   "Not in the folder": "outline",
 };
 
@@ -892,6 +902,163 @@ test.describe(
     });
   },
 );
+
+const STORED_PROBE_ADDRESS = "teselarium-browser:///seeded/probe/mod_conf.yaml";
+const STORED_PROBE_TITLE = "Stored probe";
+
+const STORED_ICON_ADDRESS = "teselarium-browser:///seeded/probe/icon.svg";
+
+/** A stored probe mod, with its entrypoint and its icon, declaring `permissionLines`. */
+async function seedStoredProbe(
+  page: Page,
+  permissionLines: string[],
+): Promise<void> {
+  const probeFiles = buildProbeFiles("probe", [
+    `  title: "${STORED_PROBE_TITLE}"`,
+    ...permissionLines,
+  ]);
+  const mainAddress = "teselarium-browser:///seeded/probe/main.js";
+  await seedUserCatalog(page, {
+    entries: [
+      {
+        ...buildStoredSeedEntry("probe/mod_conf.yaml", "mod"),
+        files: [mainAddress, STORED_ICON_ADDRESS],
+      },
+    ],
+    files: {
+      [STORED_PROBE_ADDRESS]: probeFiles["probe/mod_conf.yaml"],
+      [mainAddress]: probeFiles["probe/main.js"],
+    },
+    media: {
+      [STORED_ICON_ADDRESS]: {
+        type: "image/svg+xml",
+        bytes: [...Buffer.from(ICON_SVG)],
+      },
+    },
+  });
+}
+
+/** Opens the stored probe, which declares no permission, and waits for it. */
+async function openStoredProbeFrame(page: Page): Promise<Frame> {
+  await openProbe(page);
+  await seedStoredProbe(page, []);
+  await openStoredProbe(page);
+  await expect(stageBar(page)).toContainText(STORED_PROBE_TITLE);
+  const frame = await findModFrame(page, STORED_PROBE_TITLE);
+  await waitForProbe(frame);
+  return frame;
+}
+
+async function openStoredProbe(page: Page): Promise<void> {
+  await page.goto(`/#/run?mod=${encodeURIComponent(STORED_PROBE_ADDRESS)}`);
+}
+
+test.describe("Stored mods are mods from another site", function describeStoredMods(): void {
+  test("Stored mod with a show permission", async function asksStoredMod({
+    page,
+  }): Promise<void> {
+    await routeCovers(page);
+    await openProbe(page);
+    await seedStoredProbe(page, [
+      "  permissions:",
+      "    show:",
+      `      - host: "${COVER_HOST}"`,
+      '        reason: "Shows the book covers"',
+    ]);
+
+    await openStoredProbe(page);
+    await expect(siteConsentDialog(page)).toBeVisible();
+    await expect(
+      siteConsentDialog(page).getByRole("heading", {
+        name: STORED_PROBE_TITLE,
+      }),
+    ).toBeVisible();
+    await answerSiteConsent(page, "Allow");
+    const frame = await findModFrame(page, STORED_PROBE_TITLE);
+    await waitForProbe(frame);
+
+    expect(await frame.evaluate(showImage, `${COVER_HOST}/cover.jpg`)).toBe(
+      true,
+    );
+  });
+
+  test("Refused show permission", async function refusesStoredModShow({
+    page,
+  }): Promise<void> {
+    await routeCovers(page);
+    await openProbe(page);
+    await seedStoredProbe(page, [
+      "  permissions:",
+      "    show:",
+      `      - host: "${COVER_HOST}"`,
+      '        reason: "Shows the book covers"',
+    ]);
+
+    await openStoredProbe(page);
+    await answerSiteConsent(page, "Show without them");
+    const frame = await findModFrame(page, STORED_PROBE_TITLE);
+    await waitForProbe(frame);
+
+    expect(await frame.evaluate(showImage, `${COVER_HOST}/cover.jpg`)).toBe(
+      false,
+    );
+  });
+
+  test("Stored mod without permissions", async function startsStoredMod({
+    page,
+  }): Promise<void> {
+    await openProbe(page);
+    await seedStoredProbe(page, []);
+
+    await openStoredProbe(page);
+    await expect(stageBar(page)).toContainText(STORED_PROBE_TITLE);
+    const frame = await findModFrame(page, STORED_PROBE_TITLE);
+    await waitForProbe(frame);
+
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expectNoIssues(page);
+  });
+});
+
+test.describe(
+  "Assets of a stored mod",
+  { tag: "@frames" },
+  function describeStoredModAssets(): void {
+    test("Stored icon", async function showsStoredIcon({
+      page,
+    }): Promise<void> {
+      const requested: string[] = [];
+      page.on("request", recordRequestUrl.bind(undefined, requested));
+      const frame = await openStoredProbeFrame(page);
+
+      const asset = await frame.evaluate(showModAsset, "./icon.svg");
+
+      expect(asset.url).toMatch(/^blob:/);
+      expect(asset.loaded).toBe(true);
+      expect(requested.filter(isStoredAddress)).toEqual([]);
+      await expectNoIssues(page);
+    });
+
+    test("Asset resolved against the source", async function blocksSourceAsset({
+      page,
+    }): Promise<void> {
+      const frame = await openStoredProbeFrame(page);
+
+      const asset = await frame.evaluate(showAssetNextToMod, "./icon.svg");
+
+      expect(asset).toEqual({ url: STORED_ICON_ADDRESS, loaded: false });
+      await expectMessages(page, "Warnings", /Blocked/);
+    });
+  },
+);
+
+function recordRequestUrl(requested: string[], request: Request): void {
+  requested.push(request.url());
+}
+
+function isStoredAddress(url: string): boolean {
+  return url.startsWith("teselarium-browser:");
+}
 
 test.describe(
   "Stored mosaics",

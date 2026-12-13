@@ -27,18 +27,32 @@ So the laureates' map, a mosaic from the app's origin, can show covers from `htt
 
 ### Assets next to the mod
 
-The mod file's origin is always a content host, so a mod can show images, media, fonts and stylesheets from its own folder without declaring a permission, wherever it is served from. Resolve their paths against the mod's source, not the frame's address: the frame's document is built in memory, so a relative URL inside it has nothing to resolve against.
+A mod can show images, media, fonts and stylesheets from its own folder without declaring a permission, wherever it is served from, stored in this browser included. It loads each from the URL `engine.assetUrl(path)` answers, `path` being relative to its mod file (see [Asset URLs](../engine/README.md#asset-urls) in the engine's README). A relative URL in the frame has nothing to resolve against, since the frame's document is built in memory.
 
 ```js
 export default function mount(engine, context) {
   const icon = document.createElement("img");
-  icon.src = new URL("./icon.svg", context.mod.source).href;
+  icon.src = engine.assetUrl("./icon.svg");
   icon.alt = "";
   document.body.append(icon);
 }
 ```
 
-For a mod at `https://mods.example.net/probe/mod_conf.yaml`, the image loads from `https://mods.example.net/probe/icon.svg`. Scripts are different: loading code from the mod's folder with a `<script>` or `import` still needs a granted `code` permission, because the engine delivers a mod's code over the channel: its one entrypoint, and the scripts of the libraries it declares in its mod file, which `libs.load` fetches from the mod's folder or the npm host and installs from `blob:` addresses (see [Libraries](../engine/README.md#libraries)). A mod that needs a script next to it declares it as a library rather than asking for `code`.
+For a mod at `https://mods.example.net/probe/mod_conf.yaml`, the answer is `https://mods.example.net/probe/icon.svg`, which loads because the mod file's origin is always a content host. Such a mod can also build that address from `context.mod.source`. A stored mod's answer is a `blob:` URL of the frame (see [Assets of a stored mod](#assets-of-a-stored-mod)). Scripts are different: loading code from the mod's folder with a `<script>` or `import` still needs a granted `code` permission, because the engine delivers a mod's code over the channel: its one entrypoint, and the scripts of the libraries it declares in its mod file, which `libs.load` fetches from the mod's folder or the npm host and installs from `blob:` addresses (see [Libraries](../engine/README.md#libraries)). A mod that needs a script next to it declares it as a library rather than asking for `code`.
+
+### Stored mods
+
+A mod the user imported into this browser runs as a mod from another site does (see the [permissions module](../permissions/README.md#the-site-owner-rule)): its `teselarium-browser:` address is not the app's origin, so it gets only the declared permissions the user allows in the site consent dialog, with a warning for each one not granted, and its decisions are remembered under its `teselarium-browser:` address. Without permissions it runs with the default content policy. The engine delivers its code over the channel as it does every mod's: its entrypoint and its declared libraries are read from this browser. Its address adds no content host.
+
+### Assets of a stored mod
+
+A stored mod's assets, the files of its folder that are mod assets (see [Mods and their files](../../user_catalog/README.md#mods-and-their-files)), reach its frame the way [stored media](#stored-media) do, so stored files are never added to the policy and no request for a `teselarium-browser:` address leaves the frame:
+
+1. When the mod starts, for its frame and the frames of its check, the engine reads the bytes of each asset its user catalog entry brought (`deliverModAssets`, see [Asset URLs](../engine/README.md#asset-urls)).
+2. It sends them with `sandbox.connect`, as `assets`, `{ source, type, bytes }` (`FrameMedia`), transferring copies of their bytes as it does the `media`.
+3. The frame loader makes one `blob:` URL of the frame for each, before the mod is mounted. `engine.assetUrl` answers them, from `resolveModAssetUrl` (`sandbox_media.js`), a pure function of the path, the mod's source as the connect message gave it, and the delivered assets.
+
+An address built from `context.mod.source` names a `teselarium-browser:` address, which the policy blocks, and the block is reported. Assets are delivered only to that mod's frames: another mod cannot load them.
 
 ### Images next to tiles
 
@@ -208,9 +222,9 @@ The frame loader (`sandbox_loader.js`) is the only script the app puts in a runn
 
 1. While the document loads, it listens for `securitypolicyviolation` on `document` (it keeps the reports until it is connected) and for `message` on `window`.
 2. It accepts only the first message whose `source` is the app's window (`window.parent`), whose data is a `sandbox.connect` notification and which carries exactly one port. Later messages are ignored.
-3. It builds the frozen engine API object: `request(method, params)` sends a JSON-RPC request with ids counting from 1, and `on(event, handler)` adds a handler for an event.
+3. It builds the frozen engine API object: `request(method, params)` sends a JSON-RPC request with ids counting from 1, `on(event, handler)` adds a handler for an event, and `assetUrl(path)` answers the URL of an asset next to the mod, at once (see [Assets next to the mod](#assets-next-to-the-mod)).
 4. On the port, a response settles its pending request: resolved with `result`, or rejected with an `Error` that has the response's `message` and `code`. A notification calls the handlers of its method in registration order; a handler that throws is logged with `console.error` and the others still run.
-5. On connect, it makes the `blob:` URLs of the delivered stored media and puts them in the context's tiles (see [Stored media](#stored-media)). It sets `data-tes-color-scheme` on `<html>` to `context.theme.colorScheme`, before importing the mod, so the attribute is there before `mount`. Once the color scheme and the layout are set, it sends `sandbox.connected`. The stage keeps the frame hidden until then, so a dark app never shows the frame without its color scheme. A fixed wait, such as one animation frame after connect, still let a light frame through when the browser was busy.
+5. On connect, it makes the `blob:` URLs of the delivered stored media and puts them in the context's tiles (see [Stored media](#stored-media)), makes those of a stored mod's delivered assets (see [Assets of a stored mod](#assets-of-a-stored-mod)), and keeps the mod's source as `context.mod.source` gave it, which `assetUrl` resolves against. It sets `data-tes-color-scheme` on `<html>` to `context.theme.colorScheme`, before importing the mod, so the attribute is there before `mount`. Once the color scheme and the layout are set, it sends `sandbox.connected`. The stage keeps the frame hidden until then, so a dark app never shows the frame without its color scheme. A fixed wait, such as one animation frame after connect, still let a light frame through when the browser was busy.
 6. On a `tiles.changed` notification, it makes the URLs of the media the message delivers and puts them in the params' tiles before calling the mod's handlers, and it replaces the stored addresses of every `tiles.renderBody` answer. On a `theme.changed` notification, it sets the attribute to the params' `colorScheme` before calling the mod's handlers. If `mount` has not been called yet, it also replaces `context.theme` with the params, so a mod whose code is still being imported mounts with the newest theme. A `colorScheme` other than `"light"` or `"dark"` is ignored. The attribute is set for mods that opted out of the theme styles too.
 7. Before importing the mod, it replaces `alert`, `confirm`, `prompt` and `print` on `window` with functions that send `sandbox.dialogBlocked` and return what the blocked originals return: `undefined`, `false`, `null` and `undefined`.
 8. It starts the frame's mode, read from the connect params: `mount` without a `test` param, `list` for a `test` whose `caseName` is `null`, and `case` for a `test` with a case name. The modes live in a table, `frameModes`. The loader has only `mount`; the test runner adds `list` and `case`, so the loader does not depend on it. A mode the frame does not have (a `test` param in a frame without the runner) becomes `sandbox.mountFailed`.
@@ -228,7 +242,7 @@ A mod's tests run only in the hidden frames of a mod check (see the [stage modul
 
 The case context:
 
-- `mount(options?)` copies the mount context, replaces `tiles` with `options.tiles`, merges `options.config` into `config` and sets `params` to `options.params`, then imports the entrypoint and calls its default export with an engine API object whose `request` records each request, and that context. A failing mount rejects `mount` and is not sent as `sandbox.mountFailed`. A second call rejects with `the mod is already mounted`, and options of the wrong shape reject with a message that names the option.
+- `mount(options?)` copies the mount context, replaces `tiles` with `options.tiles`, merges `options.config` into `config` and sets `params` to `options.params`, then imports the entrypoint and calls its default export with an engine API object whose `request` records each request, whose `on` and `assetUrl` are the loader's, and that context. A failing mount rejects `mount` and is not sent as `sandbox.mountFailed`. A second call rejects with `the mod is already mounted`, and options of the wrong shape reject with a message that names the option.
 - `requests` lists each request the mod sent through that object, in order, as `{ method, params }`, which gets its `result`, or its `error` (`{ code, message }`), when the request settles.
 - `storage.get(key)` and `storage.set(key, value)` send `storage.get` and `storage.set` on the frame's port, so the engine's rules apply. They are not recorded, and work before `mount`.
 - `answer(method, value)` checks the method and the value at once (`the answer to ui.confirm must be a boolean`; `mods.open` takes `null`), then sends `sandbox.answerQueued`. The engine queues the answer for the next request for that method.

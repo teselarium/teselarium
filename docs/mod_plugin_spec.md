@@ -107,6 +107,23 @@ A mod's frame fills the stage area. By default, its layout is `contained`: the b
 body { max-width: none; }
 ```
 
+## Assets next to the mod
+
+A mod can show images, media, fonts and stylesheets from its own folder, without declaring a permission. Load each from the URL `engine.assetUrl(path)` answers, with `path` relative to `mod_conf.yaml`:
+
+```js
+export default function mount(engine, context) {
+  const icon = document.createElement("img");
+  icon.src = engine.assetUrl("./icon.svg");
+  icon.alt = "";
+  document.body.append(icon);
+}
+```
+
+It works wherever the mod is served from. For a mod at `https://mods.example.net/clock/mod_conf.yaml`, it answers `https://mods.example.net/clock/icon.svg`. For a mod the user imported into this browser, it answers a `blob:` URL of the mod's frame, since the mod's files are stored in this browser and no frame can load their `teselarium-browser:` addresses. So do not build an asset's address from `context.mod.source` yourself: `new URL("./icon.svg", context.mod.source)` works from a site, but loads nothing once the mod is stored. A stored mod's `path` that names no stored asset throws an error naming the path and the mod. `engine.assetUrl` answers at once, and works in a case's `mount(options)` too (see [Assets next to the mod](modules/lib/core/sandbox/README.md#assets-next-to-the-mod) in the sandbox's README). It was added in mod API `0.4.2`.
+
+An asset is a file of the mod's folder that is an image, a video, a sound, a font (`.woff`, `.woff2`, `.ttf`, `.otf`) or a stylesheet (`.css`). Importing the mod's folder stores them with it, each up to 25 MB. Code is not an asset: the app delivers the entrypoint and the declared libraries itself (see [Bundling a mod](#bundling-a-mod-or-declaring-its-libraries)).
+
 ## A tile's stored media
 
 Each tile of the mount context is `{ source, metadata, body, types, media }`. Metadata strings starting with `./` or `../` arrive resolved against the tile's `source`, so a mod shows an image next to a tile from its metadata as is (see [Tiles](modules/lib/core/engine/README.md#tiles) in the engine's README). A tile the user imported into this browser can refer to images, videos and sounds stored with it: those strings arrive as `blob:` URLs of the mod's frame, and `media` lists them, one `{ url, source, type }` per stored file, in the order they appear in the metadata, then the body. A tile from a site has `media: []`:

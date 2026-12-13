@@ -29,6 +29,13 @@ import {
   showsTargetFormatError,
   showsTargetMetadata,
 } from "./viewer_cases.ts";
+import {
+  inspectsUpdatedMod,
+  removesStoredMod,
+  showsNothingForInstanceMod,
+  showsRemoteMod,
+  showsStoredMod,
+} from "./user_entry_cases.ts";
 
 export default function registerViewerTests(t: ModTestRegistration): void {
   t.test("shows the metadata of its target", showsTargetMetadata);
@@ -62,5 +69,16 @@ export default function registerViewerTests(t: ModTestRegistration): void {
     "makes opening the default mosaic the primary action",
     drawsPrimaryAction,
   );
+  t.test(
+    "shows where a stored mod comes from, with its actions",
+    showsStoredMod,
+  );
+  t.test("offers only Remove for a remote mod", showsRemoteMod);
+  t.test(
+    "shows nothing of the user catalog for an instance mod",
+    showsNothingForInstanceMod,
+  );
+  t.test("removes a stored mod and hides its actions", removesStoredMod);
+  t.test("inspects the mod anew after an update", inspectsUpdatedMod);
   t.test("keeps its own styles to layout", keepsOwnStylesToLayout);
 }

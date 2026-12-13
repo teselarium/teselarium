@@ -13,6 +13,7 @@ import {
   closeSandbox,
   dismissMessage,
   isCombinationSandbox,
+  listStageCatalogMods,
   markMessagesRead,
   openStageLink,
 } from "../../lib/core/stage/index.ts";
@@ -241,7 +242,7 @@ export function StageBar({
     readRecentlyUsedSnapshot,
   );
   const isCombination = isCombinationSandbox(sandbox.link, [
-    ...stage.instanceCatalog.mods,
+    ...listStageCatalogMods(stage),
     ...recent.mods,
   ]);
   const editAction = isCombination ? readMosaicEditAction(sandbox.link) : null;

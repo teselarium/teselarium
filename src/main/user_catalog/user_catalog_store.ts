@@ -7,9 +7,13 @@ import type {
 import { changeStageUserCatalog } from "../../lib/core/stage/index.ts";
 import type { Stage } from "../../lib/core/stage/index.ts";
 import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
+import type { DecisionDeclarer } from "../../lib/core/permissions/index.ts";
 import { forgetRecentlyUsedMosaics } from "../settings/recently_used.ts";
 import type { RecentlyUsed } from "../settings/recently_used.ts";
-import { createSiteDecisions } from "../settings/site_decisions.ts";
+import {
+  createSiteDecisions,
+  removeDeclaredSiteDecisions,
+} from "../settings/site_decisions.ts";
 import type { SiteDecisions } from "../settings/site_decisions.ts";
 import { createMemoryStorage } from "../../lib/core/storage/index.ts";
 
@@ -302,12 +306,46 @@ async function askPersistence(store: UserCatalogStore): Promise<void> {
   }
 }
 
-/** Publishes the new entries, and tells the stage and recently used. */
+/** The mods of `before` that `after` no longer holds, as the declarers of their site decisions. */
+function listRemovedMods(
+  before: readonly UserCatalogEntry[],
+  after: readonly UserCatalogEntry[],
+): DecisionDeclarer[] {
+  const kept = new Set<string>();
+  for (const entry of after) {
+    kept.add(entry.address);
+  }
+  const removed: DecisionDeclarer[] = [];
+  for (const entry of before) {
+    if (entry.kind === "mod" && !kept.has(entry.address)) {
+      removed.push({ subject: "mod", source: entry.address });
+    }
+  }
+  return removed;
+}
+
+/**
+ * Forgets the site decisions of the mods the user catalog no longer holds,
+ * so the same address asks again if it is added again (see "Removing a mod
+ * forgets its decisions"), however the mod was removed.
+ */
+function forgetRemovedModDecisions(
+  store: UserCatalogStore,
+  entries: readonly UserCatalogEntry[],
+): void {
+  const removed = listRemovedMods(store.snapshot.entries, entries);
+  if (removed.length > 0) {
+    removeDeclaredSiteDecisions(store.siteDecisions, removed);
+  }
+}
+
+/** Publishes the new entries, and tells the stage, recently used and the site decisions. */
 async function followEntries(
   store: UserCatalogStore,
   entries: readonly UserCatalogEntry[],
   removedAddresses: readonly string[],
 ): Promise<void> {
+  forgetRemovedModDecisions(store, entries);
   publishUserCatalog(store, {
     ...store.snapshot,
     entries: Object.freeze([...entries]),

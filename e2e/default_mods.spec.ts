@@ -24,6 +24,7 @@ import {
   LINKED_TILE_URL,
   markFrame,
   MEDIA_HOST,
+  PROBE_MOD_CODE,
   readMessages,
   readParentDocumentError,
   recordHost,
@@ -32,6 +33,7 @@ import {
   serveLinkedTiles,
   stageBar,
   visibleSandbox,
+  waitForProbe,
 } from "./mod_routes.ts";
 import {
   buildLabelsCollection,
@@ -614,6 +616,9 @@ const EXPLORER_CASES = [
   "lists the mods of the catalog as cards",
   "lists a mod that cannot be inspected as an alert",
   "opens the viewer for the selected mod",
+  "marks a user mod Browser and Added by you, and others Remote",
+  "imports with an answer",
+  "adds by URL, cancelled",
   "keeps its own styles to layout",
   "draws each mod on the card background",
 ];
@@ -636,6 +641,11 @@ const VIEWER_CASES = [
   "shows permission statuses as badges",
   "gives its permission table explicit table roles",
   "makes opening the default mosaic the primary action",
+  "shows where a stored mod comes from, with its actions",
+  "offers only Remove for a remote mod",
+  "shows nothing of the user catalog for an instance mod",
+  "removes a stored mod and hides its actions",
+  "inspects the mod anew after an update",
   "keeps its own styles to layout",
 ];
 
@@ -2868,7 +2878,12 @@ function readPlaceBadgeColors(): {
     color: string;
     fill: string;
   }[] = [];
-  for (const badge of document.querySelectorAll("article header > h2 + span")) {
+  for (const badge of document.querySelectorAll("article header > span")) {
+    const isPlaceBadge =
+      badge.textContent === "Browser" || badge.textContent === "Remote";
+    if (!isPlaceBadge) {
+      continue;
+    }
     const card = badge.closest("article") as Element;
     const badgeFill = getComputedStyle(badge).backgroundColor;
     const isTransparent = badgeFill === "rgba(0, 0, 0, 0)";
@@ -3209,6 +3224,266 @@ test.describe("Collection explorer and viewer of user collections", function des
       );
     }
     const viewer = await findModFrame(page, "Collection Viewer");
+    expect(await viewer.evaluate(canFrameScrollSideways)).toBe(false);
+  });
+});
+
+/** The mod file of a probe mod titled `title`, for the mod API the app has. */
+function writeProbeModConf(title: string): string {
+  const text = [
+    "mod:",
+    `  title: "${title}"`,
+    '  version: "1.0.0"',
+    '  api: "^0.4.0"',
+    '  entrypoint: "./main.js"',
+    "",
+  ].join("\n");
+  return text;
+}
+
+/** The files of the folder `bundle`: a probe mod in `my_mod/` and a mosaic that names it by a relative path. */
+const MOD_BUNDLE_FILES = {
+  "my_mod/mod_conf.yaml": writeProbeModConf("Bundled mod"),
+  "my_mod/main.js": PROBE_MOD_CODE,
+  "nobel_map.yaml": 'mosaic:\n  title: "Bundled map"\n  mod: "./my_mod"\n',
+};
+
+/** The files of a probe mod folder whose default mosaic, collection and tile are inside it, as in the sample mods. */
+const DEFAULT_MOSAIC_MOD_FILES = {
+  "mod_conf.yaml": `${writeProbeModConf("Copied mod")}  default_mosaic: "./mosaic.yaml"\n`,
+  "main.js": PROBE_MOD_CODE,
+  "mosaic.yaml":
+    'mosaic:\n  title: "Copied mosaic"\n  mod: "./"\n  collection: "./books.yaml"\n',
+  "books.yaml":
+    'collection:\n  title: "Copied books"\n  tiles:\n    - path: "./books/a.md"\n',
+  "books/a.md": '---\ntitle: "A"\n---\n\nA\n',
+};
+
+/** A stored probe mod titled `title`, with its entrypoint, seeded in the folder `my-mosaics`. */
+function buildStoredModSeed(title: string): UserCatalogSeed {
+  const mod = buildStoredSeedEntry("my_mod/mod_conf.yaml", "mod");
+  const mainAddress = "teselarium-browser:///seeded/my_mod/main.js";
+  const seed: UserCatalogSeed = {
+    entries: [{ ...mod, files: [mainAddress] }],
+    files: {
+      [mod.address]: writeProbeModConf(title),
+      [mainAddress]: PROBE_MOD_CODE,
+    },
+  };
+  return seed;
+}
+
+function modExplorerFrame(page: Page): FrameLocator {
+  return visibleSandbox(page).frameLocator('iframe[title="Mods"]');
+}
+
+/** Waits until the mod explorer listed the catalog's mods, none included. */
+async function waitForModList(page: Page): Promise<void> {
+  const list = modExplorerFrame(page).getByRole("region", { name: "Mods" });
+  await expect(list).toBeVisible();
+  await expect(list).not.toHaveAttribute("aria-busy");
+}
+
+function modCard(page: Page, title: string): Locator {
+  return modExplorerFrame(page)
+    .locator("li > article")
+    .filter({ has: page.getByRole("heading", { name: title }) });
+}
+
+/** Expects each named button to be at least 32px tall and inside the phone's width. */
+async function expectPhoneButtons(
+  scope: Locator | FrameLocator,
+  names: readonly string[],
+): Promise<void> {
+  for (const name of names) {
+    const box = await scope.getByRole("button", { name }).boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(32);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+      SMALL_PHONE_VIEWPORT.width,
+    );
+  }
+}
+
+test.describe("Mod explorer and viewer of user mods", function describeUserMods(): void {
+  test("Import a folder with a mod and its mosaic", async function importsModBundle({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    await openModsSection(page);
+    await waitForModList(page);
+    const explorer = await findModFrame(page, "Mods");
+    await markFrame(explorer);
+
+    await modExplorerFrame(page)
+      .getByRole("button", { name: "Import…" })
+      .click();
+    const dialog = page.locator("dialog[open]");
+    await pickNamedFolder(
+      dialog.getByLabel("Folder to import"),
+      "bundle",
+      MOD_BUNDLE_FILES,
+    );
+    await expect(dialog).toContainText("Brings 1 file.");
+    await dialog.getByRole("button", { name: "Import" }).click();
+
+    const card = modCard(page, "Bundled mod");
+    await expect(card.getByText("Browser", { exact: true })).toBeVisible();
+    await expect(card.getByText("Added by you")).toBeVisible();
+    expect(await isFrameMarked(explorer)).toBe(true);
+    await openSection(page, "Mosaics");
+    await waitForMosaicList(page);
+    await expect(
+      mosaicCard(page, "Bundled map").getByText("Added by you"),
+    ).toBeVisible();
+    await mosaicOpenButton(page, "Bundled map").click();
+    await expect(stageBar(page)).toContainText("Bundled mod");
+    await waitForProbe(await findModFrame(page, "Bundled mod"));
+  });
+
+  test("Default mosaic with its collection", async function opensImportedDefaultMosaic({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    await openModsSection(page);
+    await waitForModList(page);
+
+    await modExplorerFrame(page)
+      .getByRole("button", { name: "Import…" })
+      .click();
+    const dialog = page.locator("dialog[open]");
+    await pickNamedFolder(
+      dialog.getByLabel("Folder to import"),
+      "book_copy",
+      DEFAULT_MOSAIC_MOD_FILES,
+    );
+    await expect(dialog).toContainText("Lists 1 tile: 1 new.");
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await modExplorerFrame(page)
+      .getByRole("button", { name: "Copied mod" })
+      .click();
+    await modViewerFrame(page)
+      .getByRole("button", { name: "Open default mosaic" })
+      .click();
+
+    await expect(
+      stageBar(page).getByRole("button", { name: "Collection: Copied books" }),
+    ).toBeVisible();
+    await waitForProbe(await findModFrame(page, "Copied mod"));
+  });
+
+  test("Default mosaic of an imported mod follows the switch", async function listsImportedDefaultMosaic({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    await openModsSection(page);
+    await waitForModList(page);
+    await modExplorerFrame(page)
+      .getByRole("button", { name: "Import…" })
+      .click();
+    const dialog = page.locator("dialog[open]");
+    await pickNamedFolder(
+      dialog.getByLabel("Folder to import"),
+      "book_copy",
+      DEFAULT_MOSAIC_MOD_FILES,
+    );
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await expect(modCard(page, "Copied mod")).toBeVisible();
+
+    await openSection(page, "Mosaics");
+    expect(await readMosaicTitles(page)).not.toContain("Copied mosaic");
+
+    await switchDefaultMosaics(page, true);
+    await openSection(page, "Mosaics");
+    await expect(mosaicCard(page, "Copied mosaic").locator("small")).toHaveText(
+      "Default mosaic of Copied mod",
+    );
+  });
+
+  test("Removed from the mod viewer", async function removesModInViewer({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    const seed = buildStoredModSeed("Stored mod");
+    await seedUserCatalog(page, seed);
+
+    await page.goto(
+      `/#/run?mod=mod_viewer&target=${encodeURIComponent(seed.entries[0].address)}`,
+    );
+    const viewer = modViewerFrame(page);
+    const section = viewer.getByRole("region", { name: "Where it comes from" });
+    await expect(section).toContainText("my_mod/mod_conf.yaml");
+    await section.getByRole("button", { name: "Remove" }).click();
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog).toContainText(
+      'Remove "Stored mod" from your catalog?',
+    );
+    await dialog.getByRole("button", { name: "Remove" }).click();
+
+    await expect(
+      viewer.getByRole("status").filter({ hasText: "removed" }),
+    ).toHaveText("The mod was removed from your catalog.");
+    await expect(viewer.getByRole("button", { name: "Remove" })).toHaveCount(0);
+    await expect(
+      viewer.getByRole("button", { name: "Update from folder…" }),
+    ).toHaveCount(0);
+  });
+
+  test("Toolbar, badges and buttons on a phone in both schemes", async function laysOutModsOnPhone({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    // The test catalog's mods, served, are the "Remote" ones.
+    await serveTestCatalog(page);
+    await page.goto("/#/");
+    const title = "A stored mod with a rather long title that wraps on a phone";
+    const seed = buildStoredModSeed(title);
+    await seedUserCatalog(page, seed);
+
+    await openModsSection(page);
+    await waitForModList(page);
+    const explorer = await findModFrame(page, "Mods");
+    expect(await explorer.evaluate(canFrameScrollSideways)).toBe(false);
+    await expectPhoneButtons(modExplorerFrame(page), [
+      "Import…",
+      "Add by URL…",
+    ]);
+    const card = modCard(page, title);
+    const cardBox = await card.boundingBox();
+    const badgeBox = await card
+      .getByText("Browser", { exact: true })
+      .boundingBox();
+    expect((badgeBox?.x ?? 0) + (badgeBox?.width ?? 0)).toBeLessThanOrEqual(
+      (cardBox?.x ?? 0) + (cardBox?.width ?? 0),
+    );
+    const badges = await readPlaceBadgeContrasts(page, "Mods");
+    expect(badges).toContainEqual(
+      expect.objectContaining({ text: "Browser", variant: "secondary" }),
+    );
+    expect(badges).toContainEqual(
+      expect.objectContaining({ text: "Remote", variant: "outline" }),
+    );
+    await expect
+      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Mods"))
+      .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect
+      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Mods"))
+      .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+
+    await page.goto(
+      `/#/run?mod=mod_viewer&target=${encodeURIComponent(seed.entries[0].address)}`,
+    );
+    const section = modViewerFrame(page).getByRole("region", {
+      name: "Where it comes from",
+    });
+    await expect(section).toBeVisible();
+    await expectPhoneButtons(section, [
+      "Update from folder…",
+      "Export",
+      "Remove",
+    ]);
+    const viewer = await findModFrame(page, "Mod Viewer");
     expect(await viewer.evaluate(canFrameScrollSideways)).toBe(false);
   });
 });

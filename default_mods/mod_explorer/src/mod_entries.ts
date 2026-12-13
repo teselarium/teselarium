@@ -1,31 +1,28 @@
-import type { Catalog, ModEngine, ModInspection } from "../../mod_api.d.ts";
+import type {
+  CatalogEntry,
+  ModEngine,
+  ModInspection,
+} from "../../mod_api.d.ts";
 import { describeError } from "./error_messages.ts";
 
-/** A mod of the catalog: its inspection, or why it cannot be inspected. */
+/** A mod of the catalog with its marks: its inspection, or why it cannot be inspected. */
 export type ModEntry =
-  | { source: string; inspection: ModInspection; error: null }
-  | { source: string; inspection: null; error: string };
+  | { catalogEntry: CatalogEntry; inspection: ModInspection; error: null }
+  | { catalogEntry: CatalogEntry; inspection: null; error: string };
 
-/** The sources of the catalog's mods, in catalog order. */
-export function readModSources(catalog: Catalog): string[] {
-  const sources: string[] = [];
-  for (const entry of catalog.mods) {
-    sources.push(entry.source);
-  }
-  return sources;
-}
-
-async function inspectSource(
+async function inspectCatalogEntry(
   engine: ModEngine,
-  source: string,
+  catalogEntry: CatalogEntry,
 ): Promise<ModEntry> {
   try {
-    const inspection = await engine.request("mods.inspect", { mod: source });
-    const entry: ModEntry = { source, inspection, error: null };
+    const inspection = await engine.request("mods.inspect", {
+      mod: catalogEntry.source,
+    });
+    const entry: ModEntry = { catalogEntry, inspection, error: null };
     return entry;
   } catch (error) {
     const failedEntry: ModEntry = {
-      source,
+      catalogEntry,
       inspection: null,
       error: describeError(error),
     };
@@ -33,14 +30,14 @@ async function inspectSource(
   }
 }
 
-/** Inspects each source, one after another, so the list keeps the catalog's order. */
+/** Inspects each catalog mod, one after another, so the list keeps the catalog's order. */
 export async function inspectMods(
   engine: ModEngine,
-  sources: string[],
+  catalogEntries: readonly CatalogEntry[],
 ): Promise<ModEntry[]> {
   const entries: ModEntry[] = [];
-  for (const source of sources) {
-    entries.push(await inspectSource(engine, source));
+  for (const catalogEntry of catalogEntries) {
+    entries.push(await inspectCatalogEntry(engine, catalogEntry));
   }
   return entries;
 }

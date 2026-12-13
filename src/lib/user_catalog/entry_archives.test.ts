@@ -2,8 +2,9 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
   buildCollectionArchive,
+  buildModArchive,
   buildTileArchive,
-  readCollectionArchiveName,
+  readFolderArchiveName,
 } from "./entry_archives.ts";
 import type { ArchivedEntry } from "./folder_archive.ts";
 import type { UserCatalogEntry } from "./user_catalog_entries.ts";
@@ -133,10 +134,10 @@ describe("buildCollectionArchive", function describeCollectionArchive(): void {
   });
 });
 
-describe("readCollectionArchiveName", function describeArchiveName(): void {
+describe("readFolderArchiveName", function describeArchiveName(): void {
   it("names the archive after the collection's folder", function namesAfterFolder(): void {
     expect(
-      readCollectionArchiveName(
+      readFolderArchiveName(
         buildStoredEntry(
           "collection",
           "r1",
@@ -146,7 +147,7 @@ describe("readCollectionArchiveName", function describeArchiveName(): void {
       ),
     ).toBe("laureates.zip");
     expect(
-      readCollectionArchiveName(
+      readFolderArchiveName(
         buildStoredEntry("collection", "r1", "laureates", "collection.yaml"),
       ),
     ).toBe("laureates.zip");
@@ -154,7 +155,7 @@ describe("readCollectionArchiveName", function describeArchiveName(): void {
 
   it("names a single file's archive after the file", function namesAfterFile(): void {
     expect(
-      readCollectionArchiveName(
+      readFolderArchiveName(
         buildStoredEntry("collection", "r1", null, "poets.yml"),
       ),
     ).toBe("poets.zip");
@@ -256,5 +257,35 @@ describe("buildCollectionArchive with media", function describeCollectionMedia()
       "tiles/covers/a.jpg",
       "tiles/covers/shared.jpg",
     ]);
+  });
+});
+
+describe("buildModArchive", function describeModArchive(): void {
+  it("Mod exported", function archivesModFiles(): void {
+    const mod = buildStoredEntry("mod", "r1", "mods", "my_mod/mod_conf.yaml");
+    const main = new TextEncoder().encode("export function mount() {}\n");
+    const icon = new TextEncoder().encode("<svg></svg>");
+
+    const archived = buildModArchive({
+      ...archive(mod, "mod: {}\n"),
+      media: [
+        {
+          address: "teselarium-browser:///r1/my_mod/main.js",
+          bytes: main.buffer,
+        },
+        {
+          address: "teselarium-browser:///r1/my_mod/icon.svg",
+          bytes: icon.buffer,
+        },
+      ],
+    });
+
+    expect(archived.name).toBe("my_mod.zip");
+    expect(readZipTexts(archived.bytes)).toEqual({
+      "mod_conf.yaml": "mod: {}\n",
+      "main.js": "export function mount() {}\n",
+      "icon.svg": "<svg></svg>",
+    });
+    expect(archived.changes.putEntries[0].syncedAt).toBe(SAVE_TIME);
   });
 });

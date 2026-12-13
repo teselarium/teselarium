@@ -1,5 +1,6 @@
 import type { BrowserFileReader } from "../../files/index.ts";
 import type { ModLoadOptions, ModPermission } from "../../mod/index.ts";
+import { buildUserModEntries } from "../../user_catalog/index.ts";
 import type { UserCatalogEntry } from "../../user_catalog/index.ts";
 import {
   buildCatalog,
@@ -399,6 +400,18 @@ export function readStageCatalog(stage: Stage): Promise<Catalog> {
   );
 }
 
+/**
+ * The catalog's mods, in the order `readStageCatalog` lists them, read
+ * without loading any file: the instance catalog's, then the user catalog's.
+ */
+export function listStageCatalogMods(stage: Stage): string[] {
+  const mods = [...stage.instanceCatalog.mods];
+  for (const entry of buildUserModEntries(stage.userCatalog)) {
+    mods.push(entry.source);
+  }
+  return mods;
+}
+
 function readStageUserCatalog(stage: Stage): readonly UserCatalogEntry[] {
   return stage.userCatalog;
 }
@@ -448,6 +461,7 @@ function buildCheckServices(stage: Stage): CheckServices {
     loadsTileLinkedMedia: stage.loadsTileLinkedMedia,
     readSiteDecisions: stage.readSiteDecisions,
     readCatalog: readStageCatalog.bind(undefined, stage),
+    readUserCatalog: readStageUserCatalog.bind(undefined, stage),
   };
   return services;
 }

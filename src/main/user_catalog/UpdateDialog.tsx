@@ -1,6 +1,10 @@
 import type { ReactElement } from "react";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
-import { findStoredEntry, planUpdate } from "../../lib/user_catalog/index.ts";
+import {
+  findStoredEntry,
+  planModUpdate,
+  planUpdate,
+} from "../../lib/user_catalog/index.ts";
 import type {
   ImportReview,
   UserCatalogEntry,
@@ -27,6 +31,7 @@ export const GONE_ENTRY_MESSAGE =
 
 /** The file types an update offers for each entry kind. */
 const UPDATE_FILE_TYPES: Record<UserCatalogEntry["kind"], string> = {
+  mod: ".yaml,.yml",
   mosaic: ".yaml,.yml",
   collection: ".yaml,.yml",
   tile: ".md",
@@ -47,8 +52,12 @@ async function planPickedUpdate(
   selection: PickedSelection,
 ): Promise<ImportReview> {
   await waitForUserCatalogStart(store);
+  const sources = buildReviewSources(store);
+  if (entry.kind === "mod" && selection.folder !== null) {
+    return planModUpdate(selection.files, entry, sources);
+  }
   const [picked] = selection.files;
-  return planUpdate(picked, entry, buildReviewSources(store));
+  return planUpdate(picked, entry, sources);
 }
 
 function describeEntry(entry: UserCatalogEntry): string {
@@ -60,11 +69,14 @@ function describeEntry(entry: UserCatalogEntry): string {
 }
 
 /**
- * `userCatalog.update`: "Update a mosaic", "Update a collection" or "Update
- * a tile", with "Choose file…" and a drop zone. The picked file, whatever
- * its name, is reviewed as the entry's update, loaded as the entry's kind. A
- * collection's update replaces only its file, not its tiles. "Update" replaces the stored file at the same address and answers
- * `true`. Cancel and Escape answer `false`.
+ * `userCatalog.update`: "Update a mod", "Update a mosaic", "Update a
+ * collection" or "Update a tile", with "Choose file…" and a drop zone, and,
+ * for a mod, "Choose folder…". The picked file, whatever its name, is
+ * reviewed as the entry's update, loaded as the entry's kind, and a mod's
+ * picked folder as its files' update. A collection's update replaces only
+ * its file, not its tiles. "Update" replaces the stored file at the same
+ * address, with a mod's files, and answers `true`. Cancel and Escape answer
+ * `false`.
  */
 export function UpdateDialog({
   shownId,
@@ -121,14 +133,17 @@ export function UpdateDialog({
     >
       {entry === null ? null : (
         <p className="m-0 text-sm wrap-anywhere">
-          Choose the file that replaces <code>{describeEntry(entry)}</code>. Its
-          address stays the same.
+          {entry.kind === "mod"
+            ? "Choose the mod file, or its folder, that replaces "
+            : "Choose the file that replaces "}
+          <code>{describeEntry(entry)}</code>. Its address stays the same.
         </p>
       )}
       <FilePickers
         mode="update"
         fileTypes={UPDATE_FILE_TYPES[entry?.kind ?? "mosaic"]}
         updatedKind={kindName}
+        allowsFolder={entry?.kind === "mod"}
         isDisabled={isBusy || entry === null}
         onPick={handlePick}
         onPickError={review.showError}

@@ -1,8 +1,8 @@
 // The frame loader: the only script the app puts in a running mod's frame,
 // after the stored media functions of `sandbox_media.js`. It receives the
 // mod's code and context from the engine, makes the frame's `blob:` URLs of
-// the stored media its tiles refer to, gives the mod its engine API object
-// and mounts the mod. In the frames of a check's tests, the assertions and
+// the stored media its tiles refer to and of a stored mod's assets, gives
+// the mod its engine API object and mounts the mod. In the frames of a check's tests, the assertions and
 // the test runner follow it in the same module script and add their modes to
 // `frameModes`. Inlined as text in the sandbox document, so it must never
 // contain a closing script tag.
@@ -91,6 +91,12 @@ const loader = {
   // The frame's `blob:` URL of each stored media address delivered to it.
   // A URL lives as long as the frame, so it is never revoked.
   mediaUrls: new Map(),
+  // The frame's `blob:` URL of each stored asset of the mod, by address,
+  // which `engine.assetUrl` answers. Delivered once, with the connect message.
+  assetUrls: new Map(),
+  // The mod's source, read from the connect message, so the mod cannot
+  // change what `engine.assetUrl` resolves against.
+  modSource: null,
 };
 
 function isDeliveredMedia(file) {
@@ -103,19 +109,23 @@ function isDeliveredMedia(file) {
   );
 }
 
-// Makes one `blob:` URL of this frame for each delivered stored media file.
-// A file delivered again, as after "Reload tiles", gets a new URL, so a
-// replaced file shows its new bytes.
-function installDeliveredMedia(media) {
-  if (!Array.isArray(media)) {
+// Makes one `blob:` URL of this frame for each delivered stored file, in
+// `urls` by its address. A file delivered again, as after "Reload tiles",
+// gets a new URL, so a replaced file shows its new bytes.
+function installDeliveredFiles(files, urls) {
+  if (!Array.isArray(files)) {
     return;
   }
-  for (const file of media) {
+  for (const file of files) {
     if (isDeliveredMedia(file)) {
       const blob = new Blob([file.bytes], { type: file.type });
-      loader.mediaUrls.set(file.source, URL.createObjectURL(blob));
+      urls.set(file.source, URL.createObjectURL(blob));
     }
   }
+}
+
+function installDeliveredMedia(media) {
+  installDeliveredFiles(media, loader.mediaUrls);
 }
 
 // The params of `sandbox.connect` or `tiles.changed` with their tiles'
@@ -408,7 +418,16 @@ function onEngineEvent(event, handler) {
   loader.eventHandlers.set(event, handlers);
 }
 
-const engine = Object.freeze({ request: requestEngine, on: onEngineEvent });
+// `engine.assetUrl(path)`: answers at once, from what the frame holds.
+function readAssetUrl(path) {
+  return resolveModAssetUrl(path, loader.modSource, loader.assetUrls);
+}
+
+const engine = Object.freeze({
+  request: requestEngine,
+  on: onEngineEvent,
+  assetUrl: readAssetUrl,
+});
 
 function buildResponseError(responseError) {
   const error = new Error(responseError.message);
@@ -629,6 +648,10 @@ function connectToEngine(event) {
   flushPendingReports();
   const params = event.data.params;
   installDeliveredMedia(params.media);
+  installDeliveredFiles(params.assets, loader.assetUrls);
+  if (typeof params.context?.mod?.source === "string") {
+    loader.modSource = params.context.mod.source;
+  }
   loader.context = replaceParamsTiles(params.context);
   applyColorScheme(params.context?.theme);
   applyLayout(params.context?.layout);
