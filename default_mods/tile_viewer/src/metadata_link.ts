@@ -1,4 +1,6 @@
+import type { ModTileMedia } from "../../mod_api.d.ts";
 import { isImageAddress } from "./metadata_addresses.ts";
+import { isStoredImage, readStoredFileName } from "./stored_media.ts";
 
 /** Hides a thumbnail that failed to load, so no broken image shows; the link stays. */
 function hideThumbnail(event: Event): void {
@@ -6,8 +8,8 @@ function hideThumbnail(event: Event): void {
   thumbnail.hidden = true;
 }
 
-/** A small image of an address, loaded lazily, decorative since the link's text names it. */
-function buildThumbnail(address: string): HTMLImageElement {
+/** A small image of an address, loaded lazily, decorative since the text next to it names it. */
+export function buildThumbnail(address: string): HTMLImageElement {
   const thumbnail = document.createElement("img");
   thumbnail.loading = "lazy";
   thumbnail.decoding = "async";
@@ -31,4 +33,18 @@ export function buildMetadataLink(address: string): HTMLElement {
   }
   link.append(address);
   return link;
+}
+
+/**
+ * A stored media file of the tile, named by its file name in place of its
+ * `blob:` URL, with a thumbnail when it is an image. It is not a link: the
+ * file lives in this browser, and the frame's URL opens nowhere else.
+ */
+export function buildStoredMediaValue(entry: ModTileMedia): HTMLElement {
+  const value = document.createElement("span");
+  if (isStoredImage(entry)) {
+    value.append(buildThumbnail(entry.url));
+  }
+  value.append(readStoredFileName(entry));
+  return value;
 }

@@ -10,6 +10,7 @@ export {
   TileValidationError,
 } from "./tile_errors.ts";
 export type { IssueLevel, TileIssue } from "./tile_issues.ts";
+export { isRelativeTilePath } from "./relative_paths.ts";
 export { loadTile } from "./tile_loader.ts";
 export type { Tile } from "./tile_loader.ts";
 export { buildTileValidator, validateTile } from "./tile_validator.ts";

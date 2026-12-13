@@ -22,6 +22,7 @@ import {
 } from "./mod_api_version.ts";
 import type { ModCheckFinding } from "./mod_check_report.ts";
 import {
+  attachTileMedia,
   expandMosaicRequest,
   readMosaicAliases,
   selectModTiles,
@@ -223,9 +224,9 @@ async function checkCollection(
 ): Promise<BundleStep<ModTiles>> {
   try {
     const collection = await loadTileCollection(collectionLocation, options);
-    const modTiles = selectModTiles(
-      aliasCollectionTiles(collection, aliases),
-      tileValidator,
+    const modTiles = await attachTileMedia(
+      selectModTiles(aliasCollectionTiles(collection, aliases), tileValidator),
+      options,
     );
     return buildPassedStep(modTiles, convertTileIssues(modTiles.issues));
   } catch (error) {

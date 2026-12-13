@@ -24,6 +24,8 @@ describe("sandbox module entry point", function describeEntryPoint(): void {
       "describeNewTileLinks",
       "isGuardedLink",
       "openSandboxChannel",
+      "postWithFrameMedia",
+      "prepareFrameMedia",
       "readBlockedDialog",
       "readBlockedRequest",
       "readMountFailure",

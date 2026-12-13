@@ -87,6 +87,7 @@ import type {
   ModTiles,
   RunLink,
 } from "./mod_launch.ts";
+import { listTilesWithNoMedia } from "./tile_media.ts";
 
 const BOOK_LIST_LINK: RunLink = {
   mod: BOOK_LIST_MOD_REFERENCE,
@@ -1534,7 +1535,10 @@ async function launchWithTiles(
   loadsTileLinkedMedia: boolean = true,
 ): Promise<ModLaunch> {
   const inputs = await loadInputs(BOOK_LIST_LINK);
-  const modTiles: ModTiles = { ...readModTiles(inputs), tiles };
+  const modTiles: ModTiles = {
+    ...readModTiles(inputs),
+    tiles: listTilesWithNoMedia(tiles),
+  };
   const grants = grantModPermissions(inputs.mod, APP_ORIGIN, []);
   const launch = buildModLaunch(
     inputs.mod,

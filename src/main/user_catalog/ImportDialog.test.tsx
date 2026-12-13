@@ -259,6 +259,85 @@ describe("ImportDialog", function describeImportDialog(): void {
     );
   });
 
+  it("Collection with covers and a missing cover", async function showsMedia(): Promise<void> {
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, IMPORT);
+    const collectionText = [
+      "collection:",
+      '  title: "Laureates"',
+      "  tiles:",
+      '    - path: "./tiles/han_kang.md"',
+      '    - path: "./tiles/fosse.md"',
+      '    - path: "./tiles/ernaux.md"',
+      "",
+    ].join("\n");
+
+    pickWithInput("Folder to import", [
+      buildPickedFile(
+        "collection.yaml",
+        collectionText,
+        "laureates/collection.yaml",
+      ),
+      buildPickedFile(
+        "han_kang.md",
+        '---\ncover: "./covers/han_kang.jpg"\n---\n',
+        "laureates/tiles/han_kang.md",
+      ),
+      buildPickedFile(
+        "fosse.md",
+        '---\ncover: "./covers/fosse.jpg"\n---\n',
+        "laureates/tiles/fosse.md",
+      ),
+      buildPickedFile(
+        "ernaux.md",
+        '---\ncover: "./covers/ernaux.jpg"\n---\n',
+        "laureates/tiles/ernaux.md",
+      ),
+      buildPickedFile(
+        "han_kang.jpg",
+        "JPEG",
+        "laureates/tiles/covers/han_kang.jpg",
+      ),
+      buildPickedFile("fosse.jpg", "JPEG", "laureates/tiles/covers/fosse.jpg"),
+    ]);
+    await waitForReview();
+
+    const collection = findReviewRow("collection.yaml");
+    expect(collection).toHaveTextContent(
+      "Lists 3 tiles and 2 media files: 3 new.",
+    );
+    expect(collection).toHaveTextContent(
+      '"./covers/ernaux.jpg" is not in this browser, so it will not show',
+    );
+    expect(screen.queryByText(/other files? w(as|ere) ignored/)).toBeNull();
+    expect(readImportButton()).toBeEnabled();
+
+    fireEvent.click(readImportButton());
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    const tile = readUserCatalogSnapshot(fixture.store).entries[1];
+    const coverAddress = new URL("./covers/han_kang.jpg", tile.address).href;
+    expect(await fixture.database.readBlob(coverAddress)).toMatchObject({
+      type: "image/jpeg",
+    });
+  });
+
+  it("Cover kept for its tile", async function showsLooseTileMedia(): Promise<void> {
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, IMPORT);
+
+    pickWithInput("Folder to import", [
+      buildPickedFile("a.md", '---\ncover: "./cover.png"\n---\n', "notes/a.md"),
+      buildPickedFile("cover.png", "PNG", "notes/cover.png"),
+    ]);
+    await waitForReview();
+
+    expect(findReviewRow("a.md")).toHaveTextContent("Brings 1 media file.");
+    expect(screen.queryByText(/other files? w(as|ere) ignored/)).toBeNull();
+  });
+
   it("Cancelled", async function answersCancel(): Promise<void> {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, IMPORT);

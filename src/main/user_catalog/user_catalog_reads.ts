@@ -1,5 +1,6 @@
 import { fetchFile, parseYaml } from "../../lib/files/index.ts";
-import type { LocalFiles } from "../../lib/files/index.ts";
+import type { BrowserFileReader, LocalFiles } from "../../lib/files/index.ts";
+import type { StoredMedia } from "../../lib/core/storage/index.ts";
 import type { ModLoadOptions } from "../../lib/mod/index.ts";
 import { validateMosaicDraft } from "../../lib/core/engine/index.ts";
 import type {
@@ -19,10 +20,13 @@ import type { Tile, TileCollectionIndex } from "../../lib/tile/index.ts";
 import {
   isTileFileName,
   listTileCollections,
+  listTextMediaAddresses,
   readFileKind,
+  readStoredMediaReferences,
 } from "../../lib/user_catalog/index.ts";
 import type {
   ArchivedEntry,
+  ArchivedMedia,
   CollectionMembers,
   FileKind,
   ReviewSources,
@@ -30,6 +34,7 @@ import type {
   UserCatalogKind,
 } from "../../lib/user_catalog/index.ts";
 import {
+  readUserCatalogBlob,
   readUserCatalogText,
   readUserCatalogVersions,
 } from "./user_catalog_store.ts";
@@ -42,6 +47,22 @@ function readStoredText(
   return readUserCatalogText(store, address);
 }
 
+function readStoredBlob(
+  store: UserCatalogStore,
+  address: string,
+): Promise<StoredMedia | null> {
+  return readUserCatalogBlob(store, address);
+}
+
+/** The store's files, texts and media, at their `teselarium-browser:` addresses. */
+function buildStoredFileReader(store: UserCatalogStore): BrowserFileReader {
+  const reader: BrowserFileReader = {
+    readText: readStoredText.bind(undefined, store),
+    readBlob: readStoredBlob.bind(undefined, store),
+  };
+  return reader;
+}
+
 /**
  * The stage's fetch options, with the default mods folder, as a mosaic is
  * loaded when it opens, and the store's own files at `teselarium-browser:`
@@ -51,7 +72,7 @@ function readMosaicOptions(store: UserCatalogStore): ModLoadOptions {
   const options: ModLoadOptions = {
     ...store.stage.fetchOptions,
     defaultModsFolder: store.stage.defaults.folder,
-    browserFiles: { readText: readStoredText.bind(undefined, store) },
+    browserFiles: buildStoredFileReader(store),
   };
   return options;
 }
@@ -87,7 +108,7 @@ function readPickedTile(
 export function buildReviewSources(store: UserCatalogStore): ReviewSources {
   const sources: ReviewSources = {
     entries: store.snapshot.entries,
-    storedFiles: { readText: readStoredText.bind(undefined, store) },
+    storedFiles: buildStoredFileReader(store),
     storedVersions: {
       readVersions: readUserCatalogVersions.bind(undefined, store),
     },
@@ -96,6 +117,16 @@ export function buildReviewSources(store: UserCatalogStore): ReviewSources {
     readTile: readPickedTile.bind(undefined, store),
   };
   return sources;
+}
+
+/** The stored media each stored tile refers to, read from their stored texts, for a removal. */
+export function readUserMediaReferences(
+  store: UserCatalogStore,
+): Promise<Map<string, string[]>> {
+  return readStoredMediaReferences(
+    store.snapshot.entries,
+    buildStoredFileReader(store),
+  );
 }
 
 /** Loads a mosaic file, stored or remote, without its mod or collection, as the stage would. */
@@ -203,7 +234,26 @@ export function readDraftMosaic(
   }
 }
 
-/** A stored entry's text and current version, for an export, or `null` when its file is gone. */
+/** The stored media a stored tile's text refers to, those the store holds. */
+async function readTileMedia(
+  store: UserCatalogStore,
+  text: string,
+  entry: UserCatalogEntry,
+): Promise<ArchivedMedia[]> {
+  const media: ArchivedMedia[] = [];
+  for (const address of listTextMediaAddresses(text, entry.address)) {
+    const stored = await readUserCatalogBlob(store, address);
+    if (stored !== null) {
+      media.push({ address, bytes: stored.bytes });
+    }
+  }
+  return media;
+}
+
+/**
+ * A stored entry's text and current version, and a tile's stored media, for
+ * an export, or `null` when its file is gone.
+ */
 export async function readArchivedEntry(
   store: UserCatalogStore,
   entry: UserCatalogEntry,
@@ -217,6 +267,7 @@ export async function readArchivedEntry(
     entry,
     text,
     currentVersion: versions[0]?.savedAt ?? null,
+    media: entry.kind === "tile" ? await readTileMedia(store, text, entry) : [],
   };
   return archived;
 }

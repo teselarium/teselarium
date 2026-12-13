@@ -34,7 +34,7 @@ function archive(
   text: string,
   currentVersion: string,
 ): ArchivedEntry {
-  const archived: ArchivedEntry = { entry, text, currentVersion };
+  const archived: ArchivedEntry = { entry, text, currentVersion, media: [] };
   return archived;
 }
 
@@ -95,5 +95,36 @@ describe("planExportSync", function describePlanExportSync(): void {
 
     expect(changes.putEntries[0].syncedAt).toBe(SAVE_TIME);
     expect(changes.putEntries[0].provenance.changedSinceExport).toBe(false);
+  });
+});
+
+describe("buildFolderArchive with media", function describeFolderMedia(): void {
+  it("holds its tiles' stored media at their paths in the folder", function archivesMedia(): void {
+    const tile: ArchivedEntry = {
+      ...archive(
+        { ...buildStoredEntry("notes", "tiles/a.md", true), kind: "tile" },
+        "# A\n",
+        SAVE_TIME,
+      ),
+      media: [
+        {
+          address: "teselarium-browser:///r1/tiles/my%20cover.jpg",
+          bytes: new Uint8Array([1, 2]).buffer,
+        },
+        {
+          address: "teselarium-browser:///r2/elsewhere.jpg",
+          bytes: new Uint8Array([3]).buffer,
+        },
+      ],
+    };
+
+    const folderArchive = buildFolderArchive([tile], "notes");
+
+    const files = unzipSync(folderArchive.bytes);
+    expect(Object.keys(files).sort()).toEqual([
+      "tiles/a.md",
+      "tiles/my cover.jpg",
+    ]);
+    expect([...files["tiles/my cover.jpg"]]).toEqual([1, 2]);
   });
 });

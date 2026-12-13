@@ -71,6 +71,7 @@ import {
   createUserCatalogNotices,
   createUserCatalogStore,
   raiseUserCatalogNotice,
+  readStartingBlob,
   readStartingText,
   readStartUserCatalog,
 } from "./main/user_catalog/user_catalog_store.ts";
@@ -155,6 +156,7 @@ function startApp(
     userCatalog: [],
     browserFiles: {
       readText: readStartingText.bind(undefined, startUserCatalog),
+      readBlob: readStartingBlob.bind(undefined, startUserCatalog),
     },
     theaterMode: readStartTheaterMode(window.localStorage),
     readSiteDecisions: readSiteDecisionsSnapshot.bind(undefined, siteDecisions),

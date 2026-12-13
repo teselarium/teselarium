@@ -211,6 +211,9 @@ describe("planImport", function describePlanImport(): void {
         title: "Nobel map",
         error: null,
         warnings: [],
+        mediaWarnings: [],
+        media: [],
+        mediaReferences: [],
         address: "teselarium-browser:///root-1/maps/nobel_map.yaml",
         root: "root-1",
         text: NOBEL_TEXT,
@@ -1029,6 +1032,7 @@ describe("A collection brings its tiles", function describeCollectionTiles(): vo
       listed: 2,
       missing: 0,
       statuses: { new: 2 },
+      media: 0,
     });
     expect(await listEntrySummaries(database)).toEqual([
       "collection collection.yaml",
@@ -1133,6 +1137,7 @@ describe("A collection brings its tiles", function describeCollectionTiles(): vo
       listed: 2,
       missing: 0,
       statuses: {},
+      media: 0,
     });
   });
 });

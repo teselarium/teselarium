@@ -19,7 +19,7 @@ export function buildTileCard(tile: ModTile): HTMLElement {
     heading,
     source,
     document.createElement("hr"),
-    buildMetadataSection(tile.metadata),
+    buildMetadataSection(tile.metadata, tile.media ?? []),
   );
   const body = buildTileBody(tile);
   if (body !== null) {

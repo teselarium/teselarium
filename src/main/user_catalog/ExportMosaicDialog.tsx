@@ -6,6 +6,7 @@ import type { ActionAnswer } from "../../lib/core/engine/index.ts";
 import type { BrowserDatabaseChanges } from "../../lib/core/storage/index.ts";
 import {
   buildCollectionArchive,
+  buildTileArchive,
   findStoredEntry,
   planExportSync,
   readExportFileName,
@@ -43,6 +44,13 @@ const EXPORT_FILE_TYPES: Record<UserCatalogEntry["kind"], string> = {
 export const LARGE_COLLECTION_MESSAGE =
   "The collection's .zip is larger than 20 MB, so it cannot be saved.";
 
+/** The message of a tile whose `.zip` with its media is above the limit of `files.save`. */
+export const LARGE_TILE_MESSAGE =
+  "The tile's .zip is larger than 20 MB, so it cannot be saved.";
+
+/** The type of an exported `.zip`: a collection, or a tile with its stored media. */
+const ARCHIVE_TYPE = "application/zip";
+
 interface ExportMosaicDialogProps {
   shownId: number;
   mod: ActionMod;
@@ -78,6 +86,25 @@ function buildFileExport(archived: ArchivedEntry): ExportState {
       bytes: new TextEncoder().encode(archived.text),
     },
     changes: planExportSync(archived.entry, archived.currentVersion),
+  };
+  return ready;
+}
+
+/** A stored tile with stored media: a `.zip` of the tile and its media. */
+function buildTileArchiveExport(archived: ArchivedEntry): ExportState {
+  const archive = buildTileArchive(archived);
+  if (archive.bytes.byteLength > MAX_SAVE_BYTES) {
+    return buildFailedState(LARGE_TILE_MESSAGE);
+  }
+  const ready: ExportState = {
+    kind: "ready",
+    action: {
+      kind: "save",
+      name: archive.name,
+      type: ARCHIVE_TYPE,
+      bytes: new Uint8Array(archive.bytes),
+    },
+    changes: archive.changes,
   };
   return ready;
 }
@@ -140,6 +167,9 @@ async function readExportState(
   if (archived === null) {
     return buildFailedState(GONE_ENTRY_MESSAGE);
   }
+  if (archived.entry.kind === "tile" && archived.media.length > 0) {
+    return buildTileArchiveExport(archived);
+  }
   if (archived.entry.kind !== "collection") {
     return buildFileExport(archived);
   }
@@ -154,8 +184,9 @@ async function readExportState(
 
 /**
  * `userCatalog.export`: the save dialog of `files.save` for a stored entry's
- * file, once its text is read: a mosaic's or a tile's exact text, or a
- * collection's `.zip`, with the stored tiles it lists at its root. Save
+ * file, once its text is read: a mosaic's or a tile's exact text, a tile's
+ * `.zip` with the stored media it refers to, or a collection's `.zip`, with
+ * the stored tiles it lists at its root and their media. Save
  * downloads it, makes what it holds unchanged since export, and answers
  * `true`. Cancel and Escape answer `false`.
  */

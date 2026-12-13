@@ -2,6 +2,7 @@ import type { ModThemeSetting } from "../../mod/index.ts";
 import { THEME_FRAME_STYLES } from "../theme/index.ts";
 import SANDBOX_ASSERTIONS from "./sandbox_assertions.js?raw";
 import SANDBOX_LOADER from "./sandbox_loader.js?raw";
+import SANDBOX_MEDIA from "./sandbox_media.js?raw";
 import SANDBOX_TEST_RUNNER from "./sandbox_test_runner.js?raw";
 
 /** What a frame document holds besides the frame loader. */
@@ -20,23 +21,24 @@ function buildThemeStyleLines(theme: ModThemeSetting): string[] {
   return styleLines;
 }
 
-/** The frame loader, followed by the assertions and the test runner in the frames of a check's tests. */
+/**
+ * The stored media functions and the frame loader, followed by the
+ * assertions and the test runner in the frames of a check's tests.
+ */
 function buildFrameScript(options: SandboxDocumentOptions): string {
-  if (options.testRunner !== true) {
-    return SANDBOX_LOADER;
+  const scripts = [SANDBOX_MEDIA, SANDBOX_LOADER];
+  if (options.testRunner === true) {
+    scripts.push(SANDBOX_ASSERTIONS, SANDBOX_TEST_RUNNER);
   }
-  const frameScript = [
-    SANDBOX_LOADER,
-    SANDBOX_ASSERTIONS,
-    SANDBOX_TEST_RUNNER,
-  ].join("\n");
+  const frameScript = scripts.join("\n");
   return frameScript;
 }
 
 /**
  * Builds the `srcdoc` HTML of a mod's frame: the Content-Security-Policy
  * first, since a `<meta>` policy only applies to what follows it, then the
- * theme styles unless the mod's `theme` is `"none"`, then the frame loader,
+ * theme styles unless the mod's `theme` is `"none"`, then the stored media
+ * functions (`sandbox_media.js`) and the frame loader,
  * with the assertions and the test runner in the same module script when
  * `options.testRunner` is `true`. The mod's code is not in the document: it
  * arrives over the channel. The policy holds only keywords and checked

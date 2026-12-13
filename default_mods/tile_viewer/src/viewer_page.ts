@@ -19,7 +19,7 @@ const VIEWER_STYLE = `
   section[aria-label="Metadata"] dt { overflow-wrap: anywhere; }
   section[aria-label="Metadata"] ul { display: grid; gap: var(--tes-space-1); margin: 0; padding: 0; list-style: none; }
   article > hr { margin: var(--tes-space-6) 0; }
-  section[aria-label="Metadata"] a > img:not([hidden]) { block-size: 2lh; inline-size: auto; max-inline-size: 6rem; object-fit: contain; vertical-align: middle; margin-inline-end: var(--tes-space-2); }
+  section[aria-label="Metadata"] :is(a, span) > img:not([hidden]) { block-size: 2lh; inline-size: auto; max-inline-size: 6rem; object-fit: contain; vertical-align: middle; margin-inline-end: var(--tes-space-2); }
   tes-tile-body { display: block; }
 `;
 

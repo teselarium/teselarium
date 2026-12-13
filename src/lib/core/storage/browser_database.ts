@@ -1,8 +1,25 @@
+import { FileFetchError } from "../../files/index.ts";
+import type { BrowserMedia } from "../../files/index.ts";
+
 /** The text of a file stored in the browser, at its `teselarium-browser:` address. */
-export interface StoredFile {
+export interface StoredTextFile {
   address: string;
   text: string;
 }
+
+/** The bytes and media type of a media file stored in the browser, such as an image. */
+export interface StoredMediaFile {
+  address: string;
+  bytes: ArrayBuffer;
+  /** The media type, such as `image/jpeg`. */
+  type: string;
+}
+
+/** A record of the `files` store: a text file or a media file. */
+export type StoredFile = StoredTextFile | StoredMediaFile;
+
+/** What `readBlob` returns: a stored media file's bytes and media type. */
+export type StoredMedia = BrowserMedia;
 
 /** What every entry of the database has: the address that keys it. */
 export interface AddressedEntry {
@@ -43,8 +60,13 @@ export interface BrowserDatabaseChanges<Entry extends AddressedEntry> {
  * An entry put again keeps its place, a new one goes last.
  */
 export interface BrowserDatabase<Entry extends AddressedEntry> {
-  /** The stored text at `address`, or `null`. */
+  /**
+   * The stored text at `address`, or `null`. Raises `FileFetchError` when
+   * the address holds a media file.
+   */
   readText(address: string): Promise<string | null>;
+  /** The stored media file at `address`, or `null` when it holds none. */
+  readBlob(address: string): Promise<StoredMedia | null>;
   /** Every entry, in order of addition. */
   readEntries(): Promise<Entry[]>;
   /** The versions of the stored file at `address`, newest first. */
@@ -59,7 +81,7 @@ export interface BrowserDatabase<Entry extends AddressedEntry> {
 export const BROWSER_DATABASE_NAME = "teselarium";
 /** Version 2 added `versions`. Version 3 gave each entry a kind. */
 export const BROWSER_DATABASE_VERSION = 3;
-/** Keyed by address, `{ address, text }` as value. */
+/** Keyed by address, `{ address, text }` or `{ address, bytes, type }` as value. */
 export const FILES_STORE = "files";
 /** Keyed by the entry's address, `{ position, entry }` as value. */
 export const USER_CATALOG_STORE = "user-catalog";
@@ -86,16 +108,45 @@ function buildVersionKey(version: StoredVersionKey): string {
 }
 
 /** Copies in and out, so callers never share an entry with the database. */
+function isMediaFile(file: StoredFile): file is StoredMediaFile {
+  const isMedia = "bytes" in file;
+  return isMedia;
+}
+
+/** The text of a stored file, failing on a media file, which has none. */
+function readFileText(file: StoredFile | undefined): string | null {
+  if (file === undefined) {
+    return null;
+  }
+  if (isMediaFile(file)) {
+    throw new FileFetchError(file.address, "it is a media file, not text");
+  }
+  return file.text;
+}
+
+function readFileMedia(file: StoredFile | undefined): StoredMedia | null {
+  if (file === undefined || !isMediaFile(file)) {
+    return null;
+  }
+  const media: StoredMedia = { bytes: file.bytes, type: file.type };
+  return media;
+}
+
 class MemoryBrowserDatabase<
   Entry extends AddressedEntry,
 > implements BrowserDatabase<Entry> {
-  private readonly files = new Map<string, string>();
+  private readonly files = new Map<string, StoredFile>();
   private readonly entries = new Map<string, Entry>();
   private readonly versions = new Map<string, StoredVersion>();
 
   async readText(address: string): Promise<string | null> {
-    const text = this.files.get(address) ?? null;
+    const text = readFileText(this.files.get(address));
     return text;
+  }
+
+  async readBlob(address: string): Promise<StoredMedia | null> {
+    const media = structuredClone(readFileMedia(this.files.get(address)));
+    return media;
   }
 
   async readEntries(): Promise<Entry[]> {
@@ -116,7 +167,7 @@ class MemoryBrowserDatabase<
 
   async apply(changes: BrowserDatabaseChanges<Entry>): Promise<void> {
     for (const file of changes.putFiles) {
-      this.files.set(file.address, file.text);
+      this.files.set(file.address, structuredClone(file));
     }
     for (const entry of changes.putEntries) {
       this.entries.set(entry.address, structuredClone(entry));
@@ -228,17 +279,30 @@ async function waitForTransaction(transaction: IDBTransaction): Promise<void> {
   await new Promise(settleTransaction.bind(undefined, transaction));
 }
 
+async function readIndexedFile(
+  database: IDBDatabase,
+  address: string,
+): Promise<StoredFile | undefined> {
+  const transaction = database.transaction(FILES_STORE, "readonly");
+  const request = transaction.objectStore(FILES_STORE).get(address);
+  const file = (await readRequest(request)) as StoredFile | undefined;
+  return file;
+}
+
 async function readIndexedText(
   database: IDBDatabase,
   address: string,
 ): Promise<string | null> {
-  const transaction = database.transaction(FILES_STORE, "readonly");
-  const request = transaction.objectStore(FILES_STORE).get(address);
-  const file = (await readRequest(request)) as StoredFile | undefined;
-  if (file === undefined) {
-    return null;
-  }
-  return file.text;
+  const text = readFileText(await readIndexedFile(database, address));
+  return text;
+}
+
+async function readIndexedBlob(
+  database: IDBDatabase,
+  address: string,
+): Promise<StoredMedia | null> {
+  const media = readFileMedia(await readIndexedFile(database, address));
+  return media;
 }
 
 function comparePositions<Entry extends AddressedEntry>(
@@ -441,7 +505,7 @@ async function writeImportedVersion(
   const filesStore = transaction.objectStore(FILES_STORE);
   const file = (await readRequest(filesStore.get(address))) as
     StoredFile | undefined;
-  if (file === undefined) {
+  if (file === undefined || isMediaFile(file)) {
     return;
   }
   const version: StoredVersion = {
@@ -569,6 +633,10 @@ class IndexedBrowserDatabase<
 
   readText(address: string): Promise<string | null> {
     return readIndexedText(this.database, address);
+  }
+
+  readBlob(address: string): Promise<StoredMedia | null> {
+    return readIndexedBlob(this.database, address);
   }
 
   readEntries(): Promise<Entry[]> {

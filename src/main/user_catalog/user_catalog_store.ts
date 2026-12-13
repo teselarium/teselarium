@@ -1,6 +1,7 @@
 import type {
   BrowserDatabase,
   BrowserDatabaseChanges,
+  StoredMedia,
   StoredVersion,
 } from "../../lib/core/storage/index.ts";
 import { changeStageUserCatalog } from "../../lib/core/stage/index.ts";
@@ -262,6 +263,18 @@ export async function readStartingText(
   return started.database.readText(address);
 }
 
+/** Reads the stored media files for the stage, as `readStartingText` reads texts. */
+export async function readStartingBlob(
+  start: Promise<StartUserCatalog>,
+  address: string,
+): Promise<StoredMedia | null> {
+  const started = await start;
+  if (started.database === null) {
+    return null;
+  }
+  return started.database.readBlob(address);
+}
+
 async function requireDatabase(
   store: UserCatalogStore,
 ): Promise<UserCatalogDatabase> {
@@ -353,6 +366,18 @@ export async function readUserCatalogText(
     return null;
   }
   return store.database.readText(address);
+}
+
+/** The stored media file at `address`, or `null`, also when the browser refused the database. */
+export async function readUserCatalogBlob(
+  store: UserCatalogStore,
+  address: string,
+): Promise<StoredMedia | null> {
+  await store.starting;
+  if (store.database === null) {
+    return null;
+  }
+  return store.database.readBlob(address);
 }
 
 /** The versions of the stored file at `address`, newest first, or none when the browser refused the database. */

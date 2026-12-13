@@ -771,6 +771,128 @@ async function openStoredMosaic(page: Page, address: string): Promise<void> {
   await page.goto(`/#/run?mosaic=${encodeURIComponent(address)}`);
 }
 
+/** A 1×1 PNG, small enough to seed, that a browser decodes. */
+const PIXEL_PNG_BYTES = [
+  ...Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+];
+
+const STORED_COLLECTION_ADDRESS =
+  "teselarium-browser:///seeded/laureates/collection.yaml";
+const STORED_COVER_ADDRESS =
+  "teselarium-browser:///seeded/laureates/tiles/cover.png";
+
+/** A stored collection with one tile whose `cover` is a stored image next to it. */
+async function seedStoredCover(page: Page): Promise<void> {
+  const tileAddress =
+    "teselarium-browser:///seeded/laureates/tiles/han_kang.md";
+  await seedUserCatalog(page, {
+    entries: [
+      buildStoredSeedEntry("laureates/collection.yaml", "collection"),
+      buildStoredSeedEntry("laureates/tiles/han_kang.md", "tile"),
+    ],
+    files: {
+      [STORED_COLLECTION_ADDRESS]:
+        'collection:\n  title: "Laureates"\n  tiles:\n    - path: "./tiles/han_kang.md"\n',
+      [tileAddress]: '---\ntitle: Han Kang\ncover: "./cover.png"\n---\n',
+    },
+    media: {
+      [STORED_COVER_ADDRESS]: { type: "image/png", bytes: PIXEL_PNG_BYTES },
+    },
+  });
+}
+
+/** What a probe frame reads of its first tile's stored cover. */
+interface StoredCoverProbe {
+  cover: string;
+  media: unknown;
+  naturalWidth: number;
+}
+
+/** Runs in a probe frame: shows the first tile's cover in an image, and reads it once loaded. */
+async function showStoredCover(): Promise<StoredCoverProbe> {
+  const context = (
+    globalThis as unknown as {
+      probe: {
+        context: {
+          tiles: { metadata: { cover: string }; media: unknown }[];
+        };
+      };
+    }
+  ).probe.context;
+  const tile = context.tiles[0];
+  const image = document.createElement("img");
+  const loading = new Promise(function waitForImage(resolve, reject): void {
+    image.addEventListener("load", resolve, { once: true });
+    image.addEventListener("error", reject, { once: true });
+  });
+  image.src = tile.metadata.cover;
+  document.body.append(image);
+  await loading;
+  const probe: StoredCoverProbe = {
+    cover: tile.metadata.cover,
+    media: tile.media,
+    naturalWidth: image.naturalWidth,
+  };
+  return probe;
+}
+
+/** Runs in the page before the app: "Load media linked by tiles" off. */
+function turnOffTileLinkedMedia(): void {
+  localStorage.setItem("teselarium.tile-linked-media", "false");
+}
+
+/** Opens the probe with the stored collection, on a new page, so its frame is the only one. */
+async function openStoredCollection(page: Page): Promise<Frame> {
+  await page.goto("about:blank");
+  await page.goto(
+    `${PROBE_LINK}&collection=${encodeURIComponent(STORED_COLLECTION_ADDRESS)}`,
+  );
+  const frame = await findModFrame(page, "probe");
+  await waitForProbe(frame);
+  return frame;
+}
+
+async function expectStoredCoverShown(frame: Frame): Promise<void> {
+  const probe = await frame.evaluate(showStoredCover);
+  expect(probe.cover).toMatch(/^blob:/);
+  expect(probe.naturalWidth).toBe(1);
+  expect(probe.media).toEqual([
+    { url: probe.cover, source: STORED_COVER_ADDRESS, type: "image/png" },
+  ]);
+}
+
+test.describe(
+  "Stored media",
+  { tag: "@storage" },
+  function describeStoredMedia(): void {
+    test("Stored cover", async function showsStoredCover({
+      page,
+    }): Promise<void> {
+      await openProbe(page);
+      await seedStoredCover(page);
+
+      const frame = await openStoredCollection(page);
+
+      await expectStoredCoverShown(frame);
+    });
+
+    test("Media switch off", async function showsCoverWithSwitchOff({
+      page,
+    }): Promise<void> {
+      await page.addInitScript(turnOffTileLinkedMedia);
+      await openProbe(page);
+      await seedStoredCover(page);
+
+      const frame = await openStoredCollection(page);
+
+      await expectStoredCoverShown(frame);
+    });
+  },
+);
+
 test.describe(
   "Stored mosaics",
   { tag: "@storage" },

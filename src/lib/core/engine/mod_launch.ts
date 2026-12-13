@@ -32,7 +32,7 @@ import {
   buildSandboxPolicy,
   collectContentHosts,
 } from "../sandbox/index.ts";
-import type { TileLinks } from "../sandbox/index.ts";
+import type { FrameMedia, TileLinks } from "../sandbox/index.ts";
 import type { Theme } from "../theme/index.ts";
 import { findSwitchedOffMod } from "./default_mod_settings.ts";
 import type { ResolvedDefaultModSettings } from "./default_mod_settings.ts";
@@ -49,6 +49,8 @@ import {
 import { buildTileBodies, collectModTileLinks } from "./mod_tile_bodies.ts";
 import type { TileBodies } from "./mod_tile_bodies.ts";
 import { resolveTilePaths } from "./tile_paths.ts";
+import { deliverTileMedia, listTilesWithNoMedia } from "./tile_media.ts";
+import type { ModTile } from "./tile_media.ts";
 
 /**
  * What to run: a mod reference, a collection or a tile location, and the
@@ -124,7 +126,8 @@ export interface ModContext {
   /** The mod's config, merged with the mosaic's when the mod was opened from a mosaic. */
   config: YamlMapping;
   params: Record<string, string>;
-  tiles: Tile[];
+  /** The tiles, each with its stored `media` (see `deliverTileMedia`). */
+  tiles: ModTile[];
   issues: TileIssue[];
   permissions: ModGrants;
   /** The theme current when the frame connected. */
@@ -163,6 +166,8 @@ export interface ModLaunch {
   tileLinks: TileLinks | null;
   /** The bodies of the tiles the mod receives at launch, which "Reload tiles" replaces in the session. */
   tileBodies: TileBodies;
+  /** The stored media the tiles refer to, delivered to every frame of the launch. */
+  media: FrameMedia[];
   /** The frame's Content-Security-Policy, which the frames of the mod's tests also get. */
   policy: string;
   /** The frame's `srcdoc` HTML. */
@@ -280,8 +285,11 @@ export interface ModTiles {
   title: string;
   /** The collection's description, or `""` for a tile. */
   description: string;
-  tiles: Tile[];
+  /** The tiles, with their stored `media`, empty until `attachTileMedia`. */
+  tiles: ModTile[];
   issues: TileIssue[];
+  /** The stored media the tiles refer to, to deliver to the frame, none until `attachTileMedia`. */
+  media: FrameMedia[];
 }
 
 function keepTilesOfType(tiles: Tile[], typeName: string): Tile[] {
@@ -307,10 +315,29 @@ function buildModTiles(collection: TileCollection, tiles: Tile[]): ModTiles {
     tilesSource: collection.source,
     title: collection.title,
     description: collection.description,
-    tiles: resolveEveryTilePaths(tiles),
+    tiles: listTilesWithNoMedia(resolveEveryTilePaths(tiles)),
     issues: collection.issues,
+    media: [],
   };
   return modTiles;
+}
+
+/**
+ * The tiles with the stored media they refer to (`deliverTileMedia`), read
+ * from the stored files of `options`: each tile's `media` list, and the
+ * files to deliver to the frame. Remote tiles keep an empty list.
+ */
+export async function attachTileMedia(
+  modTiles: ModTiles,
+  options: FileFetchOptions,
+): Promise<ModTiles> {
+  const delivery = await deliverTileMedia(modTiles.tiles, options.browserFiles);
+  const withMedia: ModTiles = {
+    ...modTiles,
+    tiles: delivery.tiles,
+    media: delivery.files,
+  };
+  return withMedia;
 }
 
 /**
@@ -319,8 +346,9 @@ function buildModTiles(collection: TileCollection, tiles: Tile[]): ModTiles {
  * type are kept; the others appear as warnings in the issues. Without one,
  * every tile is kept. The kept tiles are new tiles whose metadata strings
  * starting with `./` or `../` are resolved against the tile's `source`
- * (`resolveTilePaths`); the collection's tiles stay as written, and are
- * validated as written.
+ * (`resolveTilePaths`), with an empty `media` list that `attachTileMedia`
+ * fills; the collection's tiles stay as written, and are validated as
+ * written.
  */
 export function selectModTiles(
   collection: TileCollection,
@@ -339,8 +367,9 @@ export function selectModTiles(
 
 /**
  * Selects the tiles of a loaded collection with the mod's tile type, loading
- * the type when the mod has one. The tiles are renamed by `aliases` first, so
- * the type validates the renamed metadata.
+ * the type when the mod has one, and attaches their stored media
+ * (`attachTileMedia`). The tiles are renamed by `aliases` first, so the type
+ * validates the renamed metadata.
  */
 async function selectLoadedModTiles(
   mod: LoadedMod,
@@ -349,12 +378,12 @@ async function selectLoadedModTiles(
   options: FileFetchOptions,
 ): Promise<ModTiles> {
   const aliasedCollection = aliasCollectionTiles(collection, aliases);
-  if (mod.typeSource === null) {
-    return selectModTiles(aliasedCollection, null);
-  }
-  const tileValidator = await buildTileValidator(mod.typeSource, options);
+  const tileValidator =
+    mod.typeSource === null
+      ? null
+      : await buildTileValidator(mod.typeSource, options);
   const modTiles = selectModTiles(aliasedCollection, tileValidator);
-  return modTiles;
+  return attachTileMedia(modTiles, options);
 }
 
 /** No aliases: the tiles of a mod not opened from a mosaic keep their names. */
@@ -695,6 +724,7 @@ export function buildModLaunch(
     contentHosts,
     tileLinks,
     tileBodies,
+    media: modTiles === null ? [] : modTiles.media,
     policy,
     sandboxDocument: buildSandboxDocument(policy, mod.theme),
     apiCompatible: matchModApiRange(mod.api),

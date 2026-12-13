@@ -50,11 +50,16 @@ async function readStoredText(
   return text;
 }
 
+async function readNoBlob(): Promise<null> {
+  return null;
+}
+
 function createStoredFileReader(
   storedFiles: ReadonlyMap<string, string>,
 ): BrowserFileReader {
   const reader: BrowserFileReader = {
     readText: readStoredText.bind(undefined, storedFiles),
+    readBlob: readNoBlob,
   };
   return reader;
 }

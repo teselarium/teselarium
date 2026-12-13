@@ -1,9 +1,11 @@
-// The frame loader: the only script the app puts in a running mod's frame.
-// It receives the mod's code and context from the engine, gives the mod its
-// engine API object and mounts the mod. In the frames of a check's tests,
-// the assertions and the test runner follow it in the same module script and
-// add their modes to `frameModes`. Inlined as text in the sandbox document,
-// so it must never contain a closing script tag.
+// The frame loader: the only script the app puts in a running mod's frame,
+// after the stored media functions of `sandbox_media.js`. It receives the
+// mod's code and context from the engine, makes the frame's `blob:` URLs of
+// the stored media its tiles refer to, gives the mod its engine API object
+// and mounts the mod. In the frames of a check's tests, the assertions and
+// the test runner follow it in the same module script and add their modes to
+// `frameModes`. Inlined as text in the sandbox document, so it must never
+// contain a closing script tag.
 
 const CONNECT_METHOD = "sandbox.connect";
 const CONNECTED_METHOD = "sandbox.connected";
@@ -16,6 +18,7 @@ const LAYOUT_CHANGED_METHOD = "layout.changed";
 // The layouts a frame can have; the attribute ignores anything else.
 const FRAME_LAYOUTS = Object.freeze(["contained", "theater", "fullscreen"]);
 const RENDER_BODY_METHOD = "tiles.renderBody";
+const TILES_CHANGED_METHOD = "tiles.changed";
 const OPEN_LINK_METHOD = "links.open";
 const OPEN_PLAYER_METHOD = "players.open";
 const LOAD_LIBRARY_METHOD = "libs.load";
@@ -85,7 +88,59 @@ const loader = {
   lastLibraryStyle: findLibraryStyleAnchor(),
   // The diagram state of each connected tile body element, redrawn on a theme change.
   tileBodies: new Set(),
+  // The frame's `blob:` URL of each stored media address delivered to it.
+  // A URL lives as long as the frame, so it is never revoked.
+  mediaUrls: new Map(),
 };
+
+function isDeliveredMedia(file) {
+  return (
+    typeof file === "object" &&
+    file !== null &&
+    typeof file.source === "string" &&
+    typeof file.type === "string" &&
+    file.bytes instanceof ArrayBuffer
+  );
+}
+
+// Makes one `blob:` URL of this frame for each delivered stored media file.
+// A file delivered again, as after "Reload tiles", gets a new URL, so a
+// replaced file shows its new bytes.
+function installDeliveredMedia(media) {
+  if (!Array.isArray(media)) {
+    return;
+  }
+  for (const file of media) {
+    if (isDeliveredMedia(file)) {
+      const blob = new Blob([file.bytes], { type: file.type });
+      loader.mediaUrls.set(file.source, URL.createObjectURL(blob));
+    }
+  }
+}
+
+// The params of `sandbox.connect` or `tiles.changed` with their tiles'
+// stored addresses replaced by the frame's URLs.
+function replaceParamsTiles(params) {
+  if (!Array.isArray(params?.tiles)) {
+    return params;
+  }
+  return {
+    ...params,
+    tiles: replaceTilesMediaAddresses(params.tiles, loader.mediaUrls),
+  };
+}
+
+// A `tiles.renderBody` answer with its media addresses replaced, whoever
+// asked: the mod or a tile body element.
+function replaceRenderedBodyMedia(result) {
+  if (typeof result !== "object" || result === null) {
+    return result;
+  }
+  return {
+    ...result,
+    html: replaceBodyMediaAddresses(result.html, loader.mediaUrls),
+  };
+}
 
 function sendNotification(method, params) {
   const notification = { jsonrpc: "2.0", method, params };
@@ -158,6 +213,9 @@ function sendEngineRequest(method, params) {
 function requestEngine(method, params) {
   if (method === LOAD_LIBRARY_METHOD) {
     return requestLibrary(params);
+  }
+  if (method === RENDER_BODY_METHOD) {
+    return sendEngineRequest(method, params).then(replaceRenderedBodyMedia);
   }
   return sendEngineRequest(method, params);
 }
@@ -461,6 +519,15 @@ function handlePortMessage(event) {
   if (message.method === LAYOUT_CHANGED_METHOD) {
     applyLayoutChanged(message.params);
   }
+  if (message.method === TILES_CHANGED_METHOD) {
+    // The media arrive in the same message, so the mod's handlers get URLs.
+    installDeliveredMedia(message.media);
+    dispatchNotification({
+      method: message.method,
+      params: replaceParamsTiles(message.params),
+    });
+    return;
+  }
   if (typeof message.method === "string") {
     dispatchNotification(message);
   }
@@ -561,7 +628,8 @@ function connectToEngine(event) {
   loader.port.onmessage = handlePortMessage;
   flushPendingReports();
   const params = event.data.params;
-  loader.context = params.context;
+  installDeliveredMedia(params.media);
+  loader.context = replaceParamsTiles(params.context);
   applyColorScheme(params.context?.theme);
   applyLayout(params.context?.layout);
   if (isTheme(params.context?.theme)) {

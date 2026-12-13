@@ -4,7 +4,11 @@ import type { Tile } from "../../tile/index.ts";
 import { readPlayer } from "../players/index.ts";
 import { collectTileLinks } from "../sandbox/index.ts";
 import type { TileLinks } from "../sandbox/index.ts";
-import { renderTileBody, scanTileBody } from "../tile_bodies/index.ts";
+import {
+  mayHoldBodyMedia,
+  renderTileBody,
+  scanTileBody,
+} from "../tile_bodies/index.ts";
 import type { TilePlayer } from "../tile_bodies/index.ts";
 
 /**
@@ -24,18 +28,6 @@ export interface TileBodies {
   mediaByTile: Map<string, string[]>;
   /** The warnings of iframes the collected bodies left out. */
   issues: ModIssue[];
-}
-
-/** What a body must hold for it to have media or players: HTML, an image, or an address. */
-const COLLECTED_BODY_MARKERS = ["<", "![", "://"];
-
-function needsBodyCollection(body: string): boolean {
-  for (const marker of COLLECTED_BODY_MARKERS) {
-    if (body.includes(marker)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** A metadata string as a normalized address, the way `players.open` compares it. */
@@ -94,7 +86,7 @@ export function buildTileBodies(tiles: Tile[]): TileBodies {
   for (const tile of tiles) {
     tileBodies.tiles.set(tile.source, tile);
     collectMetadataPlayers(tile, tileBodies);
-    if (needsBodyCollection(tile.body)) {
+    if (mayHoldBodyMedia(tile.body)) {
       collectBody(tile, tileBodies);
     }
   }

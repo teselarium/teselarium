@@ -552,6 +552,44 @@ describe("Pictures in bodies", function describePictures(): void {
   });
 });
 
+describe("Stored media in bodies", function describeStoredMedia(): void {
+  it("Stored image", async function keepsStoredImage(): Promise<void> {
+    const tile = buildBodyTile(
+      "![Cover](./cover.jpg)",
+      "teselarium-browser:///r1/tiles/a.md",
+    );
+
+    const html = await renderTileBody(tile);
+
+    expect(html).toContain('src="teselarium-browser:///r1/tiles/cover.jpg"');
+    expect(scanTileBody(tile).mediaUrls).toEqual([
+      "teselarium-browser:///r1/tiles/cover.jpg",
+    ]);
+  });
+
+  it("Picked local image", async function dropsLocalImage(): Promise<void> {
+    const tile = buildBodyTile("![Cover](./cover.jpg)", "file:///library/a.md");
+
+    const html = await renderTileBody(tile);
+
+    expect(html).not.toContain("src=");
+    expect(scanTileBody(tile).mediaUrls).toEqual([]);
+  });
+
+  it("keeps stored posters, sources and srcset candidates", async function keepsStoredPlayback(): Promise<void> {
+    const tile = buildBodyTile(
+      '<video src="./talk.webm" poster="./still.png"><source srcset="./a.png 2x, file:///b.png"></video>',
+      "teselarium-browser:///r1/tiles/a.md",
+    );
+
+    const html = await renderTileBody(tile);
+
+    expect(html).toContain('src="teselarium-browser:///r1/tiles/talk.webm"');
+    expect(html).toContain('poster="teselarium-browser:///r1/tiles/still.png"');
+    expect(html).toContain('srcset="teselarium-browser:///r1/tiles/a.png 2x"');
+  });
+});
+
 describe("Media of a rendered body", function describeMediaUrls(): void {
   it("collects images, sources and posters", function collectsMedia(): void {
     const body = [

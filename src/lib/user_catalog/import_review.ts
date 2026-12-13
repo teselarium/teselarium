@@ -24,6 +24,16 @@ import { resolveCollectionReference } from "../tile/index.ts";
 import type { Tile, TileCollectionIndex } from "../tile/index.ts";
 import { isImportableFileName, readFileKind } from "./file_kinds.ts";
 import {
+  buildEmptyPlan,
+  listPickedMedia,
+  planTileMedia,
+} from "./media_plans.ts";
+import type { PlannedMedia, TileMediaPlan } from "./media_plans.ts";
+import {
+  listUnreferencedMedia,
+  readStoredMediaReferences,
+} from "./media_references.ts";
+import {
   assignModFiles,
   buildLocalAddress,
   walkReferences,
@@ -79,6 +89,8 @@ export interface CollectionTileSummary {
   missing: number;
   /** How many of its picked tiles have each status. */
   statuses: Partial<Record<ImportStatus, number>>;
+  /** How many picked media files its picked tiles refer to and would store. */
+  media: number;
 }
 
 /** A row of the review. */
@@ -93,6 +105,15 @@ export interface ImportReviewRow {
   error: string | null;
   /** The relative references that will not open, one message each. */
   warnings: string[];
+  /**
+   * The media that will not show, one message each: a tile's own, or, for a
+   * collection, those of its picked tiles.
+   */
+  mediaWarnings: string[];
+  /** For a tile, the picked media files writing it stores, otherwise empty. */
+  media: PlannedMedia[];
+  /** For a tile, every stored media address its picked text refers to, otherwise empty. */
+  mediaReferences: string[];
   /** The stored file's address: the entry's, or the one a new file gets. It keys the row's checkbox and choice. */
   address: string;
   root: string;
@@ -122,8 +143,16 @@ export interface ImportReview {
   /** The picked folder's name, or `null` for single files. */
   folder: string | null;
   rows: ImportReviewRow[];
-  /** How many picked files are not `.yaml`, `.yml` or `.md`, nor in a mod's folder, and were not read. */
+  /**
+   * How many picked files are not `.yaml`, `.yml` or `.md`, nor in a mod's
+   * folder, nor media a tile refers to, and were not read.
+   */
   ignoredCount: number;
+  /**
+   * The stored media each stored tile refers to now, by tile address, so
+   * applying the review removes the media no tile refers to anymore.
+   */
+  storedMediaReferences: Map<string, string[]>;
 }
 
 /** Reads the versions of stored files, newest first. */
@@ -176,6 +205,8 @@ interface ReadPickedFile {
   /** The resolved addresses it references: a mosaic's collection, or a collection's tiles. */
   references: string[];
   mosaic: LoadedMosaic | null;
+  /** The loaded tile, whose media the review plans, or `null`. */
+  tile: Tile | null;
 }
 
 /** What a loader gives the review: a title and the references it resolved. */
@@ -183,6 +214,7 @@ interface LoadedFile {
   title: string | null;
   references: string[];
   mosaic: LoadedMosaic | null;
+  tile: Tile | null;
 }
 
 const TOO_LARGE_ERROR = "larger than 1 MB";
@@ -216,7 +248,12 @@ async function loadMosaicFile(
   if (mosaic.collection !== null) {
     references.push(mosaic.collection);
   }
-  const loaded: LoadedFile = { title: mosaic.title, references, mosaic };
+  const loaded: LoadedFile = {
+    title: mosaic.title,
+    references,
+    mosaic,
+    tile: null,
+  };
   return loaded;
 }
 
@@ -230,6 +267,7 @@ async function loadCollectionFile(
     title: collectionIndex.title,
     references: [...collectionIndex.tiles],
     mosaic: null,
+    tile: null,
   };
   return loaded;
 }
@@ -245,6 +283,7 @@ async function loadTileFile(
     title: typeof title === "string" && title !== "" ? title : null,
     references: [],
     mosaic: null,
+    tile,
   };
   return loaded;
 }
@@ -277,6 +316,7 @@ async function readPickedFile(
       text: null,
       references: [],
       mosaic: null,
+      tile: null,
     };
     return tooLarge;
   }
@@ -288,6 +328,7 @@ async function readPickedFile(
       text,
       references: [],
       mosaic: null,
+      tile: null,
     };
     return modFile;
   }
@@ -307,6 +348,7 @@ async function readPickedFile(
       text,
       references: [],
       mosaic: null,
+      tile: null,
     };
     return invalid;
   }
@@ -566,15 +608,53 @@ function listVersionKeys(
   return keys;
 }
 
+/** The picked files a row's tile may refer to, and the paths of those a tile does, which are not ignored. */
+interface PickedMediaFiles {
+  files: PickedFile[];
+  used: Set<string>;
+}
+
+/** The media plan of a row whose file loaded as a tile, otherwise none. */
+async function planRowMedia(
+  picked: ReadPickedFile,
+  address: string,
+  root: string,
+  pickedMedia: PickedMediaFiles,
+  sources: ReviewSources,
+): Promise<TileMediaPlan> {
+  if (picked.tile === null) {
+    return buildEmptyPlan();
+  }
+  const plan = await planTileMedia(
+    picked.tile,
+    address,
+    root,
+    pickedMedia.files,
+    sources.storedFiles,
+  );
+  for (const path of plan.pickedPaths) {
+    pickedMedia.used.add(path);
+  }
+  return plan;
+}
+
 async function buildPickedRow(
   file: PlannedFile,
   target: RowTarget,
   localFiles: LocalFiles,
   sources: ReviewSources,
+  pickedMedia: PickedMediaFiles,
 ): Promise<ImportReviewRow> {
   const picked = await readPickedFile(file, localFiles, sources);
   const address =
     target.entry?.address ?? buildBrowserFileAddress(target.root, file.path);
+  const mediaPlan = await planRowMedia(
+    picked,
+    address,
+    target.root,
+    pickedMedia,
+    sources,
+  );
   const history = await readEntryHistory(target.entry, sources);
   const status = readPickedStatus(file.kind, picked, target.entry, history);
   const createRoot = sources.createRoot ?? createRandomRoot;
@@ -592,6 +672,9 @@ async function buildPickedRow(
       localFiles,
       sources.entries,
     ),
+    mediaWarnings: mediaPlan.warnings,
+    media: mediaPlan.media,
+    mediaReferences: mediaPlan.references,
     address,
     root: target.root,
     text: picked.text,
@@ -645,6 +728,9 @@ function buildMissingRow(entry: UserCatalogEntry): ImportReviewRow {
     title: null,
     error: null,
     warnings: [],
+    mediaWarnings: [],
+    media: [],
+    mediaReferences: [],
     address: entry.address,
     root: entry.root ?? "",
     text: null,
@@ -745,14 +831,19 @@ function listModPaths(files: readonly PlannedFile[]): string[] {
   return modPaths;
 }
 
-/** How many picked files are neither read nor in a mod's folder. */
+/** How many picked files are neither read, nor in a mod's folder, nor media a tile refers to. */
 function countIgnoredFiles(
   paths: readonly string[],
   modFiles: ModFiles,
+  usedMedia: ReadonlySet<string>,
 ): number {
   let count = 0;
   for (const path of paths) {
-    if (!isImportableFileName(path) && !modFiles.owned.has(path)) {
+    const isKept =
+      isImportableFileName(path) ||
+      modFiles.owned.has(path) ||
+      usedMedia.has(path);
+    if (!isKept) {
       count += 1;
     }
   }
@@ -831,6 +922,30 @@ async function readFileReferences(
   return references;
 }
 
+/** How many distinct picked media files the tiles would store. */
+function countTilesMedia(tiles: readonly ImportReviewRow[]): number {
+  const addresses = new Set<string>();
+  for (const tile of tiles) {
+    for (const media of tile.media) {
+      addresses.add(media.address);
+    }
+  }
+  return addresses.size;
+}
+
+/** The media warnings of the tiles, each once. */
+function listTilesMediaWarnings(tiles: readonly ImportReviewRow[]): string[] {
+  const warnings: string[] = [];
+  for (const tile of tiles) {
+    for (const warning of tile.mediaWarnings) {
+      if (!warnings.includes(warning)) {
+        warnings.push(warning);
+      }
+    }
+  }
+  return warnings;
+}
+
 function summarizeTiles(
   row: ImportReviewRow,
   tiles: readonly ImportReviewRow[],
@@ -844,6 +959,7 @@ function summarizeTiles(
     listed,
     missing: row.warnings.length,
     statuses,
+    media: countTilesMedia(tiles),
   };
   return summary;
 }
@@ -863,6 +979,7 @@ function attachCollectionTiles(
     }
   }
   row.tiles = tiles;
+  row.mediaWarnings = listTilesMediaWarnings(tiles);
   row.tileSummary =
     row.error === null ? summarizeTiles(row, tiles, listed) : null;
 }
@@ -905,7 +1022,9 @@ function listTopLevelRows(
  * The review of picked files. `picked` holds each file's path inside the
  * picked folder, or its file name when `folderName` is `null`. Files that
  * are not `.yaml`, `.yml` or `.md` are counted and never read, and so are
- * the files in a mod file's folder. Each file's kind is read from its
+ * the files in a mod file's folder, except the media files a tile refers
+ * to, which the tile's row plans to store (`planTileMedia`) and which are
+ * not counted. Each file's kind is read from its
  * content, and it is loaded with its kind's loader. A file matches the
  * stored entry of the same folder name and path, and is its update. A
  * collection brings the picked tiles it lists, which have no row of their
@@ -948,6 +1067,10 @@ export async function planImport(
     entries.set(file.path, entry);
     roots.claimEntryRoot(walk.rootGroups.get(file.path) ?? file.path, entry);
   }
+  const pickedMedia: PickedMediaFiles = {
+    files: listPickedMedia(picked),
+    used: new Set(),
+  };
   const rowsByPath = new Map<string, ImportReviewRow>();
   for (const file of files) {
     const target = roots.chooseTarget(
@@ -956,7 +1079,7 @@ export async function planImport(
     );
     rowsByPath.set(
       file.path,
-      await buildPickedRow(file, target, localFiles, sources),
+      await buildPickedRow(file, target, localFiles, sources, pickedMedia),
     );
   }
   const rows = listTopLevelRows(files, rowsByPath, walk, references, modFiles);
@@ -966,7 +1089,11 @@ export async function planImport(
   const review: ImportReview = {
     folder: folderName,
     rows,
-    ignoredCount: countIgnoredFiles(paths, modFiles),
+    ignoredCount: countIgnoredFiles(paths, modFiles, pickedMedia.used),
+    storedMediaReferences: await readStoredMediaReferences(
+      sources.entries,
+      sources.storedFiles,
+    ),
   };
   return review;
 }
@@ -990,7 +1117,10 @@ export async function planUpdate(
   const localFiles = indexLocalFiles([{ path, content: picked.content }]);
   const target: RowTarget = { root: entry.root ?? "", entry };
   const file: PlannedFile = { path, kind: entry.kind, content: picked.content };
-  const row = await buildPickedRow(file, target, localFiles, sources);
+  const row = await buildPickedRow(file, target, localFiles, sources, {
+    files: [],
+    used: new Set(),
+  });
   const isReplacing =
     row.status === "new" ||
     row.status === "changed-here" ||
@@ -1005,6 +1135,10 @@ export async function planUpdate(
     folder: entry.provenance.folder,
     rows: [row],
     ignoredCount: 0,
+    storedMediaReferences: await readStoredMediaReferences(
+      sources.entries,
+      sources.storedFiles,
+    ),
   };
   return review;
 }
@@ -1121,12 +1255,75 @@ function buildKeepBothPath(path: string, kind: ImportRowKind): string {
 type ReviewChanges = Required<BrowserDatabaseChanges<UserCatalogEntry>>;
 
 /**
+ * What a review's writes change: the database changes, and the stored media
+ * each stored tile refers to once they are applied.
+ */
+interface ReviewWrites {
+  changes: ReviewChanges;
+  mediaReferences: Map<string, string[]>;
+}
+
+/**
+ * A row's media at the address its tile is written to: where the review
+ * planned them, or, for a tile written elsewhere ("Keep both"), at the same
+ * relative paths from it.
+ */
+function placeRowMedia(
+  row: ImportReviewRow,
+  tileAddress: string,
+): PlannedMedia[] {
+  if (tileAddress === row.address) {
+    return row.media;
+  }
+  const placed: PlannedMedia[] = [];
+  for (const media of row.media) {
+    placed.push({
+      ...media,
+      address: new URL(media.relative, tileAddress).href,
+    });
+  }
+  return placed;
+}
+
+/**
+ * Puts a written tile's media, which replace any stored at their addresses,
+ * and records what the tile refers to. A tile written elsewhere ("Keep
+ * both") refers to its placed media.
+ */
+function writeRowMedia(
+  writes: ReviewWrites,
+  row: ImportReviewRow,
+  tileAddress: string,
+): void {
+  if (row.kind !== "tile") {
+    return;
+  }
+  const media = placeRowMedia(row, tileAddress);
+  for (const file of media) {
+    writes.changes.putFiles.push({
+      address: file.address,
+      bytes: file.bytes,
+      type: file.type,
+    });
+  }
+  const references: string[] = [];
+  if (tileAddress === row.address) {
+    references.push(...row.mediaReferences);
+  } else {
+    for (const file of media) {
+      references.push(file.address);
+    }
+  }
+  writes.mediaReferences.set(tileAddress, references);
+}
+
+/**
  * Puts a row's file, its entry and its new version, and prunes the entry's
- * versions. The entry is synced with the new version, so it is not changed
- * since export.
+ * versions, with a tile's media. The entry is synced with the new version,
+ * so it is not changed since export.
  */
 function writePickedFile(
-  changes: ReviewChanges,
+  writes: ReviewWrites,
   row: ImportReviewRow,
   entry: UserCatalogEntry,
   kind: StoredVersionKind,
@@ -1135,6 +1332,7 @@ function writePickedFile(
   if (row.text === null) {
     return;
   }
+  const changes = writes.changes;
   const version = buildVersion(entry.address, time, kind, row.text);
   changes.putFiles.push({ address: entry.address, text: row.text });
   changes.putEntries.push(entry);
@@ -1142,11 +1340,12 @@ function writePickedFile(
   changes.deleteVersions.push(
     ...pruneVersions([version, ...row.versions], time),
   );
+  writeRowMedia(writes, row, entry.address);
 }
 
 /** "Keep both": the conflicting file as a new single-file entry of its own root. */
 function writeKeepBoth(
-  changes: ReviewChanges,
+  writes: ReviewWrites,
   row: ImportReviewRow,
   time: string,
 ): void {
@@ -1163,11 +1362,11 @@ function writeKeepBoth(
     versions: [],
   };
   const entry = buildStoredEntry(keptRow, null, time);
-  writePickedFile(changes, keptRow, entry, "imported", time);
+  writePickedFile(writes, keptRow, entry, "imported", time);
 }
 
 function applyConflictChoice(
-  changes: ReviewChanges,
+  writes: ReviewWrites,
   row: ImportReviewRow,
   folder: string | null,
   choice: ConflictChoice | undefined,
@@ -1175,39 +1374,34 @@ function applyConflictChoice(
 ): void {
   if (choice === "take-file") {
     const entry = buildStoredEntry(row, folder, time);
-    writePickedFile(changes, row, entry, "updated", time);
+    writePickedFile(writes, row, entry, "updated", time);
   } else if (choice === "keep-both") {
-    writeKeepBoth(changes, row, time);
+    writeKeepBoth(writes, row, time);
   }
 }
 
-/** Writes a new or changed file, or deletes a missing entry. */
+/** Writes a new or changed file, or deletes a missing entry, which then refers to no media. */
 function applyRowFile(
-  changes: ReviewChanges,
+  writes: ReviewWrites,
   row: ImportReviewRow,
   folder: string | null,
   time: string,
 ): void {
   if (row.status === "missing") {
-    changes.deleteAddresses.push(row.address);
+    writes.changes.deleteAddresses.push(row.address);
+    writes.mediaReferences.delete(row.address);
     return;
   }
   if (!isWritableStatus(row.status)) {
     return;
   }
   const kind: StoredVersionKind = row.entry === null ? "imported" : "updated";
-  writePickedFile(
-    changes,
-    row,
-    buildStoredEntry(row, folder, time),
-    kind,
-    time,
-  );
+  writePickedFile(writes, row, buildStoredEntry(row, folder, time), kind, time);
 }
 
 /** What applying a review knows as it goes. */
 interface ReviewApplication {
-  changes: ReviewChanges;
+  writes: ReviewWrites;
   folder: string | null;
   choices: ReadonlyMap<string, ConflictChoice>;
   time: string;
@@ -1227,7 +1421,7 @@ function applyOwnFile(
   if (row.status === "conflict") {
     application.applied.add(row.address);
     applyConflictChoice(
-      application.changes,
+      application.writes,
       row,
       application.folder,
       application.choices.get(row.address),
@@ -1235,12 +1429,26 @@ function applyOwnFile(
     );
   } else if (isChecked) {
     application.applied.add(row.address);
-    applyRowFile(
-      application.changes,
-      row,
-      application.folder,
-      application.time,
-    );
+    applyRowFile(application.writes, row, application.folder, application.time);
+  }
+}
+
+/**
+ * Deletes the stored media that the written and deleted tiles referred to
+ * and no stored tile refers to anymore, except those the writes put.
+ */
+function deleteUnreferencedMedia(
+  writes: ReviewWrites,
+  before: ReadonlyMap<string, string[]>,
+): void {
+  const putAddresses = new Set<string>();
+  for (const file of writes.changes.putFiles) {
+    putAddresses.add(file.address);
+  }
+  for (const address of listUnreferencedMedia(before, writes.mediaReferences)) {
+    if (!putAddresses.has(address)) {
+      writes.changes.deleteAddresses.push(address);
+    }
   }
 }
 
@@ -1253,7 +1461,10 @@ function applyOwnFile(
  * conflict follow their choices, checked or not. A tile two collections
  * list is written once. An update keeps the entry's address and `addedAt`,
  * sets `updatedAt` to `now`, and keeps the replaced text in the history,
- * which is pruned. Rows that cannot be checked change nothing.
+ * which is pruned. Rows that cannot be checked change nothing. A written
+ * tile's picked media are put with it, replacing stored ones; the stored
+ * media that no stored tile refers to once the changes are applied are
+ * deleted, without versions.
  */
 export function applyReview(
   review: ImportReview,
@@ -1262,12 +1473,15 @@ export function applyReview(
   choices: ReadonlyMap<string, ConflictChoice> = new Map(),
 ): BrowserDatabaseChanges<UserCatalogEntry> {
   const application: ReviewApplication = {
-    changes: {
-      putFiles: [],
-      putEntries: [],
-      putVersions: [],
-      deleteVersions: [],
-      deleteAddresses: [],
+    writes: {
+      changes: {
+        putFiles: [],
+        putEntries: [],
+        putVersions: [],
+        deleteVersions: [],
+        deleteAddresses: [],
+      },
+      mediaReferences: new Map(review.storedMediaReferences),
     },
     folder: review.folder,
     choices,
@@ -1281,7 +1495,8 @@ export function applyReview(
       applyOwnFile(application, tile, isChecked);
     }
   }
-  return application.changes;
+  deleteUnreferencedMedia(application.writes, review.storedMediaReferences);
+  return application.writes.changes;
 }
 
 /** The rows in conflict, nested tiles included, each once. */

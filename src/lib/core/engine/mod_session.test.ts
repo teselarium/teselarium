@@ -20,7 +20,6 @@ import {
 } from "../../../test/fixture_mods.ts";
 import { fetchTestFile } from "../../../test/test_files.ts";
 import type { ModIssue } from "../../mod/index.ts";
-import type { Tile } from "../../tile/index.ts";
 import { buildTheme } from "../theme/index.ts";
 import type { Theme } from "../theme/index.ts";
 import type { AppAction } from "./app_actions.ts";
@@ -50,6 +49,7 @@ import {
 import type { ModSession, ModSessionOptions } from "./mod_session.ts";
 import type { ResponseError } from "./mod_messages.ts";
 import type { SandboxTestReport } from "../sandbox/index.ts";
+import type { ModTile } from "./tile_media.ts";
 
 /** Whether the math pass's chunk fails to load, as when the app is offline. */
 const mathChunk = vi.hoisted(function buildMathChunkState(): {
@@ -250,7 +250,7 @@ function readReceivedBeforeLaterAnswer(
 
 /** Gives the session one tile whose body holds a formula, and answers its source. */
 async function showFormulaTile(played: PlayedSession): Promise<string> {
-  const formulaTile: Tile = {
+  const formulaTile: ModTile = {
     ...played.launch.context.tiles[0],
     body: "Speed: $\\frac{d}{t}$",
   };
@@ -569,7 +569,7 @@ describe("connectModSession", function describeConnectModSession(): void {
 
   it("Reloaded tiles are pushed", async function pushesTilesChanged(): Promise<void> {
     const played = await playSession();
-    const tiles: Tile[] = played.launch.context.tiles.slice(0, 2);
+    const tiles: ModTile[] = played.launch.context.tiles.slice(0, 2);
 
     pushTilesChanged(played.session, tiles, [], buildTileBodies(tiles));
     await waitForReceived(played, 1);
@@ -586,7 +586,7 @@ describe("connectModSession", function describeConnectModSession(): void {
 
   it("replaces the player addresses with those of the reloaded tiles", async function replacesTileBodies(): Promise<void> {
     const played = await playSession();
-    const reloadedTile: Tile = {
+    const reloadedTile: ModTile = {
       ...played.launch.context.tiles[0],
       body: '<iframe src="https://maps.example.net/embed?id=7"></iframe>',
     };

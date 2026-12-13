@@ -935,6 +935,62 @@ describe("loadTileCollection", function describeLoadTileCollection(): void {
     });
   });
 
+  describe("stored files", function describeStoredFiles(): void {
+    const STORED_COLLECTION_URL =
+      "teselarium-browser:///r1/library/books_collection.yaml";
+    const STORED_TILE_URL = "teselarium-browser:///r1/library/books/a.md";
+
+    async function readStoredText(address: string): Promise<string | null> {
+      const texts = new Map([
+        [
+          STORED_COLLECTION_URL,
+          buildCollectionText(['- path: "./books/a.md"']),
+        ],
+        [STORED_TILE_URL, "---\ntitle: A\n---\n"],
+      ]);
+      return texts.get(address) ?? null;
+    }
+
+    async function readNoBlob(): Promise<null> {
+      return null;
+    }
+
+    it("Stored collection with stored tiles", async function loadsStoredTiles(): Promise<void> {
+      const testFetch = createTestFetch();
+
+      const collection = await loadTileCollection(STORED_COLLECTION_URL, {
+        fetch: testFetch,
+        browserFiles: { readText: readStoredText, readBlob: readNoBlob },
+      });
+
+      expect(collection.issues).toEqual([]);
+      expect(collection.tiles[0].source).toBe(STORED_TILE_URL);
+      expect(testFetch).not.toHaveBeenCalled();
+    });
+
+    it("Remote collection lists a stored file", async function rejectsStoredTile(): Promise<void> {
+      const browserFiles = {
+        readText: vi.fn<typeof readStoredText>(readStoredText),
+        readBlob: readNoBlob,
+      };
+      serveTestFile(
+        BOOKS_COLLECTION_URL,
+        buildCollectionText([`- url: "${STORED_TILE_URL}"`]),
+      );
+
+      const collection = await loadTileCollection(BOOKS_COLLECTION_URL, {
+        fetch: createTestFetch(),
+        browserFiles,
+      });
+
+      expect(browserFiles.readText).not.toHaveBeenCalledWith(STORED_TILE_URL);
+      expect(collection.tiles).toEqual([]);
+      expect(collection.issues[0].message).toContain(
+        "it is not stored in this browser",
+      );
+    });
+  });
+
   describe("plain data", function describePlainData(): void {
     it("Structured clone of a collection", async function clonesCollection(): Promise<void> {
       const collection = await loadTileCollection(BOOKS_COLLECTION_URL, {

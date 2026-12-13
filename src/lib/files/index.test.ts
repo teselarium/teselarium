@@ -6,6 +6,7 @@ describe("files module", function describeFilesModule(): void {
     expect(Object.keys(filesModule).sort()).toEqual([
       "BROWSER_FILE_PROTOCOL",
       "FileFetchError",
+      "MAX_STORED_MEDIA_BYTES",
       "MarkdownParseError",
       "YamlParseError",
       "buildBrowserFileAddress",
@@ -18,6 +19,7 @@ describe("files module", function describeFilesModule(): void {
       "parseMarkdown",
       "parseYaml",
       "readDocumentBaseUrl",
+      "readMediaType",
       "resolveFileReference",
       "resolveLocation",
     ]);

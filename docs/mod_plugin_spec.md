@@ -107,6 +107,53 @@ A mod's frame fills the stage area. By default, its layout is `contained`: the b
 body { max-width: none; }
 ```
 
+## A tile's stored media
+
+Each tile of the mount context is `{ source, metadata, body, types, media }`. Metadata strings starting with `./` or `../` arrive resolved against the tile's `source`, so a mod shows an image next to a tile from its metadata as is (see [Tiles](modules/lib/core/engine/README.md#tiles) in the engine's README). A tile the user imported into this browser can refer to images, videos and sounds stored with it: those strings arrive as `blob:` URLs of the mod's frame, and `media` lists them, one `{ url, source, type }` per stored file, in the order they appear in the metadata, then the body. A tile from a site has `media: []`:
+
+```js
+// A tile imported with its cover and a theme song, as a mod receives it:
+const tile = {
+  source: "teselarium-browser:///7f3a…/tiles/han_kang.md",
+  metadata: {
+    title: "Han Kang",
+    cover: "blob:null/1c9e…",
+    theme: "blob:null/8b20…",
+  },
+  body: "…",
+  types: ["laureate"],
+  media: [
+    {
+      url: "blob:null/1c9e…",
+      source: "teselarium-browser:///7f3a…/tiles/cover.jpg",
+      type: "image/jpeg",
+    },
+    {
+      url: "blob:null/8b20…",
+      source: "teselarium-browser:///7f3a…/tiles/theme.mp3",
+      type: "audio/mpeg",
+    },
+  ],
+};
+```
+
+A `blob:` URL has no file extension, so read `media` to tell an image from a sound, or to show a file's name:
+
+```js
+function findStoredMedia(tile, url) {
+  return (tile.media ?? []).find(function isEntry(entry) {
+    return entry.url === url;
+  });
+}
+
+const cover = findStoredMedia(tile, tile.metadata.cover);
+if (cover?.type.startsWith("image/")) {
+  image.src = cover.url;
+}
+```
+
+Stored media need no permission and show whether "Load media linked by tiles" is on or off. A rendered body's images, videos and sounds stored with the tile show too. Tiles a test passes to `mount(options)` are used as given, so give them a `media` when the mod reads it (see [Stored media](modules/lib/core/engine/README.md#stored-media) in the engine's README). `media` was added in mod API `0.4.1`.
+
 ## Showing a tile's body
 
 A tile's `body` is markdown, as its author wrote it. A mod does not need a markdown parser to show it: the engine renders it to safe HTML that works inside the mod's sandbox, with images, video, audio and pictures, paths resolved against the tile, links that open through the app and a placeholder for each video or audio player (see [Tile bodies](modules/lib/core/engine/README.md#tile-bodies) in the engine's README).

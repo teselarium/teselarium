@@ -4,7 +4,7 @@
 
 Each mod has one storage slot per context, identified by the mod's source and what it was opened with: the mosaic file, otherwise the collection or the tile, otherwise nothing. A mod reaches its slot through the engine's `storage.*` requests, and the engine derives the context, so mods never choose it. This module holds the slots and the storages they live in. The slots and their keys are described in the [engine module](../engine/README.md#storage-slots).
 
-It also holds the browser database: the IndexedDB database where the app keeps the text of the files the user imports and the entries of the [user catalog](../../user_catalog/README.md).
+It also holds the browser database: the IndexedDB database where the app keeps the text of the files the user imports, the media files their tiles refer to, and the entries of the [user catalog](../../user_catalog/README.md).
 
 ## Module Details
 
@@ -35,12 +35,13 @@ The IndexedDB database `teselarium`, version 3, has three object stores:
 
 | Store | Key | Value |
 | --- | --- | --- |
-| `files` | the file's `teselarium-browser:` address | `{ address, text }` |
+| `files` | the file's `teselarium-browser:` address | `{ address, text }` for a text file, or `{ address, bytes, type }` for a media file, where `bytes` is an `ArrayBuffer` and `type` the media type |
 | `user-catalog` | the entry's address | `{ position, entry }`, where `entry` is the user catalog entry, with its `kind` from version 3 on, and `position` its place in the order of addition |
 | `versions` | `[address, savedAt]`, with an index `address` on `address` | `{ address, savedAt, kind, text }`, one text a stored file had, where `kind` is `"imported"`, `"updated"`, `"saved"` or `"restored"` and `savedAt` an ISO 8601 time in UTC. Added in version 2. |
 
 - `BrowserDatabase<Entry>`: the interface the app uses, generic over the entry type, which only needs an `address`:
-  - `readText(address)`: the stored text, or `null`. The [files module](../../files/README.md)'s `BrowserFileReader` is this method.
+  - `readText(address)`: the stored text, or `null`. It raises `FileFetchError` with the reason `it is a media file, not text` when the address holds a media file. The [files module](../../files/README.md)'s `BrowserFileReader` is this method.
+  - `readBlob(address)`: the stored media file, `{ bytes, type }` (`StoredMedia`), or `null` when the address holds no media file. The engine reads it to deliver stored media to mod frames (see the [engine module](../engine/README.md)).
   - `readEntries()`: every entry, in order of addition. An entry put again keeps its place.
   - `readVersions(address)`: the versions of the stored file at `address`, newest first, read through the `address` index.
   - `apply(changes)`: one `BrowserDatabaseChanges` (`putFiles`, `putEntries`, `putVersions`, `deleteVersions`, `deleteAddresses`), written in one `readwrite` transaction over the three stores, so an entry never points to a missing file and a file never changes without its version. `putVersions` and `deleteVersions` (`{ address, savedAt }` keys) are optional, and absent means none. A deleted address loses its file, its entry and all its versions. The write reads the current positions inside its transaction and touches only the addresses it changes, so a write from another tab is kept.
@@ -52,7 +53,11 @@ The IndexedDB database `teselarium`, version 3, has three object stores:
   - `onBlocked()`: called when the opening waits for another tab, which still has an older version open, to close;
   - `onVersionChange()`: called after this tab's connection closed because another tab opens a newer version.
 - `createMemoryBrowserDatabase()`: a new, empty `BrowserDatabase` kept in memory, with the same order rules. Unit tests use it in place of IndexedDB, which jsdom does not have. The IndexedDB version is tested in the browsers, in the e2e tests tagged `@storage`.
-- Types: `BrowserDatabase`, `BrowserDatabaseChanges`, `BrowserDatabaseOptions`, `StoredFile` (`{ address, text }`), `StoredVersion`, `StoredVersionKey` (`{ address, savedAt }`), `StoredVersionKind`, `UpgradedEntry` (`{ entry, savedAt }`) and `AddressedEntry` (`{ address }`).
+- Types: `BrowserDatabase`, `BrowserDatabaseChanges`, `BrowserDatabaseOptions`, `StoredFile` (a `StoredTextFile`, `{ address, text }`, or a `StoredMediaFile`, `{ address, bytes, type }`), `StoredMedia` (`{ bytes, type }`), `StoredVersion`, `StoredVersionKey` (`{ address, savedAt }`), `StoredVersionKind`, `UpgradedEntry` (`{ entry, savedAt }`) and `AddressedEntry` (`{ address }`).
+
+#### Media files
+
+A media file is an image, a video or an audio file that a stored tile refers to, of one of the kinds of the [files module](../../files/README.md#media-kinds), up to 25 MB. `putFiles` takes media records as it takes text records, so the `files` store needed no new version. Media files have no versions: a media file put again replaces the stored one, and its address is deleted like any other. Which media to store and to delete is decided by the [user catalog](../../user_catalog/README.md#media).
 
 #### Versions and their pruning
 
@@ -65,7 +70,7 @@ Every write that changes a stored file's text, whether an import, an update from
 1. from version 1 only, the entry becomes `upgradeEntry(entry).entry`. The user catalog gives the entry its sync state: a stored entry is synced with its imported text (see the [user catalog](../../user_catalog/README.md#sync-state)). Each entry with a stored file gets one `"imported"` version of its current text, at `upgradeEntry(entry).savedAt`, its last update or its import time;
 2. from version 1 or 2, the entry is put back as `upgradeEntryKind(entry)`. Every entry of those versions is a mosaic, so the user catalog gives it the kind `"mosaic"` (see the [user catalog](../../user_catalog/README.md#entries-and-provenance)).
 
-Files and versions keep their form in version 3. A write of the upgrade that fails aborts the transaction, so the data stays at its old version and `openBrowserDatabase` resolves with `null`, as for any opening that fails: the app starts with the empty, read-only user catalog, and the next load tries the upgrade again.
+Files and versions keep their form in version 3. Media records need no upgrade either: an older app that reads one finds a file without text, and fails to load its address as for a missing file. A write of the upgrade that fails aborts the transaction, so the data stays at its old version and `openBrowserDatabase` resolves with `null`, as for any opening that fails: the app starts with the empty, read-only user catalog, and the next load tries the upgrade again.
 
 An older app that opens a version 3 database fails to open it, and lists no stored entry, as when the storage cannot be used.
 

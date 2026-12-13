@@ -1,4 +1,5 @@
 import type { YamlValue } from "../../files/index.ts";
+import type { FrameMedia } from "./frame_media.ts";
 import type { BlockedDialogName, BlockedRequest } from "./sandbox_reports.ts";
 
 /** Engine to frame, on `window`: carries the port and the mod's code and context. */
@@ -56,11 +57,14 @@ export interface SandboxTestParams {
 
 /**
  * The params of `sandbox.connect`. `context` is the mod's mount context,
- * plain data. Without `test`, the frame mounts the mod.
+ * plain data. `media` are the stored media its tiles refer to, whose `blob:`
+ * URLs the loader puts in the context before it mounts the mod; absent means
+ * none. Without `test`, the frame mounts the mod.
  */
 export interface SandboxConnectParams {
   code: string;
   context: unknown;
+  media?: FrameMedia[];
   test?: SandboxTestParams;
 }
 

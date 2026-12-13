@@ -1,3 +1,9 @@
+export { postWithFrameMedia, prepareFrameMedia } from "./frame_media.ts";
+export type {
+  FrameMedia,
+  FrameMediaPort,
+  FrameMediaTransfer,
+} from "./frame_media.ts";
 export { openSandboxChannel } from "./sandbox_channel.ts";
 export { buildSandboxDocument } from "./sandbox_document.ts";
 export type { SandboxDocumentOptions } from "./sandbox_document.ts";

@@ -14,7 +14,11 @@ import {
   keepIfCurrent,
 } from "./read_tickets.ts";
 import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
-import { loadEntryTitle, readTileCollections } from "./user_catalog_reads.ts";
+import {
+  loadEntryTitle,
+  readTileCollections,
+  readUserMediaReferences,
+} from "./user_catalog_reads.ts";
 import {
   applyUserCatalogChanges,
   readUserCatalogSnapshot,
@@ -160,7 +164,10 @@ export function RemoveMosaicDialog({
     setIsRemoving(true);
     setError(null);
     try {
-      await applyUserCatalogChanges(userCatalog, planRemoval(entry));
+      await applyUserCatalogChanges(
+        userCatalog,
+        planRemoval(entry, await readUserMediaReferences(userCatalog)),
+      );
       onAnswer(shownId, true);
     } catch (removeError) {
       setError(

@@ -7,7 +7,11 @@ import type {
   ImportReviewRow,
 } from "../../lib/user_catalog/index.ts";
 import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
-import { describeTileSummary, STATUS_VIEWS } from "./review_statuses.ts";
+import {
+  describeMediaCount,
+  describeTileSummary,
+  STATUS_VIEWS,
+} from "./review_statuses.ts";
 import { Badge } from "../Badge.tsx";
 import { StageDialogDescription } from "../stage/StageDialogParts.tsx";
 
@@ -33,6 +37,11 @@ interface ReviewRowProps {
 
 interface RowDetailsProps {
   row: ImportReviewRow;
+  /**
+   * Whether the row shows its media warnings: a top-level row does, a
+   * collection's tile does not, since its collection's row shows them.
+   */
+  showsMediaWarnings: boolean;
   choice: ConflictChoice | null;
   isDisabled: boolean;
   onChoose: (address: string, choice: ConflictChoice) => void;
@@ -138,15 +147,19 @@ function RowHeading({ row }: { row: ImportReviewRow }): ReactElement {
   );
 }
 
-/** What a row says under its heading: its title, error, warnings, and its conflict's choices. */
+/** What a row says under its heading: its title, error, warnings, media warnings, and its conflict's choices. */
 function RowDetails({
   row,
+  showsMediaWarnings,
   choice,
   isDisabled,
   onChoose,
 }: RowDetailsProps): ReactElement {
+  const shownWarnings = showsMediaWarnings
+    ? [...row.warnings, ...row.mediaWarnings]
+    : row.warnings;
   const warnings: ReactElement[] = [];
-  for (const warning of row.warnings) {
+  for (const warning of shownWarnings) {
     warnings.push(
       <li key={warning} className="text-warning">
         {warning}
@@ -204,6 +217,7 @@ function CollectionTiles({
           <RowHeading row={tile} />
           <RowDetails
             row={tile}
+            showsMediaWarnings={false}
             choice={choices.get(tile.address) ?? null}
             isDisabled={isDisabled}
             onChoose={onChoose}
@@ -261,10 +275,16 @@ function ReviewRow({
         <RowHeading row={row} />
         <RowDetails
           row={row}
+          showsMediaWarnings={true}
           choice={choices.get(row.address) ?? null}
           isDisabled={isDisabled}
           onChoose={onChoose}
         />
+        {row.media.length === 0 ? null : (
+          <p className="m-0 text-sm wrap-anywhere" data-media-count="">
+            {`Brings ${describeMediaCount(row.media.length)}.`}
+          </p>
+        )}
         <CollectionTiles
           row={row}
           choices={choices}

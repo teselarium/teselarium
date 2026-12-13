@@ -3,6 +3,7 @@ import { THEME_FRAME_STYLES } from "../theme/index.ts";
 import { buildSandboxDocument, buildSandboxPolicy } from "./index.ts";
 import SANDBOX_ASSERTIONS from "./sandbox_assertions.js?raw";
 import SANDBOX_LOADER from "./sandbox_loader.js?raw";
+import SANDBOX_MEDIA from "./sandbox_media.js?raw";
 import SANDBOX_TEST_RUNNER from "./sandbox_test_runner.js?raw";
 
 const POLICY = buildSandboxPolicy(["https://example.org"], [], []);
@@ -41,6 +42,14 @@ describe("buildSandboxDocument", function describeBuildSandboxDocument(): void {
     const sandboxDocument = buildSandboxDocument(POLICY, "default");
 
     expect(sandboxDocument).toContain(SANDBOX_LOADER);
+  });
+
+  it("inlines the stored media functions before the loader, in one script", function inlinesMedia(): void {
+    const sandboxDocument = buildSandboxDocument(POLICY, "default");
+
+    expect(sandboxDocument).toContain(
+      `<script type="module">${SANDBOX_MEDIA}\n${SANDBOX_LOADER}</script>`,
+    );
   });
 
   it("has a frame loader without a closing script tag", function checksLoaderText(): void {
@@ -89,7 +98,7 @@ describe("buildSandboxDocument", function describeBuildSandboxDocument(): void {
     });
 
     expect(sandboxDocument).toContain(
-      `<script type="module">${SANDBOX_LOADER}\n${SANDBOX_ASSERTIONS}\n${SANDBOX_TEST_RUNNER}</script>`,
+      `<script type="module">${SANDBOX_MEDIA}\n${SANDBOX_LOADER}\n${SANDBOX_ASSERTIONS}\n${SANDBOX_TEST_RUNNER}</script>`,
     );
     expect(sandboxDocument.match(/<script/g)).toHaveLength(1);
     expect(sandboxDocument).toContain(`content="${POLICY}">`);
@@ -112,6 +121,7 @@ describe("buildSandboxDocument", function describeBuildSandboxDocument(): void {
 
   it("has frame scripts without a closing script tag", function checksScriptTexts(): void {
     for (const script of [
+      SANDBOX_MEDIA,
       SANDBOX_LOADER,
       SANDBOX_ASSERTIONS,
       SANDBOX_TEST_RUNNER,
@@ -122,6 +132,7 @@ describe("buildSandboxDocument", function describeBuildSandboxDocument(): void {
 
   it("has frame scripts that declare different names", function checksNames(): void {
     const names = [
+      ...listTopLevelNames(SANDBOX_MEDIA),
       ...listTopLevelNames(SANDBOX_LOADER),
       ...listTopLevelNames(SANDBOX_ASSERTIONS),
       ...listTopLevelNames(SANDBOX_TEST_RUNNER),
@@ -130,6 +141,7 @@ describe("buildSandboxDocument", function describeBuildSandboxDocument(): void {
     expect(names).toContain("frameModes");
     expect(names).toContain("TileBodyElement");
     expect(names).toContain("waitFor");
+    expect(names).toContain("replaceTileMediaAddresses");
     expect(new Set(names).size).toBe(names.length);
   });
 });

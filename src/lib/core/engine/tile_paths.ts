@@ -1,18 +1,7 @@
 import { isYamlMapping } from "../../files/index.ts";
 import type { YamlMapping, YamlValue } from "../../files/index.ts";
+import { isRelativeTilePath } from "../../tile/index.ts";
 import type { Tile } from "../../tile/index.ts";
-
-/** Prefixes that mark a metadata string as a path relative to its tile. */
-const RELATIVE_PATH_MARKERS = ["./", "../"];
-
-function isRelativePath(value: string): boolean {
-  for (const marker of RELATIVE_PATH_MARKERS) {
-    if (value.startsWith(marker)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 /**
  * Resolves a marked string against the tile's source. A URL that cannot be
@@ -47,7 +36,7 @@ function resolveMappingPaths(
 }
 
 function resolveValuePaths(value: YamlValue, tileSource: string): YamlValue {
-  if (typeof value === "string" && isRelativePath(value)) {
+  if (typeof value === "string" && isRelativeTilePath(value)) {
     return resolveRelativePath(value, tileSource);
   }
   if (Array.isArray(value)) {

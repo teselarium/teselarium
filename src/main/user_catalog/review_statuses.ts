@@ -34,10 +34,17 @@ const SUMMARY_STATUSES: readonly [ImportStatus, string][] = [
   ["not-tile", "not a tile"],
 ];
 
+/** `1 media file` or `2 media files`. */
+export function describeMediaCount(count: number): string {
+  const mediaCount = `${count} ${count === 1 ? "media file" : "media files"}`;
+  return mediaCount;
+}
+
 /**
- * What a collection's row says of its tiles: how many it lists, then how
- * many are new, changed, unchanged, in conflict, not tiles, or not in this
- * browser. `Lists 2 tiles: 2 new.`, or `Lists no tile.`.
+ * What a collection's row says of its tiles: how many it lists, and the
+ * media files they bring, then how many are new, changed, unchanged, in
+ * conflict, not tiles, or not in this browser. `Lists 2 tiles: 2 new.`,
+ * `Lists 2 tiles and 2 media files: 2 new.`, or `Lists no tile.`.
  */
 export function describeTileSummary(summary: CollectionTileSummary): string {
   if (summary.listed === 0) {
@@ -53,7 +60,10 @@ export function describeTileSummary(summary: CollectionTileSummary): string {
   if (summary.missing > 0) {
     counts.push(`${summary.missing} not in this browser`);
   }
-  const listed = `Lists ${summary.listed} ${summary.listed === 1 ? "tile" : "tiles"}`;
+  const tiles = `${summary.listed} ${summary.listed === 1 ? "tile" : "tiles"}`;
+  const media =
+    summary.media > 0 ? ` and ${describeMediaCount(summary.media)}` : "";
+  const listed = `Lists ${tiles}${media}`;
   if (counts.length === 0) {
     const listedOnly = `${listed}.`;
     return listedOnly;

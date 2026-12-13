@@ -118,6 +118,81 @@ describe("createMemoryBrowserDatabase", function describeMemoryDatabase(): void 
   });
 });
 
+const COVER_ADDRESS = "teselarium-browser:///r1/tiles/cover.png";
+const PNG_BYTES = [137, 80, 78, 71];
+
+function buildCoverChanges(): BrowserDatabaseChanges<TestEntry> {
+  const changes: BrowserDatabaseChanges<TestEntry> = {
+    putFiles: [
+      {
+        address: COVER_ADDRESS,
+        bytes: new Uint8Array(PNG_BYTES).buffer,
+        type: "image/png",
+      },
+    ],
+    putEntries: [],
+    deleteAddresses: [],
+  };
+  return changes;
+}
+
+describe("media files of the memory database", function describeMemoryMedia(): void {
+  it("Image stored next to its tile", async function storesImage(): Promise<void> {
+    const database = createMemoryBrowserDatabase<TestEntry>();
+
+    await database.apply(buildCoverChanges());
+
+    const media = await database.readBlob(COVER_ADDRESS);
+    expect(media?.type).toBe("image/png");
+    expect([...new Uint8Array(media?.bytes ?? new ArrayBuffer(0))]).toEqual(
+      PNG_BYTES,
+    );
+  });
+
+  it("Read as text", async function failsReadingMediaAsText(): Promise<void> {
+    const database = createMemoryBrowserDatabase<TestEntry>();
+    await database.apply(buildCoverChanges());
+
+    await expect(database.readText(COVER_ADDRESS)).rejects.toThrow(
+      `Cannot load file "${COVER_ADDRESS}": it is a media file, not text`,
+    );
+  });
+
+  it("reads no media at a text file or a missing address", async function readsNoMedia(): Promise<void> {
+    const database = createMemoryBrowserDatabase<TestEntry>();
+    await database.apply(buildNobelChanges());
+
+    expect(await database.readBlob(NOBEL_ADDRESS)).toBeNull();
+    expect(await database.readBlob(COVER_ADDRESS)).toBeNull();
+  });
+
+  it("returns copies of its bytes", async function returnsByteCopies(): Promise<void> {
+    const database = createMemoryBrowserDatabase<TestEntry>();
+    await database.apply(buildCoverChanges());
+
+    const media = await database.readBlob(COVER_ADDRESS);
+    structuredClone(media?.bytes, {
+      transfer: [media?.bytes ?? new ArrayBuffer(0)],
+    });
+
+    const mediaAgain = await database.readBlob(COVER_ADDRESS);
+    expect(mediaAgain?.bytes.byteLength).toBe(PNG_BYTES.length);
+  });
+
+  it("deletes a media file", async function deletesMedia(): Promise<void> {
+    const database = createMemoryBrowserDatabase<TestEntry>();
+    await database.apply(buildCoverChanges());
+
+    await database.apply({
+      putFiles: [],
+      putEntries: [],
+      deleteAddresses: [COVER_ADDRESS],
+    });
+
+    expect(await database.readBlob(COVER_ADDRESS)).toBeNull();
+  });
+});
+
 function readEntryAddress(entry: TestEntry): string {
   return entry.address;
 }

@@ -59,6 +59,11 @@ import {
   tellsWebAddresses,
 } from "./pure_cases.ts";
 import {
+  countsStoredMediaLines,
+  showsStoredCover,
+  showsStoredSound,
+} from "./stored_media_cases.ts";
+import {
   headsWithFileName,
   hidesFailedThumbnail,
   laysValuesBesideTheirKeys,
@@ -123,6 +128,9 @@ export default function registerViewerTests(t: ModTestRegistration): void {
   t.test("shows short metadata without a button", keepsShortMetadataInView);
   t.test("cuts a long first list in the view", cutsALongFirstListInView);
   t.test("hides a thumbnail that fails to load", hidesFailedThumbnail);
+  t.test("counts two lines for a stored image", countsStoredMediaLines);
+  t.test("shows a stored cover by its name and thumbnail", showsStoredCover);
+  t.test("shows a stored sound by its name", showsStoredSound);
   t.test("says that a file has no metadata", saysNoMetadata);
   t.test("renders no empty body", rendersNoEmptyBody);
   t.test("says no tile was given without tiles", saysNoTile);

@@ -1,4 +1,4 @@
-import type { ModYamlMapping } from "../../mod_api.d.ts";
+import type { ModTileMedia, ModYamlMapping } from "../../mod_api.d.ts";
 import { isPreviewCollapsed, planMetadataPreview } from "./metadata_lines.ts";
 import type { FieldPreview } from "./metadata_lines.ts";
 import { buildMetadataList } from "./metadata_list.ts";
@@ -124,8 +124,9 @@ function buildToggleButton(): HTMLButtonElement {
 function collapseMetadata(
   list: HTMLElement,
   metadata: ModYamlMapping,
+  media: readonly ModTileMedia[],
 ): HTMLButtonElement | null {
-  const previews = planMetadataPreview(metadata);
+  const previews = planMetadataPreview(metadata, undefined, media);
   if (!isPreviewCollapsed(previews)) {
     return null;
   }
@@ -163,9 +164,13 @@ function buildHeader(button: HTMLButtonElement | null): HTMLElement {
  * collapsed to its line budget with a button next to the heading when it
  * takes more, or a line saying that the file has no metadata. Its label
  * scopes the metadata's layout, so it never reaches the rendered body. Each
- * viewer starts collapsed: the state is not stored.
+ * viewer starts collapsed: the state is not stored. `media` is the tile's
+ * stored media, which the list shows by file name.
  */
-export function buildMetadataSection(metadata: ModYamlMapping): HTMLElement {
+export function buildMetadataSection(
+  metadata: ModYamlMapping,
+  media: readonly ModTileMedia[] = [],
+): HTMLElement {
   const section = document.createElement("section");
   section.setAttribute("aria-label", "Metadata");
   if (Object.keys(metadata).length === 0) {
@@ -174,8 +179,8 @@ export function buildMetadataSection(metadata: ModYamlMapping): HTMLElement {
     section.append(buildHeader(null), noMetadata);
     return section;
   }
-  const list = buildMetadataList(metadata);
+  const list = buildMetadataList(metadata, media);
   list.id = METADATA_LIST_ID;
-  section.append(buildHeader(collapseMetadata(list, metadata)), list);
+  section.append(buildHeader(collapseMetadata(list, metadata, media)), list);
   return section;
 }

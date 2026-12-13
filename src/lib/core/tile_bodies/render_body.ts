@@ -40,6 +40,22 @@ export interface TileBodyScan {
   issues: ModIssue[];
 }
 
+/** What a body must hold for it to have media or players: HTML, an image, or an address. */
+const MEDIA_BODY_MARKERS = ["<", "![", "://"];
+
+/**
+ * Whether a body may hold media or players, so it is worth scanning: it
+ * holds `<`, `![` or `://`. A body without any has neither.
+ */
+export function mayHoldBodyMedia(body: string): boolean {
+  for (const marker of MEDIA_BODY_MARKERS) {
+    if (body.includes(marker)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Renders a tile's body to its HTML, loading the extras the body needs. */
 export type TileBodyRenderer = (tile: Tile) => Promise<string>;
 

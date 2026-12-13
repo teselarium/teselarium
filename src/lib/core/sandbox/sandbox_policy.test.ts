@@ -7,7 +7,12 @@ import {
   BOOK_TYPE_SOURCE,
 } from "../../../test/fixture_mods.ts";
 import type { ModPermission, PermissionCategory } from "../../mod/index.ts";
-import { buildSandboxPolicy, collectContentHosts } from "./index.ts";
+import type { Tile } from "../../tile/index.ts";
+import {
+  buildSandboxPolicy,
+  collectContentHosts,
+  collectTileLinks,
+} from "./index.ts";
 
 const BOOK_LIST_SOURCES = [
   BOOK_LIST_MOD_SOURCE,
@@ -234,5 +239,40 @@ describe("buildSandboxPolicy", function describeBuildSandboxPolicy(): void {
       "base-uri",
       "form-action",
     ]);
+  });
+});
+
+describe("Stored media need no permission", function describeStoredMediaPolicy(): void {
+  it("Content policy", function namesNoStoredSource(): void {
+    const storedTile: Tile = {
+      source: "teselarium-browser:///r1/tiles/a.md",
+      metadata: {
+        cover: "teselarium-browser:///r1/tiles/cover.jpg",
+        theme: "teselarium-browser:///r1/tiles/theme.mp3",
+      },
+      body: "",
+      types: [],
+    };
+    const contentHosts = collectContentHosts([
+      BOOK_LIST_MOD_SOURCE,
+      BOOK_LIST_ENTRYPOINT,
+      "teselarium-browser:///r1/collection.yaml",
+      storedTile.source,
+    ]);
+    const tileLinks = collectTileLinks(
+      [storedTile],
+      contentHosts,
+      [],
+      new Map([
+        [storedTile.source, ["teselarium-browser:///r1/tiles/map.png"]],
+      ]),
+    );
+
+    const policy = buildSandboxPolicy(contentHosts, [], tileLinks.sources);
+
+    expect(policy).not.toContain("teselarium-browser");
+    expect(tileLinks.issues).toEqual([]);
+    expect(policy).toContain("img-src data: blob:");
+    expect(policy).toContain("media-src data: blob:");
   });
 });

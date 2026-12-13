@@ -129,6 +129,7 @@ describe("tile module entry point", function describeEntryPoint(): void {
       "TileTypeError",
       "TileValidationError",
       "buildTileValidator",
+      "isRelativeTilePath",
       "loadTile",
       "loadTileCollection",
       "readTileCollectionIndex",

@@ -35,12 +35,31 @@ export interface ModGrants {
   denied: ModPermission[];
 }
 
+/**
+ * A stored media file a tile refers to: `url`, the frame's `blob:` URL that
+ * shows it, which the tile's metadata and rendered body name in place of the
+ * stored address, `source`, its stored `teselarium-browser:` address, and
+ * `type`, its media type, such as `image/jpeg`. Since mod API `0.4.1`.
+ */
+export interface ModTileMedia {
+  url: string;
+  source: string;
+  type: string;
+}
+
 /** A tile: its source, its frontmatter, its body and the tile types it was validated against. */
 export interface ModTile {
   source: string;
   metadata: ModYamlMapping;
   body: string;
   types: string[];
+  /**
+   * The stored media it refers to, in the order they first appear in its
+   * metadata, then its body; empty for a tile with none, such as a remote
+   * one. Every tile the app gives has it; a tile a test passes to `mount` is
+   * used as given, and may lack it. Since mod API `0.4.1`.
+   */
+  media?: ModTileMedia[];
 }
 
 /** How serious an issue or a finding is. */

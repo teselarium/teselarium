@@ -1,4 +1,6 @@
 import type { BrowserDatabaseChanges } from "../core/storage/index.ts";
+import { listUnreferencedMedia } from "./media_references.ts";
+import type { StoredMediaReferences } from "./media_references.ts";
 import type { UserCatalogEntry } from "./user_catalog_entries.ts";
 
 /**
@@ -34,17 +36,25 @@ export function listTileCollections(
  * The changes that remove a user entry of any kind: its entry and, for a
  * stored one, its file and versions. A collection's tiles are entries of
  * their own, so they stay, and a removed tile stays listed by the
- * collections that list it, which then report it missing.
+ * collections that list it, which then report it missing. A removed stored
+ * tile's media are removed too, unless another stored tile still refers to
+ * them, as `storedMediaReferences` (`readStoredMediaReferences`) says.
  */
 export function planRemoval(
   entry: UserCatalogEntry,
+  storedMediaReferences: StoredMediaReferences = new Map(),
 ): Required<BrowserDatabaseChanges<UserCatalogEntry>> {
+  const remaining = new Map(storedMediaReferences);
+  remaining.delete(entry.address);
   const changes: Required<BrowserDatabaseChanges<UserCatalogEntry>> = {
     putFiles: [],
     putEntries: [],
     putVersions: [],
     deleteVersions: [],
-    deleteAddresses: [entry.address],
+    deleteAddresses: [
+      entry.address,
+      ...listUnreferencedMedia(storedMediaReferences, remaining),
+    ],
   };
   return changes;
 }

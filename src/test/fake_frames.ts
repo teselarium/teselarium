@@ -31,13 +31,16 @@ export function createFakeFrame(): FakeFrame {
   return fakeFrame;
 }
 
-/** The port the engine transferred to the frame with its first message: the mod's side of the channel. */
+/**
+ * The port the engine transferred to the frame with its first message, first
+ * in its transfer list, before any media bytes: the mod's side of the channel.
+ */
 export function readModPort(fakeFrame: FakeFrame): MessagePort {
-  const firstPost = fakeFrame.posted[0];
-  if (firstPost === undefined || firstPost.transfer.length !== 1) {
-    throw new Error("Expected the frame to have received one port");
+  const port = fakeFrame.posted[0]?.transfer[0];
+  if (!(port instanceof MessagePort)) {
+    throw new Error("Expected the frame to have received a port first");
   }
-  return firstPost.transfer[0] as MessagePort;
+  return port;
 }
 
 function resolveWithData(

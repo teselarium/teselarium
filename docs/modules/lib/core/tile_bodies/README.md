@@ -33,7 +33,7 @@ Every other id in the body, and footnote ids, get the same prefix, so a link to 
 
 ### Media and pictures
 
-- The `src` of images, video, audio and sources, each `poster` and each `srcset` candidate are resolved against the tile's `source`. One that is not `http:` or `https:` once resolved is dropped.
+- The `src` of images, video, audio and sources, each `poster` and each `srcset` candidate are resolved against the tile's `source`. One that resolves to a stored file's `teselarium-browser:` address is kept with that address, so the mod's frame can replace it with its own `blob:` URL (see [the sandbox module](../sandbox/README.md#stored-media)): `![Cover](./cover.jpg)` in `teselarium-browser:///r1/tiles/a.md` renders `src="teselarium-browser:///r1/tiles/cover.jpg"`. Any other one that is not `http:` or `https:` once resolved, such as a picked file's `file:` address, is dropped.
 - Images get `loading="lazy"` and `decoding="async"`, and keep the `width` and `height` the body gives.
 - `<video>` and `<audio>` get `controls` and `preload="metadata"`, and lose `autoplay`, whatever the body says.
 - `<picture>` keeps its `<source>` children's `srcset` and `media`, and its `<img>`, so a dark-mode picture follows the frame's color scheme.

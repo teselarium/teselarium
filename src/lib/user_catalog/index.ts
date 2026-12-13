@@ -55,13 +55,28 @@ export {
 export { buildSaveFileName, planSave } from "./mosaic_saves.ts";
 export type { SavePlan, SaveRequest } from "./mosaic_saves.ts";
 export { buildFolderArchive, planExportSync } from "./folder_archive.ts";
-export type { ArchivedEntry, FolderArchive } from "./folder_archive.ts";
+export type {
+  ArchivedEntry,
+  ArchivedMedia,
+  FolderArchive,
+} from "./folder_archive.ts";
 export { diffMosaics } from "./mosaic_changes.ts";
 export type { MosaicChange, MosaicTextField } from "./mosaic_changes.ts";
 export {
   buildCollectionArchive,
+  buildTileArchive,
   readCollectionArchiveName,
 } from "./entry_archives.ts";
 export type { CollectionArchive } from "./entry_archives.ts";
 export { listTileCollections, planRemoval } from "./membership.ts";
+export {
+  listMediaReferences,
+  listTextMediaAddresses,
+  readStoredMediaReferences,
+} from "./media_references.ts";
+export type {
+  MediaReference,
+  StoredMediaReferences,
+} from "./media_references.ts";
+export type { PlannedMedia } from "./media_plans.ts";
 export type { CollectionMembers } from "./membership.ts";

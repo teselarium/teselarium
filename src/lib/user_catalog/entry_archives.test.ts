@@ -2,6 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
   buildCollectionArchive,
+  buildTileArchive,
   readCollectionArchiveName,
 } from "./entry_archives.ts";
 import type { ArchivedEntry } from "./folder_archive.ts";
@@ -44,7 +45,12 @@ function buildStoredEntry(
 }
 
 function archive(entry: UserCatalogEntry, text: string): ArchivedEntry {
-  const archived: ArchivedEntry = { entry, text, currentVersion: SAVE_TIME };
+  const archived: ArchivedEntry = {
+    entry,
+    text,
+    currentVersion: SAVE_TIME,
+    media: [],
+  };
   return archived;
 }
 
@@ -152,5 +158,103 @@ describe("readCollectionArchiveName", function describeArchiveName(): void {
         buildStoredEntry("collection", "r1", null, "poets.yml"),
       ),
     ).toBe("poets.zip");
+  });
+});
+
+const COVER_BYTES = [255, 216, 255, 224];
+
+function withMedia(
+  archived: ArchivedEntry,
+  addresses: string[],
+): ArchivedEntry {
+  const media: ArchivedEntry["media"] = [];
+  for (const address of addresses) {
+    media.push({ address, bytes: new Uint8Array(COVER_BYTES).buffer });
+  }
+  const archivedWithMedia: ArchivedEntry = { ...archived, media };
+  return archivedWithMedia;
+}
+
+function listZipBytes(bytes: Uint8Array): Record<string, number[]> {
+  const files: Record<string, number[]> = {};
+  for (const [path, content] of Object.entries(unzipSync(bytes))) {
+    files[path] = [...content];
+  }
+  return files;
+}
+
+describe("buildTileArchive", function describeTileArchive(): void {
+  it("Tile with a cover exported", function archivesTileWithCover(): void {
+    const tile = withMedia(
+      archive(
+        buildStoredEntry("tile", "r1", "nobel", "tiles/han_kang.md"),
+        'cover: "./covers/han_kang.jpg"',
+      ),
+      ["teselarium-browser:///r1/tiles/covers/han_kang.jpg"],
+    );
+
+    const tileArchive = buildTileArchive(tile);
+
+    expect(tileArchive.name).toBe("han_kang.zip");
+    const files = listZipBytes(tileArchive.bytes);
+    expect(Object.keys(files).sort()).toEqual([
+      "covers/han_kang.jpg",
+      "han_kang.md",
+    ]);
+    expect(files["covers/han_kang.jpg"]).toEqual(COVER_BYTES);
+    expect(
+      tileArchive.changes.putEntries[0].provenance.changedSinceExport,
+    ).toBe(false);
+  });
+
+  it("keeps media outside the tile's folder inside the archive", function widensTileBase(): void {
+    const tile = withMedia(
+      archive(buildStoredEntry("tile", "r1", "nobel", "tiles/a.md"), "# A"),
+      ["teselarium-browser:///r1/covers/a.jpg"],
+    );
+
+    const files = listZipBytes(buildTileArchive(tile).bytes);
+
+    expect(Object.keys(files).sort()).toEqual(["covers/a.jpg", "tiles/a.md"]);
+  });
+});
+
+describe("buildCollectionArchive with media", function describeCollectionMedia(): void {
+  it("Collection with covers exported", function archivesCovers(): void {
+    const collection = archive(
+      buildStoredEntry("collection", "r1", "laureates", "collection.yaml"),
+      COLLECTION_TEXT,
+    );
+    const tileA = withMedia(
+      archive(buildStoredEntry("tile", "r1", "laureates", "tiles/a.md"), "# A"),
+      [
+        "teselarium-browser:///r1/tiles/covers/a.jpg",
+        "teselarium-browser:///r1/tiles/covers/shared.jpg",
+      ],
+    );
+    const tileB = withMedia(
+      archive(buildStoredEntry("tile", "r1", "laureates", "tiles/b.md"), "# B"),
+      [
+        "teselarium-browser:///r1/tiles/covers/shared.jpg",
+        "teselarium-browser:///r2/elsewhere.jpg",
+      ],
+    );
+
+    const collectionArchive = buildCollectionArchive(
+      collection,
+      [
+        "teselarium-browser:///r1/tiles/a.md",
+        "teselarium-browser:///r1/tiles/b.md",
+      ],
+      [tileA, tileB],
+    );
+
+    expect(Object.keys(listZipBytes(collectionArchive.bytes)).sort()).toEqual([
+      "collection.yaml",
+      "tiles/a.md",
+      "tiles/b.md",
+      "tiles/covers/a.jpg",
+      "tiles/covers/shared.jpg",
+    ]);
   });
 });

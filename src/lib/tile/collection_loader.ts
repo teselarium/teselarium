@@ -1,4 +1,8 @@
-import { FileFetchError, MarkdownParseError } from "../files/index.ts";
+import {
+  BROWSER_FILE_PROTOCOL,
+  FileFetchError,
+  MarkdownParseError,
+} from "../files/index.ts";
 import type { FileFetchOptions } from "../files/index.ts";
 import type { CollectionFormat } from "./collection_format.ts";
 import {
@@ -40,15 +44,21 @@ interface TileLoadQueue {
   results: CollectionSlot[];
 }
 
-/** Picked files are only given to the tiles of a collection that is itself local. */
+/**
+ * Picked files are only given to the tiles of a collection that is itself
+ * local, and stored files to the tiles of a collection that is itself
+ * stored, so a collection from a site cannot read the user's files.
+ */
 function buildTileOptions(
   collectionUrl: URL,
   options: FileFetchOptions,
 ): FileFetchOptions {
   const isLocalCollection = collectionUrl.protocol === LOCAL_FILE_PROTOCOL;
+  const isStoredCollection = collectionUrl.protocol === BROWSER_FILE_PROTOCOL;
   const tileOptions: FileFetchOptions = {
     fetch: options.fetch,
     localFiles: isLocalCollection ? options.localFiles : undefined,
+    browserFiles: isStoredCollection ? options.browserFiles : undefined,
   };
   return tileOptions;
 }

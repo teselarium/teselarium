@@ -3,12 +3,20 @@ export const BROWSER_FILE_PROTOCOL = "teselarium-browser:";
 
 const BROWSER_FILES_ORIGIN = `${BROWSER_FILE_PROTOCOL}///`;
 
+/** A stored media file's bytes and media type, such as `image/jpeg`. */
+export interface BrowserMedia {
+  bytes: ArrayBuffer;
+  type: string;
+}
+
 /**
- * Reads the text of stored files. `readText` resolves with `null` when the
- * store does not hold the address.
+ * Reads stored files. `readText` resolves with `null` when the store does
+ * not hold the address, and fails when it holds a media file. `readBlob`
+ * resolves with a stored media file, or `null` when the address holds none.
  */
 export interface BrowserFileReader {
   readText(address: string): Promise<string | null>;
+  readBlob(address: string): Promise<BrowserMedia | null>;
 }
 
 /** Whether `source` is an absolute `teselarium-browser:` address. */

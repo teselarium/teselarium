@@ -1,13 +1,15 @@
 import type { BrowserDatabaseChanges } from "../core/storage/index.ts";
 import {
   buildNoChanges,
+  isUnderRoot,
   syncExportedEntry,
-  zipTexts,
+  zipFiles,
 } from "./folder_archive.ts";
-import type { ArchivedEntry } from "./folder_archive.ts";
+import type { ArchivedEntry, ArchivedMedia } from "./folder_archive.ts";
+import { readExportFileName } from "./user_catalog_entries.ts";
 import type { UserCatalogEntry } from "./user_catalog_entries.ts";
 
-/** The `.zip` of a stored collection, its name, and the changes that make its files unchanged since export. */
+/** The `.zip` of a stored collection or tile, its name, and the changes that make its files unchanged since export. */
 export interface CollectionArchive {
   /** `<name>.zip`, after the collection's folder, or its file's name. */
   name: string;
@@ -79,26 +81,85 @@ function listArchivedTiles(
 }
 
 /**
- * How many segments of the collection's folder the archive's paths start
- * after: the collection's folder, or the folder it shares with a tile that
- * lies outside it, so every path stays inside the archive.
+ * How many segments of the main file's folder the archive's paths start
+ * after: its folder, or the folder it shares with another file that lies
+ * outside it, so every path stays inside the archive.
  */
 function readBaseLength(
-  collection: UserCatalogEntry,
-  tiles: readonly ArchivedEntry[],
+  mainAddress: string,
+  otherAddresses: readonly string[],
 ): number {
-  const collectionFolder = readFolderSegments(collection.address);
-  let baseLength = collectionFolder.length;
-  for (const tile of tiles) {
+  const mainFolder = readFolderSegments(mainAddress);
+  let baseLength = mainFolder.length;
+  for (const address of otherAddresses) {
     baseLength = Math.min(
       baseLength,
-      countSharedSegments(
-        collectionFolder,
-        readFolderSegments(tile.entry.address),
-      ),
+      countSharedSegments(mainFolder, readFolderSegments(address)),
     );
   }
   return baseLength;
+}
+
+/** The stored media of the tiles under `root`, each once. */
+function listRootMedia(
+  tiles: readonly ArchivedEntry[],
+  root: string | null,
+): ArchivedMedia[] {
+  const media: ArchivedMedia[] = [];
+  const addresses = new Set<string>();
+  for (const tile of tiles) {
+    for (const file of tile.media) {
+      if (isUnderRoot(file.address, root) && !addresses.has(file.address)) {
+        addresses.add(file.address);
+        media.push(file);
+      }
+    }
+  }
+  return media;
+}
+
+function listArchivedAddresses(
+  entries: readonly ArchivedEntry[],
+  media: readonly ArchivedMedia[],
+): string[] {
+  const addresses: string[] = [];
+  for (const archived of entries) {
+    addresses.push(archived.entry.address);
+  }
+  for (const file of media) {
+    addresses.push(file.address);
+  }
+  return addresses;
+}
+
+/**
+ * The files of an archive at their paths from the main file's folder: the
+ * entries' stored texts and the media's bytes. The changes sync each entry
+ * with its current version.
+ */
+function buildArchiveFiles(
+  entries: readonly ArchivedEntry[],
+  media: readonly ArchivedMedia[],
+  changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>,
+): Map<string, string | ArrayBuffer> {
+  const baseLength = readBaseLength(
+    entries[0].entry.address,
+    listArchivedAddresses(entries, media),
+  );
+  const files = new Map<string, string | ArrayBuffer>();
+  for (const archived of entries) {
+    files.set(
+      buildArchivePath(archived.entry.address, baseLength),
+      archived.text,
+    );
+    changes.putEntries.push(
+      syncExportedEntry(archived.entry, archived.currentVersion),
+    );
+  }
+  for (const file of media) {
+    files.set(buildArchivePath(file.address, baseLength), file.bytes);
+  }
+  return files;
 }
 
 function removeYamlExtension(fileName: string): string {
@@ -133,7 +194,8 @@ export function readCollectionArchiveName(
 /**
  * The `.zip` of a stored collection: its file, and each tile it lists that
  * is stored at its root, at their paths from the collection's folder, with
- * their stored texts. `tileAddresses` are the tiles the collection lists,
+ * their stored texts, and the stored media those tiles refer to at their
+ * root, with their bytes. `tileAddresses` are the tiles the collection lists,
  * resolved against its address. Tiles it lists by `url`, or stored at
  * another root, are not in the `.zip`, and the collection file still lists
  * them as written. The changes sync each archived file with its current
@@ -145,21 +207,46 @@ export function buildCollectionArchive(
   storedTiles: readonly ArchivedEntry[],
 ): CollectionArchive {
   const tiles = listArchivedTiles(collection.entry, tileAddresses, storedTiles);
-  const baseLength = readBaseLength(collection.entry, tiles);
-  const texts = new Map<string, string>();
   const changes = buildNoChanges();
-  for (const archived of [collection, ...tiles]) {
-    texts.set(
-      buildArchivePath(archived.entry.address, baseLength),
-      archived.text,
-    );
-    changes.putEntries.push(
-      syncExportedEntry(archived.entry, archived.currentVersion),
-    );
-  }
+  const files = buildArchiveFiles(
+    [collection, ...tiles],
+    listRootMedia(tiles, collection.entry.root),
+    changes,
+  );
   const archive: CollectionArchive = {
     name: readCollectionArchiveName(collection.entry),
-    bytes: zipTexts(texts),
+    bytes: zipFiles(files),
+    changes,
+  };
+  return archive;
+}
+
+/** `han_kang.zip` for a tile exported from `tiles/han_kang.md`. */
+function readTileArchiveName(tile: UserCatalogEntry): string {
+  const fileName = readExportFileName(tile);
+  const name = fileName.toLowerCase().endsWith(".md")
+    ? fileName.slice(0, -".md".length)
+    : fileName;
+  const archiveName = `${name}.zip`;
+  return archiveName;
+}
+
+/**
+ * The `.zip` of a stored tile that refers to stored media: the tile and its
+ * media at their root, at their paths relative to the tile's folder, or to
+ * the folder it shares with media outside it. The changes sync the tile with
+ * its current version.
+ */
+export function buildTileArchive(tile: ArchivedEntry): CollectionArchive {
+  const changes = buildNoChanges();
+  const files = buildArchiveFiles(
+    [tile],
+    listRootMedia([tile], tile.entry.root),
+    changes,
+  );
+  const archive: CollectionArchive = {
+    name: readTileArchiveName(tile.entry),
+    bytes: zipFiles(files),
     changes,
   };
   return archive;

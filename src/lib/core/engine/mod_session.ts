@@ -1,10 +1,11 @@
 import { createDraftLoadCache } from "./draft_load_cache.ts";
 import type { ModIssue, ModLoadOptions } from "../../mod/index.ts";
-import type { Tile, TileIssue } from "../../tile/index.ts";
+import type { TileIssue } from "../../tile/index.ts";
 import {
   describeBlockedDialog,
   describeBlockedRequest,
   openSandboxChannel,
+  postWithFrameMedia,
   readBlockedDialog,
   readBlockedRequest,
   readMountFailure,
@@ -16,6 +17,7 @@ import {
   SANDBOX_MOUNTED_METHOD,
 } from "../sandbox/index.ts";
 import type {
+  FrameMedia,
   SandboxConnectParams,
   SandboxTestParams,
   SandboxTestReport,
@@ -68,6 +70,7 @@ import type {
   UserNotification,
 } from "./mod_methods.ts";
 import type { TileBodies } from "./mod_tile_bodies.ts";
+import type { ModTile } from "./tile_media.ts";
 import { MODS_METHODS } from "./mods_methods.ts";
 import { PLAYERS_METHODS } from "./players_methods.ts";
 import { buildLaunchSlot, STORAGE_METHODS } from "./storage_methods.ts";
@@ -412,6 +415,9 @@ function buildConnectParams(
     code: launch.mod.code,
     context: buildMountContext(launch.context, options.theme, options.layout),
   };
+  if (launch.media.length > 0) {
+    connectParams.media = launch.media;
+  }
   if (options.test !== undefined) {
     connectParams.test = options.test;
   }
@@ -420,8 +426,9 @@ function buildConnectParams(
 
 /**
  * Opens the private channel to a mod's frame, sends it the mod's code and
- * its mount context with the session's theme and layout (and, in a check's test frames,
- * the test params), and answers the mod's requests until the session is stopped.
+ * its mount context with the session's theme and layout, the stored media
+ * its tiles refer to (and, in a check's test frames, the test params), and
+ * answers the mod's requests until the session is stopped.
  */
 export function connectModSession(
   frameTarget: Pick<Window, "postMessage">,
@@ -467,20 +474,26 @@ export function connectModSession(
 }
 
 /**
- * Pushes `tiles.changed` with the reloaded tiles and their issues, and
- * replaces the session's tile bodies with theirs, so `tiles.renderBody` and
- * `players.open` follow the reloaded tiles.
+ * Pushes `tiles.changed` with the reloaded tiles and their issues, and the
+ * stored media they refer to in the same message, whose bytes are
+ * transferred, and replaces the session's tile bodies with theirs, so
+ * `tiles.renderBody` and `players.open` follow the reloaded tiles.
  */
 export function pushTilesChanged(
   session: ModSession,
-  tiles: Tile[],
+  tiles: ModTile[],
   issues: TileIssue[],
   tileBodies: TileBodies,
+  media: readonly FrameMedia[] = [],
 ): void {
   session.methodContext.tileBodies = tileBodies;
-  sendToMod(
-    session,
+  if (session.stopped) {
+    return;
+  }
+  postWithFrameMedia(
+    session.port,
     buildNotification(TILES_CHANGED_METHOD, { tiles, issues }),
+    media,
   );
 }
 

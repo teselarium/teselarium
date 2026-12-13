@@ -18,10 +18,18 @@ export interface SeededEntry {
   syncedAt: string | null;
 }
 
+/** A stored media file as the seed writes it: its media type and its bytes. */
+export interface SeededMedia {
+  type: string;
+  bytes: number[];
+}
+
 export interface UserCatalogSeed {
   entries: SeededEntry[];
   /** The stored files' texts, by address. */
   files: Record<string, string>;
+  /** The stored media files, by address. None by default. */
+  media?: Record<string, SeededMedia>;
   /** The database version to write, 3 by default. Version 2 entries have no kind. */
   databaseVersion?: 2 | 3;
 }
@@ -89,6 +97,13 @@ function writeSeed(seed: UserCatalogSeed): Promise<void> {
     );
     for (const [address, text] of Object.entries(seed.files)) {
       transaction.objectStore("files").put({ address, text });
+    }
+    for (const [address, media] of Object.entries(seed.media ?? {})) {
+      transaction.objectStore("files").put({
+        address,
+        bytes: new Uint8Array(media.bytes).buffer,
+        type: media.type,
+      });
     }
     for (const entry of seed.entries) {
       const text = seed.files[entry.address];

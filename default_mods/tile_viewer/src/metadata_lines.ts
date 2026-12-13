@@ -1,12 +1,17 @@
 // Pure: the metadata in, how much of it the collapsed view shows out. Lines
 // are counted from the values, not measured, so the collapsed view keeps
-// whole values: 1 line for a scalar, 2 for an image address, whose thumbnail
-// is two lines high, the sum of the items of a list or the values of a
+// whole values: 1 line for a scalar, 2 for an image address or a stored
+// image of the tile's `media`, whose thumbnail is two lines high, the sum of the items of a list or the values of a
 // mapping, and 1 for an empty list or mapping. A long text that wraps takes
 // more lines than it counts.
 
-import type { ModYamlMapping, ModYamlValue } from "../../mod_api.d.ts";
+import type {
+  ModTileMedia,
+  ModYamlMapping,
+  ModYamlValue,
+} from "../../mod_api.d.ts";
 import { isImageAddress } from "./metadata_addresses.ts";
+import { isStoredImageValue } from "./stored_media.ts";
 
 /** How many lines the collapsed metadata shows, the `and <n> more` lines included. */
 export const METADATA_LINE_BUDGET = 6;
@@ -28,34 +33,49 @@ const WHOLE_FIELD: FieldPreview = Object.freeze({ kind: "whole" });
 
 const HIDDEN_FIELD: FieldPreview = Object.freeze({ kind: "hidden" });
 
-function sumValueLines(values: ModYamlValue[]): number {
+function sumValueLines(
+  values: ModYamlValue[],
+  media: readonly ModTileMedia[],
+): number {
   let lines = 0;
   for (const value of values) {
-    lines += countValueLines(value);
+    lines += countValueLines(value, media);
   }
   return Math.max(lines, 1);
 }
 
-/** The lines a value takes in the metadata's value column. */
-export function countValueLines(value: ModYamlValue): number {
+/** Whether a string shows a thumbnail: an image address, or a stored image of the tile. */
+function hasThumbnail(value: string, media: readonly ModTileMedia[]): boolean {
+  return isImageAddress(value) || isStoredImageValue(media, value);
+}
+
+/** The lines a value takes in the metadata's value column, with the tile's stored `media`. */
+export function countValueLines(
+  value: ModYamlValue,
+  media: readonly ModTileMedia[] = [],
+): number {
   if (Array.isArray(value)) {
-    return sumValueLines(value);
+    return sumValueLines(value, media);
   }
   if (value !== null && typeof value === "object") {
-    return sumValueLines(Object.values(value));
+    return sumValueLines(Object.values(value), media);
   }
-  if (typeof value === "string" && isImageAddress(value)) {
+  if (typeof value === "string" && hasThumbnail(value, media)) {
     return IMAGE_LINES;
   }
   return 1;
 }
 
 /** How many of a list's first items fit in `lines`. */
-function countFittingItems(items: ModYamlValue[], lines: number): number {
+function countFittingItems(
+  items: ModYamlValue[],
+  lines: number,
+  media: readonly ModTileMedia[],
+): number {
   let used = 0;
   let count = 0;
   for (const item of items) {
-    used += countValueLines(item);
+    used += countValueLines(item, media);
     if (used > lines) {
       break;
     }
@@ -73,11 +93,12 @@ function previewOverflowingField(
   value: ModYamlValue,
   remaining: number,
   isFirst: boolean,
+  media: readonly ModTileMedia[],
 ): FieldPreview {
   if (!Array.isArray(value)) {
     return isFirst ? WHOLE_FIELD : HIDDEN_FIELD;
   }
-  const fittingItems = countFittingItems(value, remaining - 1);
+  const fittingItems = countFittingItems(value, remaining - 1, media);
   const shownItems = isFirst ? Math.max(fittingItems, 1) : fittingItems;
   if (shownItems === 0) {
     return HIDDEN_FIELD;
@@ -93,17 +114,19 @@ function previewOverflowingField(
 /**
  * The collapsed preview of each field, in frontmatter order: the fields show
  * whole while they fit in `budget` lines, the first that does not fit is cut
- * or hidden, and every field after it is hidden.
+ * or hidden, and every field after it is hidden. `media` is the tile's
+ * stored media, whose images take two lines too.
  */
 export function planMetadataPreview(
   metadata: ModYamlMapping,
   budget: number = METADATA_LINE_BUDGET,
+  media: readonly ModTileMedia[] = [],
 ): FieldPreview[] {
   const previews: FieldPreview[] = [];
   let remaining = budget;
   let hasOverflowed = false;
   for (const value of Object.values(metadata)) {
-    const lines = countValueLines(value);
+    const lines = countValueLines(value, media);
     if (hasOverflowed) {
       previews.push(HIDDEN_FIELD);
     } else if (lines <= remaining) {
@@ -111,7 +134,7 @@ export function planMetadataPreview(
       remaining -= lines;
     } else {
       previews.push(
-        previewOverflowingField(value, remaining, previews.length === 0),
+        previewOverflowingField(value, remaining, previews.length === 0, media),
       );
       hasOverflowed = true;
     }

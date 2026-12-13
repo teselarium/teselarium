@@ -1105,6 +1105,7 @@ async function readReloadedIssues(
         modTiles.tiles,
         modTiles.issues,
         tileBodies,
+        modTiles.media,
       );
     }
     const reloadedIssues: ReloadedIssues = {

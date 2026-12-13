@@ -1,4 +1,5 @@
 import type { Element, Root } from "hast";
+import { isBrowserFileAddress } from "../../files/index.ts";
 import {
   isWebUrl,
   readTextProperty,
@@ -10,13 +11,23 @@ interface FinishingPassState {
   mediaUrls: Set<string>;
 }
 
-/** A media address resolved against the tile and collected, or `null` when it is not `http:` or `https:`. */
+/**
+ * Whether a resolved media address is kept: an `http:` or `https:` one, or a
+ * stored file's `teselarium-browser:` one, which the mod's frame replaces
+ * with its own `blob:` URL (see the sandbox module's stored media).
+ */
+function isKeptMediaUrl(url: URL): boolean {
+  const isKept = isWebUrl(url) || isBrowserFileAddress(url.href);
+  return isKept;
+}
+
+/** A media address resolved against the tile and collected, or `null` when it is not kept. */
 function finishMediaAddress(
   address: string,
   state: FinishingPassState,
 ): string | null {
   const url = resolveBodyAddress(address, state.tileSource);
-  if (url === null || !isWebUrl(url)) {
+  if (url === null || !isKeptMediaUrl(url)) {
     return null;
   }
   state.mediaUrls.add(url.href);
@@ -184,8 +195,8 @@ function finishElementsIn(
  * `srcset` candidate and `href` against the tile; marks links to `#…` with
  * `data-tes-fragment` and `http:`/`https:` links with `data-tes-link`; loads
  * images lazily; forces `controls` and `preload="metadata"` on video and
- * audio, without `autoplay`. Media addresses that are not `http:` or
- * `https:` once resolved are dropped. Changes the tree in place, and returns
+ * audio, without `autoplay`. Media addresses that are not `http:`,
+ * `https:` or `teselarium-browser:` once resolved are dropped. Changes the tree in place, and returns
  * the media addresses in document order, without duplicates.
  */
 export function finishBody(tree: Root, tileSource: string): string[] {

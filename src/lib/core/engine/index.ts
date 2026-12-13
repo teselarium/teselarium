@@ -66,6 +66,7 @@ export type {
 export { inspectMod } from "./mod_inspection.ts";
 export type { ModInspection } from "./mod_inspection.ts";
 export {
+  attachTileMedia,
   buildModLaunch,
   buildModTestDocument,
   expandMosaicRequest,
@@ -115,6 +116,8 @@ export type {
   UserNotificationLevel,
 } from "./mod_methods.ts";
 export { buildTileBodies, collectModTileLinks } from "./mod_tile_bodies.ts";
+export { deliverTileMedia, listTilesWithNoMedia } from "./tile_media.ts";
+export type { ModTile, TileMedia, TileMediaDelivery } from "./tile_media.ts";
 export type { TileBodies } from "./mod_tile_bodies.ts";
 export {
   CATALOG_CHANGED_METHOD,
