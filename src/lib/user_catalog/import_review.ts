@@ -4,6 +4,7 @@ import {
   isBrowserFileAddress,
   isYamlMapping,
   parseYaml,
+  resolveLocation,
 } from "../files/index.ts";
 import type {
   BrowserFileReader,
@@ -20,24 +21,37 @@ import type {
 import { resolveModReference } from "../mod/index.ts";
 import type { LoadedMosaic } from "../mosaic/index.ts";
 import { resolveCollectionReference } from "../tile/index.ts";
+import type { Tile, TileCollectionIndex } from "../tile/index.ts";
+import { isImportableFileName, readFileKind } from "./file_kinds.ts";
+import {
+  assignModFiles,
+  buildLocalAddress,
+  walkReferences,
+} from "./reference_walk.ts";
+import type { ModFiles, ReferenceWalk, WalkedFile } from "./reference_walk.ts";
 import { findStoredEntry } from "./user_catalog_entries.ts";
-import type { UserCatalogEntry } from "./user_catalog_entries.ts";
+import type {
+  UserCatalogEntry,
+  UserCatalogKind,
+} from "./user_catalog_entries.ts";
 import { buildVersion, pruneVersions, readSyncedText } from "./versions.ts";
 
-/** The largest mosaic file the review reads, in bytes: 1 MB. */
+/** The largest file the review reads, in bytes: 1 MB. */
 export const MAX_MOSAIC_BYTES = 1024 * 1024;
 
 const LOCAL_FILES_ROOT = "file:///";
 
-const MOSAIC_FILE_EXTENSIONS = [".yaml", ".yml"];
+/** What a row of the review is: an entry kind, or a mod file, which is recognized but not imported. */
+export type ImportRowKind = UserCatalogKind | "mod";
 
 /**
- * The status of a row of the review: a picked mosaic file that is `new`, or
+ * The status of a row of the review: a picked file that is `new`, or
  * against its entry `changed` (only the file changed since the text it was
  * last synced with), `unchanged`, `changed-here` (only the stored text
- * changed) or a `conflict` (both changed, differently); a picked file that
- * is `invalid` (not a mosaic); or an entry of the picked folder that is
- * `missing` from it.
+ * changed) or a `conflict` (both changed, differently); a picked file its
+ * kind's loader refused, `invalid` (not a mosaic), `not-collection` or
+ * `not-tile`; a mod file, `not-importable`; or an entry of the picked
+ * folder that is `missing` from it.
  */
 export type ImportStatus =
   | "new"
@@ -46,6 +60,9 @@ export type ImportStatus =
   | "changed-here"
   | "conflict"
   | "invalid"
+  | "not-collection"
+  | "not-tile"
+  | "not-importable"
   | "missing";
 
 /**
@@ -54,18 +71,29 @@ export type ImportStatus =
  */
 export type ConflictChoice = "keep-mine" | "take-file" | "keep-both";
 
+/** What a collection row says of its tiles. */
+export interface CollectionTileSummary {
+  /** How many tiles the collection lists, picked or not. */
+  listed: number;
+  /** How many of its relative tiles are neither picked nor stored. */
+  missing: number;
+  /** How many of its picked tiles have each status. */
+  statuses: Partial<Record<ImportStatus, number>>;
+}
+
 /** A row of the review. */
 export interface ImportReviewRow {
+  kind: ImportRowKind;
   /** The file's path inside the picked folder, its file name, or the entry's path. */
   path: string;
   status: ImportStatus;
-  /** The mosaic's title, or `null` when it is not a mosaic. */
+  /** The mosaic's, collection's or tile's title, or `null` when it has none or failed to load. */
   title: string | null;
-  /** Why the file is not a mosaic, or `null`. */
+  /** Why its kind's loader refused the file, or `null`. */
   error: string | null;
   /** The relative references that will not open, one message each. */
   warnings: string[];
-  /** The stored file's address: the entry's, or the one a new file gets. */
+  /** The stored file's address: the entry's, or the one a new file gets. It keys the row's checkbox and choice. */
   address: string;
   root: string;
   /** The picked text, or `null` for a file that was not read and for a missing entry. */
@@ -78,6 +106,15 @@ export interface ImportReviewRow {
   keepBothRoot: string | null;
   /** Whether applying an update replaces changes made here since export, which stay in the history. */
   replacesLocalChanges: boolean;
+  /**
+   * For a collection, the rows of the picked tiles it lists, in its order.
+   * A tile two collections list is the same row in both. Otherwise empty.
+   */
+  tiles: ImportReviewRow[];
+  /** For a collection that loaded, what it says of its tiles, otherwise `null`. */
+  tileSummary: CollectionTileSummary | null;
+  /** For a mod file, how many other picked files its folder holds, otherwise 0. */
+  modFileCount: number;
 }
 
 /** What an import or an update would change, before the user applies it. */
@@ -85,7 +122,7 @@ export interface ImportReview {
   /** The picked folder's name, or `null` for single files. */
   folder: string | null;
   rows: ImportReviewRow[];
-  /** How many picked files are not `.yaml` or `.yml`, and were not read. */
+  /** How many picked files are not `.yaml`, `.yml` or `.md`, nor in a mod's folder, and were not read. */
   ignoredCount: number;
 }
 
@@ -93,6 +130,12 @@ export interface ImportReview {
 export interface StoredVersionReader {
   readVersions(address: string): Promise<StoredVersion[]>;
 }
+
+/** Loads a picked file through its `file:///` address with a real loader. */
+type PickedFileLoader<Loaded> = (
+  address: string,
+  localFiles: LocalFiles,
+) => Promise<Loaded>;
 
 /** What a review reads besides the picked files. */
 export interface ReviewSources {
@@ -102,11 +145,12 @@ export interface ReviewSources {
   storedFiles: BrowserFileReader;
   /** The stored versions, to tell what changed since the text an entry was last synced with. */
   storedVersions: StoredVersionReader;
-  /** Loads a picked file through its `file:///` address, with the real mosaic loader. */
-  readMosaic: (
-    address: string,
-    localFiles: LocalFiles,
-  ) => Promise<LoadedMosaic>;
+  /** The real mosaic loader. */
+  readMosaic: PickedFileLoader<LoadedMosaic>;
+  /** The real collection index reader, which loads no tile. */
+  readCollection: PickedFileLoader<TileCollectionIndex>;
+  /** The real tile loader. */
+  readTile: PickedFileLoader<Tile>;
   /** Makes a new root. Defaults to `crypto.randomUUID()`. */
   createRoot?: () => string;
 }
@@ -117,25 +161,34 @@ interface RowTarget {
   entry: UserCatalogEntry | null;
 }
 
-/** A picked mosaic file, read and loaded, before it is compared with its entry. */
+/** A picked file of the review: its path, its kind and its content. */
+interface PlannedFile {
+  path: string;
+  kind: ImportRowKind;
+  content: Blob;
+}
+
+/** A picked file read and loaded by its kind's loader, before it is compared with its entry. */
 interface ReadPickedFile {
   title: string | null;
   error: string | null;
   text: string | null;
+  /** The resolved addresses it references: a mosaic's collection, or a collection's tiles. */
+  references: string[];
   mosaic: LoadedMosaic | null;
 }
 
-function createRandomRoot(): string {
-  return crypto.randomUUID();
+/** What a loader gives the review: a title and the references it resolved. */
+interface LoadedFile {
+  title: string | null;
+  references: string[];
+  mosaic: LoadedMosaic | null;
 }
 
-function isMosaicFileName(path: string): boolean {
-  for (const extension of MOSAIC_FILE_EXTENSIONS) {
-    if (path.toLowerCase().endsWith(extension)) {
-      return true;
-    }
-  }
-  return false;
+const TOO_LARGE_ERROR = "larger than 1 MB";
+
+function createRandomRoot(): string {
+  return crypto.randomUUID();
 }
 
 function trimLeadingSlashes(path: string): string {
@@ -153,75 +206,157 @@ function describeReadError(error: unknown): string {
   return String(error);
 }
 
-function buildLocalAddress(path: string): string {
-  const localAddress = new URL(path, LOCAL_FILES_ROOT).href;
-  return localAddress;
+async function loadMosaicFile(
+  address: string,
+  localFiles: LocalFiles,
+  sources: ReviewSources,
+): Promise<LoadedFile> {
+  const mosaic = await sources.readMosaic(address, localFiles);
+  const references: string[] = [];
+  if (mosaic.collection !== null) {
+    references.push(mosaic.collection);
+  }
+  const loaded: LoadedFile = { title: mosaic.title, references, mosaic };
+  return loaded;
+}
+
+async function loadCollectionFile(
+  address: string,
+  localFiles: LocalFiles,
+  sources: ReviewSources,
+): Promise<LoadedFile> {
+  const collectionIndex = await sources.readCollection(address, localFiles);
+  const loaded: LoadedFile = {
+    title: collectionIndex.title,
+    references: [...collectionIndex.tiles],
+    mosaic: null,
+  };
+  return loaded;
+}
+
+async function loadTileFile(
+  address: string,
+  localFiles: LocalFiles,
+  sources: ReviewSources,
+): Promise<LoadedFile> {
+  const tile = await sources.readTile(address, localFiles);
+  const title = tile.metadata.title;
+  const loaded: LoadedFile = {
+    title: typeof title === "string" && title !== "" ? title : null,
+    references: [],
+    mosaic: null,
+  };
+  return loaded;
+}
+
+/** Loads a picked file with its kind's loader. A mod file is not loaded. */
+function loadFileOfKind(
+  kind: ImportRowKind,
+  address: string,
+  localFiles: LocalFiles,
+  sources: ReviewSources,
+): Promise<LoadedFile> {
+  if (kind === "collection") {
+    return loadCollectionFile(address, localFiles, sources);
+  }
+  if (kind === "tile") {
+    return loadTileFile(address, localFiles, sources);
+  }
+  return loadMosaicFile(address, localFiles, sources);
 }
 
 async function readPickedFile(
-  path: string,
-  content: Blob,
+  file: PlannedFile,
   localFiles: LocalFiles,
   sources: ReviewSources,
 ): Promise<ReadPickedFile> {
-  if (content.size > MAX_MOSAIC_BYTES) {
+  if (file.content.size > MAX_MOSAIC_BYTES) {
     const tooLarge: ReadPickedFile = {
       title: null,
-      error: "larger than 1 MB",
+      error: TOO_LARGE_ERROR,
       text: null,
+      references: [],
       mosaic: null,
     };
     return tooLarge;
   }
-  const text = await content.text();
-  try {
-    const mosaic = await sources.readMosaic(
-      buildLocalAddress(path),
-      localFiles,
-    );
-    const loaded: ReadPickedFile = {
-      title: mosaic.title,
+  const text = await file.content.text();
+  if (file.kind === "mod") {
+    const modFile: ReadPickedFile = {
+      title: null,
       error: null,
       text,
-      mosaic,
+      references: [],
+      mosaic: null,
     };
-    return loaded;
+    return modFile;
+  }
+  try {
+    const loaded = await loadFileOfKind(
+      file.kind,
+      buildLocalAddress(file.path),
+      localFiles,
+      sources,
+    );
+    const read: ReadPickedFile = { ...loaded, error: null, text };
+    return read;
   } catch (error) {
     const invalid: ReadPickedFile = {
       title: null,
       error: describeReadError(error),
       text,
+      references: [],
       mosaic: null,
     };
     return invalid;
   }
 }
 
-/** The `mosaic` mapping of a text the loader already accepted. */
-function readMosaicMapping(text: string, localAddress: string): YamlMapping {
+/** The mapping under `key` of a text the loader already accepted. */
+function readKindMapping(
+  text: string,
+  localAddress: string,
+  key: "mosaic" | "collection",
+): YamlMapping {
   const parsedYaml = parseYaml({ source: localAddress, content: text });
-  const mosaic = parsedYaml.content.mosaic;
-  if (!isYamlMapping(mosaic)) {
+  const mapping = parsedYaml.content[key];
+  if (!isYamlMapping(mapping)) {
     const emptyMapping: YamlMapping = {};
     return emptyMapping;
   }
-  return mosaic;
+  return mapping;
 }
 
-function describeMissingReference(reference: string): string {
-  const warning = `"${reference}" is not in this browser, so the mosaic will not open until it is`;
+/** What a reference that will not open breaks, by the kind of the file that holds it. */
+const MISSING_REFERENCE_CONSEQUENCES: Record<"mosaic" | "collection", string> =
+  {
+    mosaic: "so the mosaic will not open until it is",
+    collection: "so the collection will report it missing until it is",
+  };
+
+function describeMissingReference(
+  reference: string,
+  kind: "mosaic" | "collection",
+): string {
+  const warning = `"${reference}" is not in this browser, ${MISSING_REFERENCE_CONSEQUENCES[kind]}`;
   return warning;
 }
 
-function resolveStoredReference(
-  fieldName: "mod" | "collection",
+/** The field a relative reference is written in: a mosaic's `mod` or `collection`, or a collection's tile `path`. */
+type ReferenceField = "mod" | "collection" | "path";
+
+function resolveFieldReference(
+  fieldName: ReferenceField,
   reference: string,
   address: string,
 ): string {
   if (fieldName === "mod") {
     return resolveModReference(reference, { baseUrl: address });
   }
-  return resolveCollectionReference(reference, address);
+  if (fieldName === "collection") {
+    return resolveCollectionReference(reference, address);
+  }
+  return resolveLocation(reference, address).href;
 }
 
 /**
@@ -229,7 +364,7 @@ function resolveStoredReference(
  * browser address that is not stored, and the picked files do not hold it.
  */
 function isMissingReference(
-  fieldName: "mod" | "collection",
+  fieldName: ReferenceField,
   reference: string,
   resolvedLocal: string,
   address: string,
@@ -242,7 +377,7 @@ function isMissingReference(
   ) {
     return false;
   }
-  const resolvedStored = resolveStoredReference(fieldName, reference, address);
+  const resolvedStored = resolveFieldReference(fieldName, reference, address);
   if (!isBrowserFileAddress(resolvedStored)) {
     return false;
   }
@@ -250,7 +385,80 @@ function isMissingReference(
   return isMissing;
 }
 
+/** A relative reference as written, with its field and its `file:///` resolution. */
+interface WrittenReference {
+  fieldName: ReferenceField;
+  reference: string;
+  resolvedLocal: string;
+}
+
+function listMosaicReferences(
+  picked: ReadPickedFile,
+  localAddress: string,
+): WrittenReference[] {
+  const references: WrittenReference[] = [];
+  if (picked.mosaic === null || picked.text === null) {
+    return references;
+  }
+  const mapping = readKindMapping(picked.text, localAddress, "mosaic");
+  const resolved: ["mod" | "collection", string | null][] = [
+    ["mod", picked.mosaic.mod],
+    ["collection", picked.mosaic.collection],
+  ];
+  for (const [fieldName, resolvedLocal] of resolved) {
+    const reference = mapping[fieldName];
+    if (resolvedLocal !== null && typeof reference === "string") {
+      references.push({ fieldName, reference, resolvedLocal });
+    }
+  }
+  return references;
+}
+
+/** A collection's tile `path`s as written, resolved against its `file:///` address. */
+function listCollectionReferences(
+  picked: ReadPickedFile,
+  localAddress: string,
+): WrittenReference[] {
+  const references: WrittenReference[] = [];
+  if (picked.error !== null || picked.text === null) {
+    return references;
+  }
+  const mapping = readKindMapping(picked.text, localAddress, "collection");
+  const tiles = Array.isArray(mapping.tiles) ? mapping.tiles : [];
+  for (const tile of tiles) {
+    const reference = isYamlMapping(tile) ? tile.path : undefined;
+    if (
+      typeof reference === "string" &&
+      URL.canParse(reference, localAddress)
+    ) {
+      references.push({
+        fieldName: "path",
+        reference,
+        resolvedLocal: new URL(reference, localAddress).href,
+      });
+    }
+  }
+  return references;
+}
+
+function listWrittenReferences(
+  kind: ImportRowKind,
+  picked: ReadPickedFile,
+  path: string,
+): WrittenReference[] {
+  const localAddress = buildLocalAddress(path);
+  if (kind === "mosaic") {
+    return listMosaicReferences(picked, localAddress);
+  }
+  if (kind === "collection") {
+    return listCollectionReferences(picked, localAddress);
+  }
+  const none: WrittenReference[] = [];
+  return none;
+}
+
 function listReferenceWarnings(
+  kind: ImportRowKind,
   picked: ReadPickedFile,
   path: string,
   address: string,
@@ -258,29 +466,21 @@ function listReferenceWarnings(
   entries: readonly UserCatalogEntry[],
 ): string[] {
   const warnings: string[] = [];
-  if (picked.mosaic === null || picked.text === null) {
+  if (kind !== "mosaic" && kind !== "collection") {
     return warnings;
   }
-  const mapping = readMosaicMapping(picked.text, buildLocalAddress(path));
-  const references: ["mod" | "collection", string | null][] = [
-    ["mod", picked.mosaic.mod],
-    ["collection", picked.mosaic.collection],
-  ];
-  for (const [fieldName, resolvedLocal] of references) {
-    const reference = mapping[fieldName];
-    if (
-      resolvedLocal !== null &&
-      typeof reference === "string" &&
-      isMissingReference(
-        fieldName,
-        reference,
-        resolvedLocal,
-        address,
-        localFiles,
-        entries,
-      )
-    ) {
-      warnings.push(describeMissingReference(reference));
+  for (const written of listWrittenReferences(kind, picked, path)) {
+    const isMissing = isMissingReference(
+      written.fieldName,
+      written.reference,
+      written.resolvedLocal,
+      address,
+      localFiles,
+      entries,
+    );
+    const warning = describeMissingReference(written.reference, kind);
+    if (isMissing && !warnings.includes(warning)) {
+      warnings.push(warning);
     }
   }
   return warnings;
@@ -329,13 +529,22 @@ async function readEntryHistory(
   return history;
 }
 
+/** The status of a file its kind's loader refused. */
+const REFUSED_STATUSES: Record<ImportRowKind, ImportStatus> = {
+  mosaic: "invalid",
+  collection: "not-collection",
+  tile: "not-tile",
+  mod: "not-importable",
+};
+
 function readPickedStatus(
+  kind: ImportRowKind,
   picked: ReadPickedFile,
   entry: UserCatalogEntry | null,
   history: EntryHistory,
 ): ImportStatus {
-  if (picked.error !== null || picked.text === null) {
-    return "invalid";
+  if (kind === "mod" || picked.error !== null || picked.text === null) {
+    return REFUSED_STATUSES[kind];
   }
   if (entry === null) {
     return "new";
@@ -358,26 +567,27 @@ function listVersionKeys(
 }
 
 async function buildPickedRow(
-  path: string,
-  content: Blob,
+  file: PlannedFile,
   target: RowTarget,
   localFiles: LocalFiles,
   sources: ReviewSources,
 ): Promise<ImportReviewRow> {
-  const picked = await readPickedFile(path, content, localFiles, sources);
+  const picked = await readPickedFile(file, localFiles, sources);
   const address =
-    target.entry?.address ?? buildBrowserFileAddress(target.root, path);
+    target.entry?.address ?? buildBrowserFileAddress(target.root, file.path);
   const history = await readEntryHistory(target.entry, sources);
-  const status = readPickedStatus(picked, target.entry, history);
+  const status = readPickedStatus(file.kind, picked, target.entry, history);
   const createRoot = sources.createRoot ?? createRandomRoot;
   const row: ImportReviewRow = {
-    path,
+    kind: file.kind,
+    path: file.path,
     status,
     title: picked.title,
     error: picked.error,
     warnings: listReferenceWarnings(
+      file.kind,
       picked,
-      path,
+      file.path,
       address,
       localFiles,
       sources.entries,
@@ -389,6 +599,9 @@ async function buildPickedRow(
     versions: listVersionKeys(history.versions),
     keepBothRoot: status === "conflict" ? createRoot() : null,
     replacesLocalChanges: false,
+    tiles: [],
+    tileSummary: null,
+    modFileCount: 0,
   };
   return row;
 }
@@ -426,6 +639,7 @@ function findFolderRoot(
 
 function buildMissingRow(entry: UserCatalogEntry): ImportReviewRow {
   const row: ImportReviewRow = {
+    kind: entry.kind,
     path: entry.provenance.path ?? entry.address,
     status: "missing",
     title: null,
@@ -438,6 +652,9 @@ function buildMissingRow(entry: UserCatalogEntry): ImportReviewRow {
     versions: [],
     keepBothRoot: null,
     replacesLocalChanges: false,
+    tiles: [],
+    tileSummary: null,
+    modFileCount: 0,
   };
   return row;
 }
@@ -462,45 +679,240 @@ function listMissingRows(
   return rows;
 }
 
-function chooseRowTarget(
-  entries: readonly UserCatalogEntry[],
-  folder: string | null,
-  path: string,
-  folderRoot: string | null,
-  createRoot: () => string,
-): RowTarget {
-  const entry = findMatchingEntry(entries, folder, path);
-  if (entry !== null && entry.root !== null) {
-    const updateTarget: RowTarget = { root: entry.root, entry };
-    return updateTarget;
-  }
-  const newTarget: RowTarget = {
-    root: folderRoot ?? createRoot(),
-    entry: null,
-  };
-  return newTarget;
-}
-
-function listMosaicFiles(picked: readonly PickedFile[]): PickedFile[] {
-  const mosaicFiles: PickedFile[] = [];
+/** A picked file whose name the review reads, with its path trimmed. */
+function listReadableFiles(picked: readonly PickedFile[]): PickedFile[] {
+  const readable: PickedFile[] = [];
   for (const pickedFile of picked) {
-    if (isMosaicFileName(pickedFile.path)) {
-      mosaicFiles.push({
+    if (isImportableFileName(pickedFile.path)) {
+      readable.push({
         path: trimLeadingSlashes(pickedFile.path),
         content: pickedFile.content,
       });
     }
   }
-  return mosaicFiles;
+  return readable;
+}
+
+function listTrimmedPaths(picked: readonly PickedFile[]): string[] {
+  const paths: string[] = [];
+  for (const pickedFile of picked) {
+    paths.push(trimLeadingSlashes(pickedFile.path));
+  }
+  return paths;
+}
+
+/** A file's kind from its content, a YAML file of no kind being read as a mosaic, so it is "Not a mosaic". */
+async function readContentKind(file: PickedFile): Promise<ImportRowKind> {
+  if (file.content.size > MAX_MOSAIC_BYTES) {
+    return readFileKind(file.path, "") === "tile" ? "tile" : "mosaic";
+  }
+  const kind = readFileKind(file.path, await file.content.text());
+  if (kind === "unknown") {
+    return "mosaic";
+  }
+  return kind;
+}
+
+/**
+ * Each readable file with its kind: a file that matches a stored entry is
+ * that entry's update and has the entry's kind, so a file that became
+ * another kind is refused by the entry kind's loader.
+ */
+async function classifyPickedFiles(
+  readable: readonly PickedFile[],
+  folder: string | null,
+  entries: readonly UserCatalogEntry[],
+): Promise<PlannedFile[]> {
+  const files: PlannedFile[] = [];
+  for (const file of readable) {
+    const entry = findMatchingEntry(entries, folder, file.path);
+    files.push({
+      path: file.path,
+      kind: entry?.kind ?? (await readContentKind(file)),
+      content: file.content,
+    });
+  }
+  return files;
+}
+
+function listModPaths(files: readonly PlannedFile[]): string[] {
+  const modPaths: string[] = [];
+  for (const file of files) {
+    if (file.kind === "mod") {
+      modPaths.push(file.path);
+    }
+  }
+  return modPaths;
+}
+
+/** How many picked files are neither read nor in a mod's folder. */
+function countIgnoredFiles(
+  paths: readonly string[],
+  modFiles: ModFiles,
+): number {
+  let count = 0;
+  for (const path of paths) {
+    if (!isImportableFileName(path) && !modFiles.owned.has(path)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Chooses each file's root: a folder's one root, or, for single files, one root per group of files that reference each other. */
+class RootChooser {
+  private readonly groupRoots = new Map<string, string>();
+  private readonly folderRoot: string | null;
+  private readonly createRoot: () => string;
+
+  constructor(folderRoot: string | null, createRoot: () => string) {
+    this.folderRoot = folderRoot;
+    this.createRoot = createRoot;
+  }
+
+  /** Gives a group the root of an entry one of its files updates, so new files join it. */
+  claimEntryRoot(groupStart: string, entry: UserCatalogEntry | null): void {
+    const hasRoot = entry !== null && entry.root !== null;
+    if (hasRoot && !this.groupRoots.has(groupStart)) {
+      this.groupRoots.set(groupStart, entry.root ?? "");
+    }
+  }
+
+  chooseTarget(groupStart: string, entry: UserCatalogEntry | null): RowTarget {
+    if (entry !== null && entry.root !== null) {
+      const updateTarget: RowTarget = { root: entry.root, entry };
+      return updateTarget;
+    }
+    const newTarget: RowTarget = {
+      root: this.folderRoot ?? this.readGroupRoot(groupStart),
+      entry: null,
+    };
+    return newTarget;
+  }
+
+  private readGroupRoot(groupStart: string): string {
+    const groupRoot = this.groupRoots.get(groupStart) ?? this.createRoot();
+    this.groupRoots.set(groupStart, groupRoot);
+    return groupRoot;
+  }
+}
+
+/** The picked files the walk follows: not mods, and not in a mod's folder. */
+function listWalkedFiles(
+  files: readonly PlannedFile[],
+  references: ReadonlyMap<string, string[]>,
+): WalkedFile[] {
+  const walked: WalkedFile[] = [];
+  for (const file of files) {
+    if (file.kind !== "mod") {
+      walked.push({
+        path: file.path,
+        kind: file.kind,
+        references: references.get(file.path) ?? [],
+      });
+    }
+  }
+  return walked;
+}
+
+/** The resolved references of each file the walk follows, read by its kind's loader. */
+async function readFileReferences(
+  files: readonly PlannedFile[],
+  localFiles: LocalFiles,
+  sources: ReviewSources,
+): Promise<Map<string, string[]>> {
+  const references = new Map<string, string[]>();
+  for (const file of files) {
+    if (file.kind === "mosaic" || file.kind === "collection") {
+      const picked = await readPickedFile(file, localFiles, sources);
+      references.set(file.path, picked.references);
+    }
+  }
+  return references;
+}
+
+function summarizeTiles(
+  row: ImportReviewRow,
+  tiles: readonly ImportReviewRow[],
+  listed: number,
+): CollectionTileSummary {
+  const statuses: Partial<Record<ImportStatus, number>> = {};
+  for (const tile of tiles) {
+    statuses[tile.status] = (statuses[tile.status] ?? 0) + 1;
+  }
+  const summary: CollectionTileSummary = {
+    listed,
+    missing: row.warnings.length,
+    statuses,
+  };
+  return summary;
+}
+
+/** Gives a collection row the rows of the picked tiles it lists, and their summary. */
+function attachCollectionTiles(
+  row: ImportReviewRow,
+  tilePaths: readonly string[],
+  rowsByPath: ReadonlyMap<string, ImportReviewRow>,
+  listed: number,
+): void {
+  const tiles: ImportReviewRow[] = [];
+  for (const path of tilePaths) {
+    const tile = rowsByPath.get(path);
+    if (tile !== undefined) {
+      tiles.push(tile);
+    }
+  }
+  row.tiles = tiles;
+  row.tileSummary =
+    row.error === null ? summarizeTiles(row, tiles, listed) : null;
+}
+
+/** The rows of the review, in the order picked: mosaics, collections with their tiles, loose tiles and mods. */
+function listTopLevelRows(
+  files: readonly PlannedFile[],
+  rowsByPath: ReadonlyMap<string, ImportReviewRow>,
+  walk: ReferenceWalk,
+  references: ReadonlyMap<string, string[]>,
+  modFiles: ModFiles,
+): ImportReviewRow[] {
+  const rows: ImportReviewRow[] = [];
+  const looseTiles = new Set(walk.looseTiles);
+  for (const file of files) {
+    const row = rowsByPath.get(file.path);
+    if (
+      row === undefined ||
+      (file.kind === "tile" && !looseTiles.has(file.path))
+    ) {
+      continue;
+    }
+    if (file.kind === "collection") {
+      attachCollectionTiles(
+        row,
+        walk.collectionTiles.get(file.path) ?? [],
+        rowsByPath,
+        references.get(file.path)?.length ?? 0,
+      );
+    }
+    if (file.kind === "mod") {
+      row.modFileCount = modFiles.mods.get(file.path)?.length ?? 0;
+    }
+    rows.push(row);
+  }
+  return rows;
 }
 
 /**
  * The review of picked files. `picked` holds each file's path inside the
- * picked folder, or its file name when `folderName` is `null`. Files that are
- * not `.yaml` or `.yml` are counted and never read. A file matches the stored
- * entry of the same folder name and path, and is its update. A folder keeps
- * the root of its earlier import, and a single file gets a root of its own.
- * The entries of the folder that the picked files lack are `missing` rows.
+ * picked folder, or its file name when `folderName` is `null`. Files that
+ * are not `.yaml`, `.yml` or `.md` are counted and never read, and so are
+ * the files in a mod file's folder. Each file's kind is read from its
+ * content, and it is loaded with its kind's loader. A file matches the
+ * stored entry of the same folder name and path, and is its update. A
+ * collection brings the picked tiles it lists, which have no row of their
+ * own, and the picked tiles no collection lists are loose tiles. A folder
+ * keeps the root of its earlier import, and single files get one root per
+ * group of files that reference each other. The entries of the folder that
+ * the picked files lack are `missing` rows.
  */
 export async function planImport(
   picked: readonly PickedFile[],
@@ -508,49 +920,66 @@ export async function planImport(
   sources: ReviewSources,
 ): Promise<ImportReview> {
   const createRoot = sources.createRoot ?? createRandomRoot;
-  const mosaicFiles = listMosaicFiles(picked);
   const localFiles = indexLocalFiles(picked);
   let folderRoot: string | null = null;
   if (folderName !== null) {
     folderRoot = findFolderRoot(sources.entries, folderName) ?? createRoot();
   }
-  const rows: ImportReviewRow[] = [];
-  const pickedPaths = new Set<string>();
-  for (const mosaicFile of mosaicFiles) {
-    const target = chooseRowTarget(
-      sources.entries,
-      folderName,
-      mosaicFile.path,
-      folderRoot,
-      createRoot,
-    );
-    rows.push(
-      await buildPickedRow(
-        mosaicFile.path,
-        mosaicFile.content,
-        target,
-        localFiles,
-        sources,
-      ),
-    );
-    pickedPaths.add(mosaicFile.path);
+  const paths = listTrimmedPaths(picked);
+  const classified = await classifyPickedFiles(
+    listReadableFiles(picked),
+    folderName,
+    sources.entries,
+  );
+  const modFiles = assignModFiles(paths, listModPaths(classified));
+  const files: PlannedFile[] = [];
+  for (const file of classified) {
+    const isOwned = modFiles.owned.has(file.path);
+    if (!isOwned || modFiles.mods.has(file.path)) {
+      files.push(file);
+    }
   }
-  rows.push(...listMissingRows(sources.entries, folderName, pickedPaths));
+  const references = await readFileReferences(files, localFiles, sources);
+  const walk = walkReferences(listWalkedFiles(files, references));
+  const roots = new RootChooser(folderRoot, createRoot);
+  const entries = new Map<string, UserCatalogEntry | null>();
+  for (const file of files) {
+    const entry = findMatchingEntry(sources.entries, folderName, file.path);
+    entries.set(file.path, entry);
+    roots.claimEntryRoot(walk.rootGroups.get(file.path) ?? file.path, entry);
+  }
+  const rowsByPath = new Map<string, ImportReviewRow>();
+  for (const file of files) {
+    const target = roots.chooseTarget(
+      walk.rootGroups.get(file.path) ?? file.path,
+      entries.get(file.path) ?? null,
+    );
+    rowsByPath.set(
+      file.path,
+      await buildPickedRow(file, target, localFiles, sources),
+    );
+  }
+  const rows = listTopLevelRows(files, rowsByPath, walk, references, modFiles);
+  rows.push(
+    ...listMissingRows(sources.entries, folderName, new Set(rowsByPath.keys())),
+  );
   const review: ImportReview = {
     folder: folderName,
     rows,
-    ignoredCount: picked.length - mosaicFiles.length,
+    ignoredCount: countIgnoredFiles(paths, modFiles),
   };
   return review;
 }
 
 /**
  * The review of one picked file as the update of a stored entry, whatever
- * the file's name: `changed`, `unchanged` or `invalid`. The file is read at
- * the entry's path, so its relative references resolve as they will once
- * stored. The user picked it to replace the entry, so a file that differs is
- * `changed` even when the entry changed here too, and the row then says it
- * replaces the changes made here.
+ * the file's name: `changed`, `unchanged` or refused by the loader of the
+ * entry's kind, so a file that became another kind is "Not a <kind>". The
+ * file is read at the entry's path, so its relative references resolve as
+ * they will once stored. A collection's update replaces only its file, not
+ * its tiles. The user picked it to replace the entry, so a file that differs
+ * is `changed` even when the entry changed here too, and the row then says
+ * it replaces the changes made here.
  */
 export async function planUpdate(
   picked: PickedFile,
@@ -560,13 +989,8 @@ export async function planUpdate(
   const path = entry.provenance.path ?? picked.path;
   const localFiles = indexLocalFiles([{ path, content: picked.content }]);
   const target: RowTarget = { root: entry.root ?? "", entry };
-  const row = await buildPickedRow(
-    path,
-    picked.content,
-    target,
-    localFiles,
-    sources,
-  );
+  const file: PlannedFile = { path, kind: entry.kind, content: picked.content };
+  const row = await buildPickedRow(file, target, localFiles, sources);
   const isReplacing =
     row.status === "new" ||
     row.status === "changed-here" ||
@@ -585,22 +1009,50 @@ export async function planUpdate(
   return review;
 }
 
-/** Whether the user can check the row: a new, changed or missing one. */
-export function isCheckableRow(row: ImportReviewRow): boolean {
-  return (
-    row.status === "new" || row.status === "changed" || row.status === "missing"
-  );
+function isWritableStatus(status: ImportStatus): boolean {
+  return status === "new" || status === "changed";
 }
 
-/** The rows checked when the review opens: the new and changed ones, by index. */
-export function listDefaultChecked(review: ImportReview): Set<number> {
-  const checked = new Set<number>();
-  for (const [index, row] of review.rows.entries()) {
-    if (row.status === "new" || row.status === "changed") {
-      checked.add(index);
+/** Whether a collection row lists a picked tile that checking it would import: a new or changed one. */
+function hasWritableTiles(row: ImportReviewRow): boolean {
+  for (const tile of row.tiles) {
+    if (isWritableStatus(tile.status)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether checking the row would write something: its own new or changed file, or its new or changed tiles. */
+function hasChangesToApply(row: ImportReviewRow): boolean {
+  return isWritableStatus(row.status) || hasWritableTiles(row);
+}
+
+/**
+ * Whether the user can check the row: a new, changed or missing one, or a
+ * collection with new or changed tiles, whatever its own file's status.
+ */
+export function isCheckableRow(row: ImportReviewRow): boolean {
+  return hasChangesToApply(row) || row.status === "missing";
+}
+
+/** The rows checked when the review opens, by address: those with something to write. */
+export function listDefaultChecked(review: ImportReview): Set<string> {
+  const checked = new Set<string>();
+  for (const row of review.rows) {
+    if (hasChangesToApply(row)) {
+      checked.add(row.address);
     }
   }
   return checked;
+}
+
+/** The kind of the entry a row is stored as. A mod row is never stored. */
+function readEntryKind(row: ImportReviewRow): UserCatalogKind {
+  if (row.kind === "mod") {
+    throw new Error(`The mod file "${row.path}" cannot be stored`);
+  }
+  return row.kind;
 }
 
 function buildStoredEntry(
@@ -621,6 +1073,7 @@ function buildStoredEntry(
     return updatedEntry;
   }
   const newEntry: UserCatalogEntry = {
+    kind: readEntryKind(row),
     address: row.address,
     place: "browser",
     root: row.root,
@@ -637,19 +1090,35 @@ function buildStoredEntry(
   return newEntry;
 }
 
-/** The name of the single file "Keep both" imports a conflicting file as: `<name> (from file).yaml`. */
-function buildKeepBothPath(path: string): string {
+/** The extension of the single file "Keep both" makes, by the row's kind. */
+const KEEP_BOTH_EXTENSIONS: Record<ImportRowKind, string> = {
+  mosaic: ".yaml",
+  collection: ".yaml",
+  tile: ".md",
+  mod: ".yaml",
+};
+
+const KNOWN_EXTENSIONS = [".yaml", ".yml", ".md"];
+
+/**
+ * The name of the single file "Keep both" imports a conflicting file as:
+ * `<name> (from file).yaml`, or `.md` for a tile.
+ */
+function buildKeepBothPath(path: string, kind: ImportRowKind): string {
   const segments = path.split("/");
   const fileName = segments[segments.length - 1];
   let name = fileName;
-  for (const extension of MOSAIC_FILE_EXTENSIONS) {
+  for (const extension of KNOWN_EXTENSIONS) {
     if (fileName.toLowerCase().endsWith(extension)) {
       name = fileName.slice(0, -extension.length);
     }
   }
-  const keepBothPath = `${name} (from file).yaml`;
+  const keepBothPath = `${name} (from file)${KEEP_BOTH_EXTENSIONS[kind]}`;
   return keepBothPath;
 }
+
+/** The changes a review builds, every list present. */
+type ReviewChanges = Required<BrowserDatabaseChanges<UserCatalogEntry>>;
 
 /**
  * Puts a row's file, its entry and its new version, and prunes the entry's
@@ -657,7 +1126,7 @@ function buildKeepBothPath(path: string): string {
  * since export.
  */
 function writePickedFile(
-  changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>,
+  changes: ReviewChanges,
   row: ImportReviewRow,
   entry: UserCatalogEntry,
   kind: StoredVersionKind,
@@ -677,14 +1146,14 @@ function writePickedFile(
 
 /** "Keep both": the conflicting file as a new single-file entry of its own root. */
 function writeKeepBoth(
-  changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>,
+  changes: ReviewChanges,
   row: ImportReviewRow,
   time: string,
 ): void {
   if (row.keepBothRoot === null) {
     return;
   }
-  const path = buildKeepBothPath(row.path);
+  const path = buildKeepBothPath(row.path, row.kind);
   const keptRow: ImportReviewRow = {
     ...row,
     path,
@@ -698,7 +1167,7 @@ function writeKeepBoth(
 }
 
 function applyConflictChoice(
-  changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>,
+  changes: ReviewChanges,
   row: ImportReviewRow,
   folder: string | null,
   choice: ConflictChoice | undefined,
@@ -712,14 +1181,18 @@ function applyConflictChoice(
   }
 }
 
-function applyCheckedRow(
-  changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>,
+/** Writes a new or changed file, or deletes a missing entry. */
+function applyRowFile(
+  changes: ReviewChanges,
   row: ImportReviewRow,
   folder: string | null,
   time: string,
 ): void {
   if (row.status === "missing") {
     changes.deleteAddresses.push(row.address);
+    return;
+  }
+  if (!isWritableStatus(row.status)) {
     return;
   }
   const kind: StoredVersionKind = row.entry === null ? "imported" : "updated";
@@ -732,64 +1205,117 @@ function applyCheckedRow(
   );
 }
 
+/** What applying a review knows as it goes. */
+interface ReviewApplication {
+  changes: ReviewChanges;
+  folder: string | null;
+  choices: ReadonlyMap<string, ConflictChoice>;
+  time: string;
+  /** The addresses already applied, so a tile two collections list is applied once. */
+  applied: Set<string>;
+}
+
+/** A row's own file: a conflict follows its choice, a checked row writes its file. */
+function applyOwnFile(
+  application: ReviewApplication,
+  row: ImportReviewRow,
+  isChecked: boolean,
+): void {
+  if (application.applied.has(row.address)) {
+    return;
+  }
+  if (row.status === "conflict") {
+    application.applied.add(row.address);
+    applyConflictChoice(
+      application.changes,
+      row,
+      application.folder,
+      application.choices.get(row.address),
+      application.time,
+    );
+  } else if (isChecked) {
+    application.applied.add(row.address);
+    applyRowFile(
+      application.changes,
+      row,
+      application.folder,
+      application.time,
+    );
+  }
+}
+
 /**
  * The database changes of the checked rows and of the conflict choices, by
- * index: new and changed files are put with their entries and a version,
- * checked missing entries are deleted with their files and versions, and
- * each conflict follows its choice, none changing nothing. An update keeps
- * the entry's address and `addedAt`, sets `updatedAt` to `now`, and keeps
- * the replaced text in the history, which is pruned. Rows that cannot be
- * checked change nothing.
+ * row address: new and changed files are put with their entries and a
+ * version, checked missing entries are deleted with their files and
+ * versions, and each conflict follows its choice, none changing nothing. A
+ * checked collection also writes its new and changed tiles, and its tiles in
+ * conflict follow their choices, checked or not. A tile two collections
+ * list is written once. An update keeps the entry's address and `addedAt`,
+ * sets `updatedAt` to `now`, and keeps the replaced text in the history,
+ * which is pruned. Rows that cannot be checked change nothing.
  */
 export function applyReview(
   review: ImportReview,
-  checked: ReadonlySet<number>,
+  checked: ReadonlySet<string>,
   now: Date,
-  choices: ReadonlyMap<number, ConflictChoice> = new Map(),
+  choices: ReadonlyMap<string, ConflictChoice> = new Map(),
 ): BrowserDatabaseChanges<UserCatalogEntry> {
-  const time = now.toISOString();
-  const changes: Required<BrowserDatabaseChanges<UserCatalogEntry>> = {
-    putFiles: [],
-    putEntries: [],
-    putVersions: [],
-    deleteVersions: [],
-    deleteAddresses: [],
+  const application: ReviewApplication = {
+    changes: {
+      putFiles: [],
+      putEntries: [],
+      putVersions: [],
+      deleteVersions: [],
+      deleteAddresses: [],
+    },
+    folder: review.folder,
+    choices,
+    time: now.toISOString(),
+    applied: new Set(),
   };
-  for (const [index, row] of review.rows.entries()) {
-    if (row.status === "conflict") {
-      applyConflictChoice(
-        changes,
-        row,
-        review.folder,
-        choices.get(index),
-        time,
-      );
-    } else if (checked.has(index) && isCheckableRow(row)) {
-      applyCheckedRow(changes, row, review.folder, time);
+  for (const row of review.rows) {
+    const isChecked = checked.has(row.address) && isCheckableRow(row);
+    applyOwnFile(application, row, isChecked);
+    for (const tile of row.tiles) {
+      applyOwnFile(application, tile, isChecked);
     }
   }
-  return changes;
+  return application.changes;
+}
+
+/** The rows in conflict, nested tiles included, each once. */
+function listConflictAddresses(review: ImportReview): Set<string> {
+  const conflicts = new Set<string>();
+  for (const row of review.rows) {
+    for (const candidate of [row, ...row.tiles]) {
+      if (candidate.status === "conflict") {
+        conflicts.add(candidate.address);
+      }
+    }
+  }
+  return conflicts;
 }
 
 /**
  * Whether "Import" can apply the review: a checkable row is checked, or
- * every conflict has a choice.
+ * every conflict, nested tiles included, has a choice.
  */
 export function canApplyReview(
   review: ImportReview,
-  checked: ReadonlySet<number>,
-  choices: ReadonlyMap<number, ConflictChoice>,
+  checked: ReadonlySet<string>,
+  choices: ReadonlyMap<string, ConflictChoice>,
 ): boolean {
-  let conflictCount = 0;
-  let isEveryConflictChosen = true;
-  for (const [index, row] of review.rows.entries()) {
-    if (checked.has(index) && isCheckableRow(row)) {
+  for (const row of review.rows) {
+    if (checked.has(row.address) && isCheckableRow(row)) {
       return true;
     }
-    if (row.status === "conflict") {
-      conflictCount += 1;
-      isEveryConflictChosen &&= choices.has(index);
+  }
+  const conflicts = listConflictAddresses(review);
+  for (const address of conflicts) {
+    if (!choices.has(address)) {
+      return false;
     }
   }
-  return conflictCount > 0 && isEveryConflictChosen;
+  return conflicts.size > 0;
 }

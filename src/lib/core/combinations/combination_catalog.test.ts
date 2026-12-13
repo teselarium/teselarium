@@ -44,7 +44,7 @@ function serveFixtures(): void {
       "mod:",
       '  title: "Book mod"',
       '  version: "1.2.0"',
-      '  api: "^0.3.0"',
+      '  api: "^0.4.0"',
       '  entrypoint: "./main.js"',
       '  type_path: "../types/book.md"',
       "  libraries:",
@@ -104,8 +104,18 @@ function serveFixtures(): void {
 }
 
 const CATALOG: Catalog = {
-  mods: [{ source: BOOK_MOD, listedBy: "instance", place: "remote" }],
-  collections: [{ source: PEOPLE, listedBy: "instance", place: "remote" }],
+  mods: [
+    {
+      source: BOOK_MOD,
+      listedBy: "instance",
+      place: "remote",
+      provenance: null,
+    },
+  ],
+  collections: [
+    { source: PEOPLE, listedBy: "instance", place: "remote", provenance: null },
+  ],
+  tiles: [],
   mosaics: [
     {
       source: MOSAIC,

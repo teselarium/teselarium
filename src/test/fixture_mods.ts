@@ -135,11 +135,11 @@ export const TWO_BOOKS_SOURCE = `${FIXTURES_BASE_URL}tiles/two_books.yaml`;
 export const TWO_BOOKS_REFERENCE = `${FIXTURES_REFERENCE}tiles/two_books.yaml`;
 
 /**
- * `^0.3.0`: the `api` range the test mods declare unless a test asks for
+ * `^0.4.0`: the `api` range the test mods declare unless a test asks for
  * another one, so they match the mod API version and get no missing-range
  * warning. A breaking bump of the mod API updates it with the shipped mods.
  */
-export const TEST_MOD_API_RANGE = "^0.3.0";
+export const TEST_MOD_API_RANGE = "^0.4.0";
 
 const MOUNT_CODE = "export default function mount() {}\n";
 

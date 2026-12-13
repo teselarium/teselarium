@@ -25,6 +25,12 @@ import {
 } from "./look_cases.ts";
 import { opensSelectedTile, showsRefusedOpen } from "./open_cases.ts";
 import {
+  removesStoredCollection,
+  showsNothingForInstanceCollection,
+  showsRemoteCollection,
+  showsStoredCollection,
+} from "./user_entry_cases.ts";
+import {
   clearsFilter,
   filtersTiles,
   givesTableRoles,
@@ -82,4 +88,11 @@ export default function registerViewerTests(t: ModTestRegistration): void {
     drawsTilesInCard,
   );
   t.test("keeps the filter field to a readable width", keepsFilterNarrow);
+  t.test("shows where a stored collection comes from", showsStoredCollection);
+  t.test("shows where a remote collection comes from", showsRemoteCollection);
+  t.test(
+    "shows nothing of the kind for an instance collection",
+    showsNothingForInstanceCollection,
+  );
+  t.test("removes a stored collection", removesStoredCollection);
 }

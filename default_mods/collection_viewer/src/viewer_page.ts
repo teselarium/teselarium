@@ -32,8 +32,9 @@ export function renderLoading(title: string): void {
 }
 
 /**
- * The viewed collection: its header card, its entry issues, if any, its tiles, and
- * the status region for errors from opening a tile, empty until one.
+ * The viewed collection: its header card, the messages, its entry issues,
+ * if any, "Where it comes from" for a user collection, its tiles, and the
+ * status region for errors from opening a tile, empty until one.
  */
 export function renderCollection(
   view: ViewerView,
@@ -41,7 +42,9 @@ export function renderCollection(
 ): void {
   document.body.replaceChildren(
     buildCollectionHeader(inspection),
+    view.messages,
     ...buildEntryIssues(inspection.issues),
+    view.userEntry,
     buildTileList(view, inspection),
     view.status,
   );

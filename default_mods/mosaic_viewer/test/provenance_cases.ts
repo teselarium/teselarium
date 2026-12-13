@@ -124,7 +124,7 @@ export async function removesStoredMosaic(context: CaseContext): Promise<void> {
   );
   context
     .expect(removeRequest.params)
-    .toEqual({ mosaic: readShownMosaicSource() });
+    .toEqual({ kind: "mosaic", entry: readShownMosaicSource() });
   context
     .expect(await context.waitFor(readStatusText.bind(undefined, context)))
     .toBe("The mosaic was removed from your catalog.");
@@ -143,7 +143,7 @@ export async function exportsStoredMosaic(context: CaseContext): Promise<void> {
   );
   context
     .expect(exportRequest.params)
-    .toEqual({ mosaic: readShownMosaicSource() });
+    .toEqual({ kind: "mosaic", entry: readShownMosaicSource() });
   context.expect(exportRequest.result).toBe(true);
 }
 
@@ -160,7 +160,7 @@ export async function updatesStoredMosaicWhenCancelled(
   );
   context
     .expect(updateRequest.params)
-    .toEqual({ mosaic: readShownMosaicSource() });
+    .toEqual({ kind: "mosaic", entry: readShownMosaicSource() });
   context.expect(updateRequest.result).toBe(false);
   context.expect(findButton(context, "Update from file…")).toBeTruthy();
 }
@@ -209,7 +209,7 @@ export async function showsHistoryOfStoredMosaic(
   );
   context
     .expect(historyRequest.params)
-    .toEqual({ mosaic: readShownMosaicSource() });
+    .toEqual({ kind: "mosaic", entry: readShownMosaicSource() });
   context.expect(historyRequest.result).toBe(false);
 }
 

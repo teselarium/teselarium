@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, ReactElement } from "react";
 import { Button } from "../Button.tsx";
+import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
+import type { EntryKindName } from "./entry_kind_names.ts";
 import {
   readDroppedSelection,
   readPickedFiles,
@@ -8,12 +10,16 @@ import {
 } from "./picked_selection.ts";
 import type { PickedSelection } from "./picked_selection.ts";
 
-/** The file types the pickers offer. */
-const MOSAIC_FILE_TYPES = ".yaml,.yml";
+/** The file types the import offers: mosaics, collections and mods in YAML, and tiles in Markdown. */
+export const IMPORT_FILE_TYPES = ".yaml,.yml,.md";
 
 interface FilePickersProps {
   /** "Choose files…" and "Choose folder…", or a single "Choose file…" for an update. */
   mode: "import" | "update";
+  /** The file types the file picker offers, such as `.yaml,.yml`. */
+  fileTypes: string;
+  /** What an update's picked file is, which its file input and drop zone name. A mosaic by default. */
+  updatedKind?: EntryKindName;
   isDisabled: boolean;
   onPick: (selection: PickedSelection) => void;
   /** A drop the pickers cannot read, with its message. */
@@ -33,6 +39,8 @@ function readInputFiles(event: ChangeEvent<HTMLInputElement>): File[] {
  */
 export function FilePickers({
   mode,
+  fileTypes,
+  updatedKind = ENTRY_KIND_NAMES.mosaic,
   isDisabled,
   onPick,
   onPickError,
@@ -97,8 +105,8 @@ export function FilePickers({
 
   const dropText =
     mode === "import"
-      ? "Or drop mosaic files or a folder here."
-      : "Or drop the mosaic file here.";
+      ? "Or drop files or a folder here."
+      : `Or drop the ${updatedKind.noun} file here.`;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
@@ -124,8 +132,10 @@ export function FilePickers({
       <input
         ref={filesRef}
         type="file"
-        aria-label={mode === "import" ? "Mosaic files" : "Mosaic file"}
-        accept={MOSAIC_FILE_TYPES}
+        aria-label={
+          mode === "import" ? "Files to import" : `${updatedKind.label} file`
+        }
+        accept={fileTypes}
         multiple={mode === "import"}
         hidden
         onChange={handleFilesChange}
@@ -134,7 +144,7 @@ export function FilePickers({
         <input
           ref={folderRef}
           type="file"
-          aria-label="Mosaic folder"
+          aria-label="Folder to import"
           // React does not know `webkitdirectory`, so it is passed as a plain attribute.
           {...{ webkitdirectory: "" }}
           hidden

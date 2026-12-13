@@ -10,7 +10,7 @@ import {
 
 describe("MOD_API_VERSION", function describeModApiVersion(): void {
   it("Version of this API", function isCurrentVersion(): void {
-    expect(MOD_API_VERSION).toBe("0.3.0");
+    expect(MOD_API_VERSION).toBe("0.4.0");
   });
 });
 
@@ -32,7 +32,7 @@ describe("isVersionInApiRange", function describeVersionInRange(): void {
 
 describe("matchModApiRange", function describeMatchModApiRange(): void {
   it("matches a range against the mod API version", function matchesApiVersion(): void {
-    expect(matchModApiRange("^0.3.0")).toBe(true);
+    expect(matchModApiRange("^0.4.0")).toBe(true);
     expect(matchModApiRange("^1.0.0")).toBe(false);
   });
 

@@ -1,7 +1,17 @@
 import type { UpgradedEntry } from "../core/storage/index.ts";
 
-/** Where an entry's mosaic file lives: stored in this browser, or on a site. */
+/** Where an entry's file lives: stored in this browser, or on a site. */
 export type UserCatalogPlace = "browser" | "remote";
+
+/** What an entry's file is: a mosaic, a tile collection or a tile. */
+export type UserCatalogKind = "mosaic" | "collection" | "tile";
+
+/** Every entry kind, in the order the catalog lists them. */
+export const USER_CATALOG_KINDS: readonly UserCatalogKind[] = [
+  "mosaic",
+  "collection",
+  "tile",
+];
 
 /**
  * Where an entry came from. A stored entry has the picked folder's name, or
@@ -25,11 +35,12 @@ export interface UserCatalogProvenance {
 }
 
 /**
- * A mosaic of the user catalog. `address` is its `teselarium-browser:`
+ * An entry of the user catalog. `address` is its `teselarium-browser:`
  * address when stored, or its `http:` or `https:` address when remote.
  * `root` is the root of the stored file's address, or `null` when remote.
  */
 export interface UserCatalogEntry {
+  kind: UserCatalogKind;
   address: string;
   place: UserCatalogPlace;
   root: string | null;
@@ -42,31 +53,60 @@ export interface UserCatalogEntry {
   syncedAt: string | null;
 }
 
-/** A user mosaic as the catalog lists it. */
-export interface UserMosaic {
+/** A user entry as the catalog lists it. */
+export interface UserListedEntry {
   source: string;
   place: UserCatalogPlace;
   provenance: UserCatalogProvenance;
 }
 
-/** The catalog's user mosaics: one per entry, in order of addition. */
-export function buildUserMosaicEntries(
+/** The catalog's user entries of `kind`: one per entry, in order of addition. */
+export function buildUserEntriesOfKind(
   entries: readonly UserCatalogEntry[],
-): UserMosaic[] {
-  const mosaics: UserMosaic[] = [];
+  kind: UserCatalogKind,
+): UserListedEntry[] {
+  const listed: UserListedEntry[] = [];
   for (const entry of entries) {
-    mosaics.push({
-      source: entry.address,
-      place: entry.place,
-      provenance: structuredClone(entry.provenance),
-    });
+    if (entry.kind === kind) {
+      listed.push({
+        source: entry.address,
+        place: entry.place,
+        provenance: structuredClone(entry.provenance),
+      });
+    }
   }
-  return mosaics;
+  return listed;
 }
 
-/** The entry of a mosaic added by URL at `now`. */
-export function buildRemoteEntry(address: string, now: Date): UserCatalogEntry {
+/** The catalog's user mosaics, in order of addition. */
+export function buildUserMosaicEntries(
+  entries: readonly UserCatalogEntry[],
+): UserListedEntry[] {
+  return buildUserEntriesOfKind(entries, "mosaic");
+}
+
+/** The catalog's user collections, in order of addition. */
+export function buildUserCollectionEntries(
+  entries: readonly UserCatalogEntry[],
+): UserListedEntry[] {
+  return buildUserEntriesOfKind(entries, "collection");
+}
+
+/** The catalog's user tiles, in order of addition. */
+export function buildUserTileEntries(
+  entries: readonly UserCatalogEntry[],
+): UserListedEntry[] {
+  return buildUserEntriesOfKind(entries, "tile");
+}
+
+/** The entry of a file of `kind` added by URL at `now`. */
+export function buildRemoteEntry(
+  address: string,
+  kind: UserCatalogKind,
+  now: Date,
+): UserCatalogEntry {
   const entry: UserCatalogEntry = {
+    kind,
     address,
     place: "remote",
     root: null,
@@ -104,6 +144,16 @@ export function upgradeStoredEntry(
       syncedAt: entry.place === "browser" ? savedAt : null,
     },
   };
+  return upgraded;
+}
+
+/**
+ * An entry of a version 1 or 2 database in its version 3 form: every entry
+ * of those versions is a mosaic. Runs after `upgradeStoredEntry` for an
+ * entry of version 1.
+ */
+export function upgradeEntryKind(entry: UserCatalogEntry): UserCatalogEntry {
+  const upgraded: UserCatalogEntry = { ...entry, kind: "mosaic" };
   return upgraded;
 }
 

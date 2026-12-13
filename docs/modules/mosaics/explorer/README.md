@@ -31,7 +31,7 @@ It gets its look as the [collection explorer](../../tiles/explorer/README.md) do
 mod:
   title: "Mosaics"
   version: "0.1.0"
-  api: "^0.3.0"
+  api: "^0.4.0"
   description: "Lists mosaics, opens them, and opens them in the mosaic viewer."
   entrypoint: "./main.js"
   test_path: "./test.js"

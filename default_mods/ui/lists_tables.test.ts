@@ -50,7 +50,7 @@ afterEach(clearDocument);
 describe("buildDataList", function describeBuildDataList(): void {
   it("lists each term before its value", function listsTerms(): void {
     const code = document.createElement("code");
-    code.textContent = "^0.3.0";
+    code.textContent = "^0.4.0";
 
     const list = buildDataList([
       { term: "Version", value: "1.0.0" },
@@ -58,7 +58,7 @@ describe("buildDataList", function describeBuildDataList(): void {
     ]);
 
     expect(list.outerHTML).toBe(
-      '<dl data-tes-variant="data-list"><dt>Version</dt><dd>1.0.0</dd><dt>API range</dt><dd><code>^0.3.0</code></dd></dl>',
+      '<dl data-tes-variant="data-list"><dt>Version</dt><dd>1.0.0</dd><dt>API range</dt><dd><code>^0.4.0</code></dd></dl>',
     );
     expect(readPartStylesText()).toContain('dl[data-tes-variant="data-list"]');
   });

@@ -32,7 +32,7 @@ This folder holds the code that the [shadcn/ui](https://ui.shadcn.com) CLI gener
 | Card         | `ui/card.tsx`          | Settings page                                          |
 | Switch       | `ui/switch.tsx`        | Settings page (section and media switches)             |
 | Checkbox     | `ui/checkbox.tsx`      | site consent dialog, Settings page, import review      |
-| Input        | `ui/input.tsx`         | "Add a mosaic" dialog                                  |
+| Input        | `ui/input.tsx`         | "Add by URL" dialog                                    |
 | Label        | `ui/label.tsx`         | Settings page, site consent dialog                     |
 | Separator    | `ui/separator.tsx`     | sidebar (above the footer group), stage bar            |
 | Tooltip      | `ui/tooltip.tsx`       | sidebar (collapsed rail, coming-soon items), stage bar |
@@ -42,5 +42,5 @@ This folder holds the code that the [shadcn/ui](https://ui.shadcn.com) CLI gener
 | Command      | `ui/command.tsx`       | stage bar (mod, collection and mosaic lists)           |
 | Dialog       | `ui/dialog.tsx`        | none: added by `add command` for its `CommandDialog`   |
 | Item         | `ui/item.tsx`          | Settings page rows, user catalog rows                  |
-| Field        | `ui/field.tsx`         | Settings page form rows, "Add a mosaic" dialog         |
+| Field        | `ui/field.tsx`         | Settings page form rows, "Add by URL" dialog           |
 | Empty        | `ui/empty.tsx`         | Settings page and user catalog empty lists             |

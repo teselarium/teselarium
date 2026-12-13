@@ -24,6 +24,7 @@ const IMPORTED_TEXT = writeDraft("Nobel map");
 const EDITED_TEXT = writeDraft("Nobel map, mine");
 
 const ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: ADDRESS,
   place: "browser",
   root: "r1",

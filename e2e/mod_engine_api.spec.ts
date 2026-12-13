@@ -156,7 +156,8 @@ test.describe(
 
       expect(answer).toEqual({
         code: -32602,
-        message: 'userCatalog.export: "mosaic" must be a non-empty string',
+        message:
+          'userCatalog.export: "kind" must be one of "mosaic", "collection" or "tile"',
       });
       await expect(actionDialog(page)).toBeHidden();
     });
@@ -205,7 +206,7 @@ test.describe(
 
       const answer = await frame.evaluate(requestFromProbe, [
         "userCatalog.save",
-        { mosaic: "teselarium-browser:///r1/a.yaml" },
+        { kind: "mosaic", entry: "teselarium-browser:///r1/a.yaml" },
       ]);
 
       expect(answer).toEqual({

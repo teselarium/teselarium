@@ -256,26 +256,32 @@ export type CatalogListedBy = "instance" | "default" | "user";
 export type CatalogPlace = "remote" | "browser";
 
 /**
- * Where a user mosaic came from. A stored one has the picked folder's name,
- * or `null` for a single file, and its path inside the folder or its file
- * name. One added by URL has `null` for both. Times are ISO 8601 strings in UTC.
+ * Where a user entry, of any kind, came from. A stored one has the picked
+ * folder's name, or `null` for a single file, and its path inside the folder
+ * or its file name. One added by URL has `null` for both. Times are ISO 8601
+ * strings in UTC.
  */
 export interface CatalogProvenance {
   folder: string | null;
   path: string | null;
   addedAt: string;
   updatedAt: string | null;
-  /** Whether a stored mosaic's text differs from the text it was last imported, updated from a file or exported with. `false` for a remote one. */
+  /** Whether a stored entry's text differs from the text it was last imported, updated from a file or exported with. `false` for a remote one. */
   changedSinceExport: boolean;
   /** The address a saved copy was copied from, or `null`. */
   copiedFrom: string | null;
 }
 
-/** A mod or collection of the catalog: the resolved address of its file, who listed it and where it lives. */
+/**
+ * A mod, collection or tile of the catalog: the resolved address of its
+ * file, who listed it and where it lives. `provenance` is `null` unless
+ * `listedBy` is `"user"`.
+ */
 export interface CatalogEntry {
   source: string;
   listedBy: CatalogListedBy;
   place: CatalogPlace;
+  provenance: CatalogProvenance | null;
 }
 
 /**
@@ -293,8 +299,26 @@ export interface CatalogMosaicEntry {
 /** What `catalog.list` answers and `catalog.changed` pushes: the catalog, each list in catalog order. */
 export interface Catalog {
   mods: CatalogEntry[];
+  /** The instance catalog's collections, then the user's. */
   collections: CatalogEntry[];
+  /** The user's tiles. */
+  tiles: CatalogEntry[];
   mosaics: CatalogMosaicEntry[];
+}
+
+/** The kind of a user catalog entry, which the `userCatalog.*` requests that name an entry take with it. */
+export type UserCatalogKind = "mosaic" | "collection" | "tile";
+
+/**
+ * The params of a `userCatalog.*` request that names an entry: its kind, and
+ * its address, resolved against the app's address as a reference of its
+ * kind (a collection's folder means its `collection.yaml`).
+ */
+export interface UserCatalogEntryParams<
+  Kind extends UserCatalogKind = UserCatalogKind,
+> {
+  kind: Kind;
+  entry: string;
 }
 
 /** A problem found by a mod check. */
@@ -373,15 +397,26 @@ export interface ModApiMethods {
   "mosaics.edit": { params: MosaicEditParams; result: { content: string } };
   "catalog.list": { params: Record<string, never>; result: Catalog };
   "userCatalog.import": { params: Record<string, never>; result: boolean };
-  "userCatalog.update": { params: { mosaic: string }; result: boolean };
-  "userCatalog.add": { params: { mosaic?: string }; result: boolean };
-  "userCatalog.export": { params: { mosaic: string }; result: boolean };
-  "userCatalog.remove": { params: { mosaic: string }; result: boolean };
+  "userCatalog.update": { params: UserCatalogEntryParams; result: boolean };
+  "userCatalog.add": {
+    params: { kind?: UserCatalogKind; entry?: string };
+    result: boolean;
+  };
+  "userCatalog.export": { params: UserCatalogEntryParams; result: boolean };
+  "userCatalog.remove": { params: UserCatalogEntryParams; result: boolean };
   "userCatalog.save": {
-    params: { content: string; mosaic?: string; copiedFrom?: string };
+    params: {
+      kind: "mosaic";
+      content: string;
+      entry?: string;
+      copiedFrom?: string;
+    };
     result: string | null;
   };
-  "userCatalog.history": { params: { mosaic: string }; result: boolean };
+  "userCatalog.history": {
+    params: UserCatalogEntryParams<"mosaic">;
+    result: boolean;
+  };
   "userCatalog.exportFolder": { params: { folder: string }; result: boolean };
 }
 
@@ -473,6 +508,7 @@ export interface CaseCatalogEntry {
   source: string;
   listedBy?: CatalogListedBy;
   place?: CatalogPlace;
+  provenance?: CaseCatalogProvenance | null;
 }
 
 /**
@@ -491,13 +527,12 @@ export interface CaseCatalogProvenance {
 /** A catalog mosaic a case answers with: a missing mark is completed. */
 export interface CaseCatalogMosaicEntry extends CaseCatalogEntry {
   defaultOf?: CatalogMosaicEntry["defaultOf"];
-  provenance?: CaseCatalogProvenance | null;
 }
 
 /**
  * A catalog a case answers `catalog.list` with: missing lists are empty. A
  * missing `listedBy` is `"default"` for a mosaic with a `defaultOf`, `"user"`
- * for one with a `provenance`, and `"instance"` otherwise. A missing `place`
+ * for an entry with a `provenance`, and `"instance"` otherwise. A missing `place`
  * is `"browser"` for a `teselarium-browser:` source and `"remote"`
  * otherwise. A missing `defaultOf` or `provenance` is `null`, and a
  * provenance is completed as `CaseCatalogProvenance` says.
@@ -505,6 +540,7 @@ export interface CaseCatalogMosaicEntry extends CaseCatalogEntry {
 export interface CaseCatalogAnswer {
   mods?: CaseCatalogEntry[];
   collections?: CaseCatalogEntry[];
+  tiles?: CaseCatalogEntry[];
   mosaics?: CaseCatalogMosaicEntry[];
 }
 

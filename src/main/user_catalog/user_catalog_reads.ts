@@ -1,4 +1,4 @@
-import { parseYaml } from "../../lib/files/index.ts";
+import { fetchFile, parseYaml } from "../../lib/files/index.ts";
 import type { LocalFiles } from "../../lib/files/index.ts";
 import type { ModLoadOptions } from "../../lib/mod/index.ts";
 import { validateMosaicDraft } from "../../lib/core/engine/index.ts";
@@ -11,9 +11,24 @@ import {
   buildLoadedMosaic,
   DRAFT_ADDRESS,
   loadMosaicFile,
+  resolveMosaicReference,
 } from "../../lib/mosaic/index.ts";
 import type { LoadedMosaic } from "../../lib/mosaic/index.ts";
-import type { ReviewSources } from "../../lib/user_catalog/index.ts";
+import { loadTile, readTileCollectionIndex } from "../../lib/tile/index.ts";
+import type { Tile, TileCollectionIndex } from "../../lib/tile/index.ts";
+import {
+  isTileFileName,
+  listTileCollections,
+  readFileKind,
+} from "../../lib/user_catalog/index.ts";
+import type {
+  ArchivedEntry,
+  CollectionMembers,
+  FileKind,
+  ReviewSources,
+  UserCatalogEntry,
+  UserCatalogKind,
+} from "../../lib/user_catalog/index.ts";
 import {
   readUserCatalogText,
   readUserCatalogVersions,
@@ -49,7 +64,26 @@ function readPickedMosaic(
   return loadMosaicFile(address, { ...readMosaicOptions(store), localFiles });
 }
 
-/** What the import and update reviews read: the current entries, the stored texts, and the real mosaic loader. */
+function readPickedCollection(
+  store: UserCatalogStore,
+  address: string,
+  localFiles: LocalFiles,
+): Promise<TileCollectionIndex> {
+  return readTileCollectionIndex(address, {
+    ...readMosaicOptions(store),
+    localFiles,
+  });
+}
+
+function readPickedTile(
+  store: UserCatalogStore,
+  address: string,
+  localFiles: LocalFiles,
+): Promise<Tile> {
+  return loadTile(address, { ...readMosaicOptions(store), localFiles });
+}
+
+/** What the import and update reviews read: the current entries, the stored texts, and the real mosaic, collection and tile loaders. */
 export function buildReviewSources(store: UserCatalogStore): ReviewSources {
   const sources: ReviewSources = {
     entries: store.snapshot.entries,
@@ -58,6 +92,8 @@ export function buildReviewSources(store: UserCatalogStore): ReviewSources {
       readVersions: readUserCatalogVersions.bind(undefined, store),
     },
     readMosaic: readPickedMosaic.bind(undefined, store),
+    readCollection: readPickedCollection.bind(undefined, store),
+    readTile: readPickedTile.bind(undefined, store),
   };
   return sources;
 }
@@ -70,18 +106,67 @@ export function loadUserMosaic(
   return loadMosaicFile(address, readMosaicOptions(store));
 }
 
-/** Whether the catalog already lists a mosaic at `address`, at any place. */
-export async function isListedMosaic(
+/** The catalog list of each entry kind. */
+const CATALOG_LISTS = {
+  mosaic: "mosaics",
+  collection: "collections",
+  tile: "tiles",
+} as const;
+
+/** Whether the catalog already lists an entry of `kind` at `address`, at any place. */
+export async function isListedEntry(
   store: UserCatalogStore,
   address: string,
+  kind: UserCatalogKind,
 ): Promise<boolean> {
   const catalog = await readStageCatalog(store.stage);
-  for (const mosaic of catalog.mosaics) {
-    if (mosaic.source === address) {
+  for (const entry of catalog[CATALOG_LISTS[kind]]) {
+    if (entry.source === address) {
       return true;
     }
   }
   return false;
+}
+
+/**
+ * A remote file's address as the add dialog reads it: a `.yaml`, `.yml` or
+ * `.md` file itself, and any other address a mosaic folder's `mosaic.yaml`,
+ * as a mosaic reference.
+ */
+export function resolveRemoteEntryAddress(typed: string): string {
+  if (isTileFileName(new URL(typed).pathname)) {
+    return typed;
+  }
+  return resolveMosaicReference(typed, undefined);
+}
+
+/** Reads the remote file at `address` alone, and its kind from its content. */
+export async function readRemoteFileKind(
+  store: UserCatalogStore,
+  address: string,
+): Promise<FileKind> {
+  const file = await fetchFile(address, readMosaicOptions(store));
+  return readFileKind(new URL(file.source).pathname, file.content);
+}
+
+/**
+ * Loads a remote file with its kind's loader, so a file the loader refuses
+ * is not added: a mosaic without its mod or collection, and a collection's
+ * index without any of its tiles. Raises the loader's error.
+ */
+export async function checkRemoteEntry(
+  store: UserCatalogStore,
+  address: string,
+  kind: UserCatalogKind,
+): Promise<void> {
+  const options = readMosaicOptions(store);
+  if (kind === "collection") {
+    await readTileCollectionIndex(address, options);
+  } else if (kind === "tile") {
+    await loadTile(address, options);
+  } else {
+    await loadMosaicFile(address, options);
+  }
 }
 
 /**
@@ -116,4 +201,95 @@ export function readDraftMosaic(
   } catch {
     return null;
   }
+}
+
+/** A stored entry's text and current version, for an export, or `null` when its file is gone. */
+export async function readArchivedEntry(
+  store: UserCatalogStore,
+  entry: UserCatalogEntry,
+): Promise<ArchivedEntry | null> {
+  const text = await readUserCatalogText(store, entry.address);
+  if (text === null) {
+    return null;
+  }
+  const versions = await readUserCatalogVersions(store, entry.address);
+  const archived: ArchivedEntry = {
+    entry,
+    text,
+    currentVersion: versions[0]?.savedAt ?? null,
+  };
+  return archived;
+}
+
+/** The tile addresses a collection lists, read from its index, which loads no tile. */
+export async function readCollectionTileAddresses(
+  store: UserCatalogStore,
+  address: string,
+): Promise<string[]> {
+  const collectionIndex = await readTileCollectionIndex(
+    address,
+    readMosaicOptions(store),
+  );
+  return collectionIndex.tiles;
+}
+
+/** A collection's index, or `null` when it cannot be read, so it lists no tile. */
+async function readCollectionMembers(
+  store: UserCatalogStore,
+  source: string,
+): Promise<CollectionMembers | null> {
+  try {
+    const collectionIndex = await readTileCollectionIndex(
+      source,
+      readMosaicOptions(store),
+    );
+    return collectionIndex;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The collections of the catalog that list the tile at `tileAddress`, read
+ * from their indexes in parallel, which load no tile. A collection that
+ * cannot be read lists none.
+ */
+export async function readTileCollections(
+  store: UserCatalogStore,
+  tileAddress: string,
+): Promise<CollectionMembers[]> {
+  const catalog = await readStageCatalog(store.stage);
+  const pending: Promise<CollectionMembers | null>[] = [];
+  for (const collection of catalog.collections) {
+    pending.push(readCollectionMembers(store, collection.source));
+  }
+  const collections: CollectionMembers[] = [];
+  for (const collection of await Promise.all(pending)) {
+    if (collection !== null) {
+      collections.push(collection);
+    }
+  }
+  return listTileCollections(tileAddress, collections);
+}
+
+/** The title of a user entry's file as its kind's loader reads it, or `null` for a tile without one. */
+export async function loadEntryTitle(
+  store: UserCatalogStore,
+  entry: UserCatalogEntry,
+): Promise<string | null> {
+  const options = readMosaicOptions(store);
+  if (entry.kind === "mosaic") {
+    const mosaic = await loadMosaicFile(entry.address, options);
+    return mosaic.title;
+  }
+  if (entry.kind === "collection") {
+    const collectionIndex = await readTileCollectionIndex(
+      entry.address,
+      options,
+    );
+    return collectionIndex.title;
+  }
+  const tile = await loadTile(entry.address, options);
+  const title = tile.metadata.title;
+  return typeof title === "string" && title !== "" ? title : null;
 }

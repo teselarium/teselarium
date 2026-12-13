@@ -1842,7 +1842,11 @@ describe("changeStageTileLinkedMedia", function describeChangeTileLinkedMedia():
   });
 });
 
-const INSTANCE_MARKS = { listedBy: "instance", place: "remote" } as const;
+const INSTANCE_MARKS = {
+  listedBy: "instance",
+  place: "remote",
+  provenance: null,
+} as const;
 
 const BOOKS_MOSAIC_LISTING = {
   source: BOOKS_MOSAIC_SOURCE,
@@ -1855,6 +1859,7 @@ const BOOKS_MOSAIC_LISTING = {
 const CATALOG_OFF_LISTING = {
   mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
   collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+  tiles: [],
   mosaics: [BOOKS_MOSAIC_LISTING],
 };
 
@@ -1875,6 +1880,7 @@ const CATALOG_ON_LISTING = {
 
 /** A user mosaic added by URL, as the user catalog keeps it. */
 const REMOTE_USER_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: "https://mosaics.example.net/maps/laureates.yml",
   place: "remote",
   root: null,
@@ -2564,6 +2570,7 @@ const STORED_MOSAIC_ADDRESS =
   "teselarium-browser:///r1/books_on_the_shelf.yaml";
 
 const STORED_USER_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: STORED_MOSAIC_ADDRESS,
   place: "browser",
   root: "r1",

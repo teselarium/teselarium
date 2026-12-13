@@ -957,7 +957,7 @@ test.describe(
         /samples\/mods\/book_list\/mosaic\.yaml$/,
       );
       await expect(viewerDefinition(viewer, "API range")).toContainText(
-        "^0.3.0",
+        "^0.4.0",
       );
       await expect(viewerDefinition(viewer, "API range")).toContainText(
         "matches",

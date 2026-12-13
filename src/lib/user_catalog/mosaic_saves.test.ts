@@ -17,6 +17,7 @@ function writeDraft(title: string): string {
 const IMPORTED_TEXT = writeDraft("Nobel map");
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: STORED_ADDRESS,
   place: "browser",
   root: "r1",
@@ -80,6 +81,7 @@ describe("planSave", function describePlanSave(): void {
       putFiles: [{ address, text: draft }],
       putEntries: [
         {
+          kind: "mosaic",
           address,
           place: "browser",
           root: "new-root",

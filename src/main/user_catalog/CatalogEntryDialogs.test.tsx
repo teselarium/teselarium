@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { strFromU8, unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testTexts } from "../../test/test_files.ts";
 import { BOOKS_MOSAIC_SOURCE } from "../../test/fixture_mods.ts";
@@ -22,6 +23,7 @@ const CHANGED_TEXT = writeTestMosaic(
 const REMOTE_ADDRESS = "https://mosaics.example.net/maps/laureates.yml";
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: "teselarium-browser:///r1/maps/nobel_map.yaml",
   place: "browser",
   root: "r1",
@@ -37,6 +39,7 @@ const STORED_ENTRY: UserCatalogEntry = {
 };
 
 const REMOTE_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: REMOTE_ADDRESS,
   place: "remote",
   root: null,
@@ -51,6 +54,50 @@ const REMOTE_ENTRY: UserCatalogEntry = {
   syncedAt: null,
 };
 
+const LAUREATES_ADDRESS = "teselarium-browser:///r2/laureates/collection.yaml";
+const HAN_KANG_ADDRESS = "teselarium-browser:///r2/laureates/tiles/han_kang.md";
+const HAN_KANG_TEXT = '---\ntitle: "Han Kang"\n---\n\nHan Kang\n';
+const LAUREATES_TEXT = [
+  "collection:",
+  '  title: "Laureates"',
+  "  tiles:",
+  '    - path: "./tiles/han_kang.md"',
+  '    - url: "https://tiles.example.net/b.md"',
+  "",
+].join("\n");
+
+function buildLaureatesEntry(
+  kind: UserCatalogEntry["kind"],
+  address: string,
+): UserCatalogEntry {
+  const entry: UserCatalogEntry = {
+    ...STORED_ENTRY,
+    kind,
+    address,
+    root: "r2",
+    provenance: {
+      ...STORED_ENTRY.provenance,
+      folder: "nobel",
+      path: address.slice("teselarium-browser:///r2/".length),
+    },
+  };
+  return entry;
+}
+
+/** A user catalog with the stored collection "Laureates" and the tile it lists. */
+function buildLaureatesFixture(): Promise<DialogFixture> {
+  return buildDialogFixture(
+    [
+      buildLaureatesEntry("collection", LAUREATES_ADDRESS),
+      buildLaureatesEntry("tile", HAN_KANG_ADDRESS),
+    ],
+    new Map([
+      [LAUREATES_ADDRESS, LAUREATES_TEXT],
+      [HAN_KANG_ADDRESS, HAN_KANG_TEXT],
+    ]),
+  );
+}
+
 function buildStoredFixture(): Promise<DialogFixture> {
   return buildDialogFixture(
     [STORED_ENTRY, REMOTE_ENTRY],
@@ -59,9 +106,26 @@ function buildStoredFixture(): Promise<DialogFixture> {
 }
 
 function typeAddress(address: string): void {
-  fireEvent.change(screen.getByLabelText("Mosaic address"), {
+  fireEvent.change(screen.getByLabelText("Address"), {
     target: { value: address },
   });
+}
+
+function recordFetch(
+  served: typeof fetch,
+  requested: string[],
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  requested.push(String(input instanceof Request ? input.url : input));
+  return served(input, init);
+}
+
+/** Records each address the fixture's stage fetches in `requested`. */
+function recordRequests(fixture: DialogFixture, requested: string[]): void {
+  const fetchOptions = fixture.store.stage.fetchOptions;
+  const served = fetchOptions.fetch ?? fetch;
+  fetchOptions.fetch = recordFetch.bind(undefined, served, requested);
 }
 
 afterEach(function clearTexts(): void {
@@ -156,7 +220,7 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
     expect(
-      screen.getByRole("heading", { name: "Add a mosaic" }),
+      screen.getByRole("heading", { name: "Add by URL" }),
     ).toBeInTheDocument();
 
     typeAddress(REMOTE_ADDRESS);
@@ -181,7 +245,7 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
       suggested: REMOTE_ADDRESS,
     });
 
-    expect(screen.getByLabelText("Mosaic address")).toHaveValue(REMOTE_ADDRESS);
+    expect(screen.getByLabelText("Address")).toHaveValue(REMOTE_ADDRESS);
     expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([]);
   });
 
@@ -209,6 +273,82 @@ describe("AddMosaicDialog", function describeAddMosaicDialog(): void {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(REMOTE_ADDRESS);
     expect(alert).toHaveTextContent("404");
+    expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([]);
+  });
+
+  it("Collection added", async function addsRemoteCollection(): Promise<void> {
+    const collectionAddress =
+      "https://tiles.example.net/laureates/collection.yaml";
+    testTexts.set(
+      collectionAddress,
+      'collection:\n  title: "Laureates"\n  tiles:\n    - path: "./a.md"\n',
+    );
+    const requested: string[] = [];
+    const fixture = await buildDialogFixture();
+    recordRequests(fixture, requested);
+    renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
+
+    typeAddress(collectionAddress);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([
+      expect.objectContaining({
+        kind: "collection",
+        address: collectionAddress,
+        place: "remote",
+      }),
+    ]);
+    expect(requested).toContain(collectionAddress);
+    expect(requested).not.toContain("https://tiles.example.net/laureates/a.md");
+  });
+
+  it("Tile added", async function addsRemoteTile(): Promise<void> {
+    const tileAddress = "https://tiles.example.net/laureates/han_kang.md";
+    testTexts.set(tileAddress, '---\ntitle: "Han Kang"\n---\n');
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
+
+    typeAddress(tileAddress);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([
+      expect.objectContaining({ kind: "tile", address: tileAddress }),
+    ]);
+  });
+
+  it("Mod file refused", async function refusesModFile(): Promise<void> {
+    const modAddress = "https://mods.example.net/my_mod/mod_conf.yaml";
+    testTexts.set(modAddress, 'mod:\n  title: "My mod"\n');
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
+
+    typeAddress(modAddress);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Mods cannot be added yet.",
+    );
+    expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([]);
+  });
+
+  it("refuses a file of no kind", async function refusesNoKind(): Promise<void> {
+    const address = "https://example.net/settings.yaml";
+    testTexts.set(address, "theme: dark\n");
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, { kind: "catalogAdd", suggested: null });
+
+    typeAddress(address);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "is not a mosaic, a tile collection or a tile",
+    );
     expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([]);
   });
 
@@ -267,6 +407,46 @@ describe("RemoveMosaicDialog", function describeRemoveMosaicDialog(): void {
     });
   });
 
+  it("Tile of a collection", async function namesTileCollections(): Promise<void> {
+    const fixture = await buildLaureatesFixture();
+    const dialog = renderCatalogDialog(fixture, {
+      kind: "catalogRemove",
+      address: HAN_KANG_ADDRESS,
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Remove a tile" }),
+    ).toBeInTheDocument();
+    await waitFor(function namesCollection(): void {
+      expect(dialog).toHaveTextContent(
+        'Remove "Han Kang" from your catalog? Its file is deleted from this browser. "Laureates" lists it, and will report it missing.',
+      );
+    });
+  });
+
+  it("Collection removed", async function keepsCollectionTiles(): Promise<void> {
+    const fixture = await buildLaureatesFixture();
+    const dialog = renderCatalogDialog(fixture, {
+      kind: "catalogRemove",
+      address: LAUREATES_ADDRESS,
+    });
+
+    await waitFor(function namesTitle(): void {
+      expect(dialog).toHaveTextContent('Remove "Laureates" from your catalog?');
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    expect(readUserCatalogSnapshot(fixture.store).entries).toEqual([
+      buildLaureatesEntry("tile", HAN_KANG_ADDRESS),
+    ]);
+    expect(await fixture.database.readText(HAN_KANG_ADDRESS)).toBe(
+      HAN_KANG_TEXT,
+    );
+  });
+
   it("Cancelled", async function keepsEntry(): Promise<void> {
     const fixture = await buildStoredFixture();
     renderCatalogDialog(fixture, {
@@ -313,6 +493,53 @@ describe("ExportMosaicDialog", function describeExportMosaicDialog(): void {
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
     expect(blob.type).toBe("application/yaml");
     expect(await blob.text()).toBe(NOBEL_TEXT);
+  });
+
+  it("Tile exported", async function exportsTile(): Promise<void> {
+    const fixture = await buildLaureatesFixture();
+    renderCatalogDialog(fixture, {
+      kind: "catalogExport",
+      address: HAN_KANG_ADDRESS,
+    });
+
+    const saveButton = await screen.findByRole("button", { name: "Save" });
+    expect(document.querySelector("dialog")).toHaveTextContent(
+      "wants to save a file:han_kang.md",
+    );
+    fireEvent.click(saveButton);
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+    expect(blob.type).toBe("text/markdown");
+    expect(await blob.text()).toBe(HAN_KANG_TEXT);
+  });
+
+  it("Collection with stored and remote tiles", async function exportsCollection(): Promise<void> {
+    const fixture = await buildLaureatesFixture();
+    renderCatalogDialog(fixture, {
+      kind: "catalogExport",
+      address: LAUREATES_ADDRESS,
+    });
+
+    const saveButton = await screen.findByRole("button", { name: "Save" });
+    expect(document.querySelector("dialog")).toHaveTextContent(
+      "wants to save a file:laureates.zip",
+    );
+    fireEvent.click(saveButton);
+
+    await waitFor(function answered(): void {
+      expect(fixture.onAnswer).toHaveBeenCalledExactlyOnceWith(SHOWN_ID, true);
+    });
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+    expect(blob.type).toBe("application/zip");
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    expect(Object.keys(files).sort()).toEqual([
+      "collection.yaml",
+      "tiles/han_kang.md",
+    ]);
+    expect(strFromU8(files["collection.yaml"])).toBe(LAUREATES_TEXT);
   });
 
   it("Saved, then exported", async function syncsExportedEntry(): Promise<void> {

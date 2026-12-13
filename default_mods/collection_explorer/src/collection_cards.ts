@@ -1,6 +1,11 @@
-import type { CollectionInspection } from "../../mod_api.d.ts";
+import type { CatalogEntry, CollectionInspection } from "../../mod_api.d.ts";
 import { buildActionButton } from "../../ui/actions.ts";
 import { buildFailureAlert } from "../../ui/alerts.ts";
+import {
+  ADDED_BY_YOU,
+  buildListedByMark,
+  buildPlaceBadge,
+} from "../../ui/catalog_marks.ts";
 import { buildGridCard, buildGridCell } from "../../ui/card_grid.ts";
 import type { CollectionEntry } from "./collection_entries.ts";
 import { openViewer } from "./explorer_view.ts";
@@ -14,10 +19,20 @@ function describeTileCount(count: number): string {
   return tileCount;
 }
 
-/** A collection as a card: its title, its description, its number of tiles and "View". */
+/** The items of the card's header after its title: where its file lives, and "Added by you" for a collection the user added. */
+function buildHeaderItems(catalogEntry: CatalogEntry): HTMLElement[] {
+  const items = [buildPlaceBadge(catalogEntry.place)];
+  if (catalogEntry.listedBy === "user") {
+    items.push(buildListedByMark(ADDED_BY_YOU));
+  }
+  return items;
+}
+
+/** A collection as a card: its title and header items, its description, its number of tiles and "View". */
 function buildCollectionCard(
   view: ExplorerView,
   inspection: CollectionInspection,
+  catalogEntry: CatalogEntry,
 ): HTMLElement {
   const description = document.createElement("p");
   description.textContent = inspection.description;
@@ -33,7 +48,7 @@ function buildCollectionCard(
   });
   const card = buildGridCard({
     title: inspection.title,
-    badges: [],
+    badges: buildHeaderItems(catalogEntry),
     content: [description, tileCount],
     actions: [viewButton],
   });
@@ -47,8 +62,8 @@ export function buildCollectionCell(
 ): HTMLElement {
   const content =
     entry.inspection === null
-      ? buildFailureAlert(entry.source, entry.error)
-      : buildCollectionCard(view, entry.inspection);
+      ? buildFailureAlert(entry.catalogEntry.source, entry.error)
+      : buildCollectionCard(view, entry.inspection, entry.catalogEntry);
   const cell = buildGridCell(content);
   return cell;
 }

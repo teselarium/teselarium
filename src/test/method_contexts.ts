@@ -86,7 +86,12 @@ export function readNoSiteDecisions(): SiteDecision[] {
 
 /** The `readCatalog` of handler and session tests: an empty catalog. A test that reads the catalog sets its own. */
 export function readEmptyCatalog(): Promise<Catalog> {
-  const catalog: Catalog = { mods: [], collections: [], mosaics: [] };
+  const catalog: Catalog = {
+    mods: [],
+    collections: [],
+    tiles: [],
+    mosaics: [],
+  };
   return Promise.resolve(catalog);
 }
 

@@ -408,7 +408,8 @@ export async function savesCopy(context: CaseContext): Promise<void> {
     .expect(save.params.copiedFrom)
     .toBe(resolveFixture(FIXTURE_REFERENCES.shownMosaic));
   context.expect(save.params.content).toContain('title: "My copy"');
-  context.expect(save.params.mosaic).toBe(undefined);
+  context.expect(save.params.kind).toBe("mosaic");
+  context.expect(save.params.entry).toBe(undefined);
   const open = await context.waitFor(
     findSettledRequest.bind(undefined, context, "mods.open"),
   );

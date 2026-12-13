@@ -42,6 +42,7 @@ const DRAFT_WITH_PORTRAITS = writeDraft([
 ]);
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: STORED_ADDRESS,
   place: "browser",
   root: "r1",

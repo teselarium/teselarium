@@ -18,6 +18,7 @@ const REMOTE_ADDRESS = "https://mosaics.example.net/maps/laureates.yml";
 const APP_ORIGIN_MOSAIC = `${APP_BASE_URL}mosaics/items.yaml`;
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: STORED_ADDRESS,
   place: "browser",
   root: "r1",
@@ -33,6 +34,7 @@ const STORED_ENTRY: UserCatalogEntry = {
 };
 
 const REMOTE_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: REMOTE_ADDRESS,
   place: "remote",
   root: null,
@@ -62,14 +64,15 @@ function returnNoEntries(): null {
   return null;
 }
 
-/** A context whose user catalog holds the stored and the remote entry, read from a memory database. */
+/** A context whose user catalog holds the stored and the remote entry, and `otherEntries`, read from a memory database. */
 async function buildUserCatalogContext(
   answer: ActionAnswer | null,
+  otherEntries: readonly UserCatalogEntry[] = [],
 ): Promise<UserCatalogContext> {
   const database = createMemoryBrowserDatabase<UserCatalogEntry>();
   await database.apply({
     putFiles: [{ address: STORED_ADDRESS, text: "mosaic: {}\n" }],
-    putEntries: [STORED_ENTRY, REMOTE_ENTRY],
+    putEntries: [STORED_ENTRY, REMOTE_ENTRY, ...otherEntries],
     deleteAddresses: [],
   });
   const asking = buildAskingContext(answer);
@@ -129,7 +132,8 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
     const { context, requestSpy } = await buildUserCatalogContext(true);
 
     const result = await sendRequest(context, "userCatalog.update", {
-      mosaic: STORED_ADDRESS,
+      kind: "mosaic",
+      entry: STORED_ADDRESS,
     });
 
     expect(result).toBe(true);
@@ -143,7 +147,8 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
     const { context, requestSpy } = await buildUserCatalogContext(true);
 
     await sendRequest(context, "userCatalog.export", {
-      mosaic: STORED_ADDRESS,
+      kind: "mosaic",
+      entry: STORED_ADDRESS,
     });
 
     expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
@@ -161,7 +166,7 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     expect(error.code).toBe(INVALID_PARAMS);
     expect(error.message).toBe(
-      'userCatalog.export: "mosaic" must be a non-empty string',
+      'userCatalog.export: "kind" must be one of "mosaic", "collection" or "tile"',
     );
     expect(requestSpy).not.toHaveBeenCalled();
   });
@@ -171,7 +176,8 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.update", {
-        mosaic: APP_ORIGIN_MOSAIC,
+        kind: "mosaic",
+        entry: APP_ORIGIN_MOSAIC,
       }),
     );
 
@@ -187,7 +193,8 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.export", {
-        mosaic: REMOTE_ADDRESS,
+        kind: "mosaic",
+        entry: REMOTE_ADDRESS,
       }),
     );
 
@@ -200,7 +207,8 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.update", {
-        mosaic: "./mosaics/items.yaml",
+        kind: "mosaic",
+        entry: "./mosaics/items.yaml",
       }),
     );
 
@@ -212,7 +220,8 @@ describe("userCatalog.update and userCatalog.export", function describeStoredReq
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.update", {
-        mosaic: STORED_ADDRESS,
+        kind: "mosaic",
+        entry: STORED_ADDRESS,
       }),
     );
 
@@ -235,7 +244,10 @@ describe("userCatalog.add", function describeAdd(): void {
   it("Add with a suggested address", async function asksWithSuggestion(): Promise<void> {
     const { context, requestSpy } = await buildUserCatalogContext(true);
 
-    await sendRequest(context, "userCatalog.add", { mosaic: REMOTE_ADDRESS });
+    await sendRequest(context, "userCatalog.add", {
+      kind: "mosaic",
+      entry: REMOTE_ADDRESS,
+    });
 
     expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
       kind: "catalogAdd",
@@ -247,11 +259,11 @@ describe("userCatalog.add", function describeAdd(): void {
     const { context } = await buildUserCatalogContext(true);
 
     const error = await catchMethodError(
-      sendRequest.bind(undefined, context, "userCatalog.add", { mosaic: 3 }),
+      sendRequest.bind(undefined, context, "userCatalog.add", { entry: 3 }),
     );
 
     expect(error.code).toBe(INVALID_PARAMS);
-    expect(error.message).toBe('userCatalog.add: "mosaic" must be a string');
+    expect(error.message).toBe('userCatalog.add: "entry" must be a string');
   });
 });
 
@@ -260,10 +272,12 @@ describe("userCatalog.remove", function describeRemove(): void {
     const { context, requestSpy } = await buildUserCatalogContext(true);
 
     await sendRequest(context, "userCatalog.remove", {
-      mosaic: STORED_ADDRESS,
+      kind: "mosaic",
+      entry: STORED_ADDRESS,
     });
     await sendRequest(context, "userCatalog.remove", {
-      mosaic: REMOTE_ADDRESS,
+      kind: "mosaic",
+      entry: REMOTE_ADDRESS,
     });
 
     expect(requestSpy.mock.calls).toEqual([
@@ -277,7 +291,8 @@ describe("userCatalog.remove", function describeRemove(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.remove", {
-        mosaic: APP_ORIGIN_MOSAIC,
+        kind: "mosaic",
+        entry: APP_ORIGIN_MOSAIC,
       }),
     );
 
@@ -294,7 +309,8 @@ describe("user catalog requests in a check", function describeInCheck(): void {
     context.readUserCatalog = returnNoEntries;
 
     const result = await sendRequest(context, "userCatalog.remove", {
-      mosaic: APP_ORIGIN_MOSAIC,
+      kind: "mosaic",
+      entry: APP_ORIGIN_MOSAIC,
     });
 
     expect(result).toBe(false);
@@ -314,6 +330,7 @@ describe("userCatalog.save", function describeSave(): void {
       await buildUserCatalogContext(SAVED_ADDRESS);
 
     const result = await sendRequest(context, "userCatalog.save", {
+      kind: "mosaic",
       content: DRAFT,
       copiedFrom: APP_ORIGIN_MOSAIC,
     });
@@ -332,8 +349,9 @@ describe("userCatalog.save", function describeSave(): void {
       await buildUserCatalogContext(STORED_ADDRESS);
 
     const result = await sendRequest(context, "userCatalog.save", {
+      kind: "mosaic",
       content: DRAFT,
-      mosaic: STORED_ADDRESS,
+      entry: STORED_ADDRESS,
     });
 
     expect(result).toBe(STORED_ADDRESS);
@@ -349,6 +367,7 @@ describe("userCatalog.save", function describeSave(): void {
     const { context } = await buildUserCatalogContext(false);
 
     const result = await sendRequest(context, "userCatalog.save", {
+      kind: "mosaic",
       content: DRAFT,
     });
 
@@ -360,7 +379,8 @@ describe("userCatalog.save", function describeSave(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.save", {
-        mosaic: "teselarium-browser:///r1/a.yaml",
+        kind: "mosaic",
+        entry: "teselarium-browser:///r1/a.yaml",
       }),
     );
 
@@ -376,8 +396,9 @@ describe("userCatalog.save", function describeSave(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.save", {
+        kind: "mosaic",
         content: DRAFT,
-        mosaic: REMOTE_ADDRESS,
+        entry: REMOTE_ADDRESS,
       }),
     );
 
@@ -392,6 +413,7 @@ describe("userCatalog.save", function describeSave(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.save", {
+        kind: "mosaic",
         content: DRAFT,
         copiedFrom: 3,
       }),
@@ -408,6 +430,7 @@ describe("userCatalog.save", function describeSave(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.save", {
+        kind: "mosaic",
         content: DRAFT,
       }),
     );
@@ -424,7 +447,8 @@ describe("userCatalog.history", function describeHistory(): void {
     const { context, requestSpy } = await buildUserCatalogContext(true);
 
     const result = await sendRequest(context, "userCatalog.history", {
-      mosaic: STORED_ADDRESS,
+      kind: "mosaic",
+      entry: STORED_ADDRESS,
     });
 
     expect(result).toBe(true);
@@ -439,7 +463,8 @@ describe("userCatalog.history", function describeHistory(): void {
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.history", {
-        mosaic: REMOTE_ADDRESS,
+        kind: "mosaic",
+        entry: REMOTE_ADDRESS,
       }),
     );
 
@@ -498,5 +523,108 @@ describe("userCatalog.exportFolder", function describeExportFolder(): void {
     });
 
     expect(result).toBe(false);
+  });
+});
+
+describe("entries of each kind", function describeEntryKinds(): void {
+  it("Two kinds at once", async function refusesUnknownParam(): Promise<void> {
+    const { context, requestSpy } = await buildUserCatalogContext(true);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.remove", {
+        kind: "mosaic",
+        entry: "teselarium-browser:///r1/a.yaml",
+        tile: "teselarium-browser:///r1/a.md",
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toBe('userCatalog.remove: unknown param "tile"');
+    expect(requestSpy).not.toHaveBeenCalled();
+  });
+
+  it("Kind a method does not take", async function refusesTileHistory(): Promise<void> {
+    const { context, requestSpy } = await buildUserCatalogContext(true);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.history", {
+        kind: "tile",
+        entry: "teselarium-browser:///r1/a.md",
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toBe(
+      'userCatalog.history: it takes the kind "mosaic", not "tile"',
+    );
+    expect(requestSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a save of another kind", async function refusesCollectionSave(): Promise<void> {
+    const { context } = await buildUserCatalogContext(true);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.save", {
+        kind: "collection",
+        content: "collection: {}\n",
+      }),
+    );
+
+    expect(error.message).toBe(
+      'userCatalog.save: it takes the kind "mosaic", not "collection"',
+    );
+  });
+
+  it("Collection removed by address", async function resolvesCollectionFolder(): Promise<void> {
+    const collectionAddress = new URL(
+      "./tiles/laureates/collection.yaml",
+      APP_BASE_URL,
+    ).href;
+    const { context, requestSpy } = await buildUserCatalogContext(true, [
+      { ...REMOTE_ENTRY, kind: "collection", address: collectionAddress },
+    ]);
+
+    await sendRequest(context, "userCatalog.remove", {
+      kind: "collection",
+      entry: "./tiles/laureates",
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "catalogRemove",
+        address: collectionAddress,
+      }),
+    );
+  });
+
+  it("refuses an entry of another kind at the address", async function refusesKindMismatch(): Promise<void> {
+    const { context } = await buildUserCatalogContext(true);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.export", {
+        kind: "tile",
+        entry: STORED_ADDRESS,
+      }),
+    );
+
+    expect(error.message).toBe(
+      `userCatalog.export: the tile "${STORED_ADDRESS}" is not stored in this browser`,
+    );
+  });
+
+  it("exports a stored tile", async function exportsTile(): Promise<void> {
+    const tileAddress = "teselarium-browser:///r1/tiles/han_kang.md";
+    const { context, requestSpy } = await buildUserCatalogContext(true, [
+      { ...STORED_ENTRY, kind: "tile", address: tileAddress },
+    ]);
+
+    await sendRequest(context, "userCatalog.export", {
+      kind: "tile",
+      entry: tileAddress,
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "catalogExport", address: tileAddress }),
+    );
   });
 });

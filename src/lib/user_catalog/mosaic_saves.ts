@@ -69,6 +69,7 @@ function buildNewEntry(
   time: string,
 ): UserCatalogEntry {
   const entry: UserCatalogEntry = {
+    kind: "mosaic",
     address: buildBrowserFileAddress(root, path),
     place: "browser",
     root,

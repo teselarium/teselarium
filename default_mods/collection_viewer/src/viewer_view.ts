@@ -1,18 +1,31 @@
 import type { CollectionInspection, ModEngine } from "../../mod_api.d.ts";
+import { buildErrorAlert } from "../../ui/alerts.ts";
 import { describeError } from "./error_messages.ts";
 
 /**
- * What the viewer opens tiles with: the engine, the tile viewer's mod
- * reference, and the status region for errors from opening it.
+ * What the viewer shows and opens tiles with: the engine, the tile viewer's
+ * mod reference, the target parameter and its inspection, the messages
+ * under the header (a user collection's removal or a refused request), the
+ * place of "Where it comes from", and the status region for errors from
+ * opening a tile. Mutable: an update inspects the target anew.
  */
 export interface ViewerView {
   engine: ModEngine;
   tileViewer: string;
+  target: string;
+  inspection: CollectionInspection;
+  messages: HTMLElement;
+  userEntry: HTMLElement;
   status: HTMLElement;
 }
 
 function showOpenError(view: ViewerView, error: unknown): void {
   view.status.textContent = describeError(error);
+}
+
+/** Shows a refused user catalog request in the messages, as an alert. */
+export function showError(view: ViewerView, error: unknown): void {
+  view.messages.replaceChildren(buildErrorAlert(describeError(error)));
 }
 
 /** Opens the tile viewer for a tile of the collection, with the collection's source as `from`. */

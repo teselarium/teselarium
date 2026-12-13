@@ -1,10 +1,15 @@
 import { isBrowserFileAddress } from "../../files/index.ts";
 import { loadModFile } from "../../mod/index.ts";
 import type { ModLoadOptions } from "../../mod/index.ts";
-import { buildUserMosaicEntries } from "../../user_catalog/index.ts";
+import {
+  buildUserCollectionEntries,
+  buildUserMosaicEntries,
+  buildUserTileEntries,
+} from "../../user_catalog/index.ts";
 import type {
   UserCatalogEntry,
   UserCatalogProvenance,
+  UserListedEntry,
 } from "../../user_catalog/index.ts";
 import type { ResolvedInstanceCatalog } from "./instance_catalog.ts";
 
@@ -14,11 +19,15 @@ export type CatalogListedBy = "instance" | "default" | "user";
 /** Where a catalog entry's file lives: stored in this browser, or anywhere else. */
 export type CatalogPlace = "remote" | "browser";
 
-/** A mod or collection of the catalog: the resolved address of its file, and its marks. */
+/**
+ * A mod, collection or tile of the catalog: the resolved address of its
+ * file, its marks, and the provenance of a user entry, or `null`.
+ */
 export interface CatalogEntry {
   source: string;
   listedBy: CatalogListedBy;
   place: CatalogPlace;
+  provenance: UserCatalogProvenance | null;
 }
 
 /** The mod whose default mosaic a catalog mosaic is. */
@@ -43,6 +52,7 @@ export interface CatalogMosaicEntry {
 export interface Catalog {
   mods: CatalogEntry[];
   collections: CatalogEntry[];
+  tiles: CatalogEntry[];
   mosaics: CatalogMosaicEntry[];
 }
 
@@ -61,6 +71,22 @@ function buildCatalogEntries(sources: readonly string[]): CatalogEntry[] {
       source,
       listedBy: "instance",
       place: readCatalogPlace(source),
+      provenance: null,
+    });
+  }
+  return entries;
+}
+
+function buildUserListedEntries(
+  listed: readonly UserListedEntry[],
+): CatalogEntry[] {
+  const entries: CatalogEntry[] = [];
+  for (const userEntry of listed) {
+    entries.push({
+      source: userEntry.source,
+      listedBy: "user",
+      place: readCatalogPlace(userEntry.source),
+      provenance: userEntry.provenance,
     });
   }
   return entries;
@@ -146,11 +172,11 @@ async function loadDefaultMosaicEntries(
 }
 
 /** The entries in order, without those whose source an earlier entry has. */
-function dedupeMosaicEntries(
-  entries: readonly CatalogMosaicEntry[],
-): CatalogMosaicEntry[] {
+function dedupeEntries<Entry extends { source: string }>(
+  entries: readonly Entry[],
+): Entry[] {
   const seenSources = new Set<string>();
-  const uniqueEntries: CatalogMosaicEntry[] = [];
+  const uniqueEntries: Entry[] = [];
   for (const entry of entries) {
     if (seenSources.has(entry.source)) {
       continue;
@@ -167,9 +193,10 @@ function dedupeMosaicEntries(
  * catalog. With the switch off, nothing is fetched. With it on, each catalog
  * mod's file is loaded, without its entrypoint, and its default mosaic
  * follows the instance catalog's mosaics, in mod order, marked with its mod.
- * The user catalog's mosaics come last, in order of addition. A mosaic
- * already listed keeps its first place and its marks, and a mod that fails
- * or declares no default mosaic adds nothing.
+ * The user catalog's mosaics come last, in order of addition, and so do its
+ * collections after the instance catalog's. Its tiles are the catalog's
+ * tiles. An entry already listed keeps its first place and its marks, and a
+ * mod that fails or declares no default mosaic adds nothing.
  */
 export async function buildCatalog(
   instanceCatalog: ResolvedInstanceCatalog,
@@ -186,8 +213,12 @@ export async function buildCatalog(
   }
   const catalog: Catalog = {
     mods: buildCatalogEntries(instanceCatalog.mods),
-    collections: buildCatalogEntries(instanceCatalog.collections),
-    mosaics: dedupeMosaicEntries([
+    collections: dedupeEntries([
+      ...buildCatalogEntries(instanceCatalog.collections),
+      ...buildUserListedEntries(buildUserCollectionEntries(userCatalog)),
+    ]),
+    tiles: buildUserListedEntries(buildUserTileEntries(userCatalog)),
+    mosaics: dedupeEntries([
       ...buildInstanceMosaicEntries(instanceCatalog.mosaics),
       ...defaultMosaics,
       ...buildUserCatalogMosaics(userCatalog),

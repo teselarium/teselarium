@@ -7,6 +7,7 @@ import type {
 } from "../../lib/user_catalog/index.ts";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
 import { CatalogDialogFrame } from "./CatalogDialogFrame.tsx";
+import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
 import { FilePickers } from "./FilePickers.tsx";
 import type { PickedSelection } from "./picked_selection.ts";
 import { ReviewList } from "./ReviewList.tsx";
@@ -22,7 +23,14 @@ import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
 /** The message of an update whose entry left the user catalog after the request. */
 export const GONE_ENTRY_MESSAGE =
-  "This mosaic is no longer stored in this browser.";
+  "This file is no longer stored in this browser.";
+
+/** The file types an update offers for each entry kind. */
+const UPDATE_FILE_TYPES: Record<UserCatalogEntry["kind"], string> = {
+  mosaic: ".yaml,.yml",
+  collection: ".yaml,.yml",
+  tile: ".md",
+};
 
 interface UpdateDialogProps {
   shownId: number;
@@ -52,9 +60,10 @@ function describeEntry(entry: UserCatalogEntry): string {
 }
 
 /**
- * `userCatalog.update`: "Update a mosaic", with "Choose file…" and a drop
- * zone. The picked file, whatever its name, is reviewed as the entry's
- * update. "Update" replaces the stored file at the same address and answers
+ * `userCatalog.update`: "Update a mosaic", "Update a collection" or "Update
+ * a tile", with "Choose file…" and a drop zone. The picked file, whatever
+ * its name, is reviewed as the entry's update, loaded as the entry's kind. A
+ * collection's update replaces only its file, not its tiles. "Update" replaces the stored file at the same address and answers
  * `true`. Cancel and Escape answer `false`.
  */
 export function UpdateDialog({
@@ -96,10 +105,11 @@ export function UpdateDialog({
   }
 
   const isBusy = review.phase === "reading" || review.phase === "applying";
+  const kindName = ENTRY_KIND_NAMES[entry?.kind ?? "mosaic"];
   return (
     <CatalogDialogFrame
       shownId={shownId}
-      title="Update a mosaic"
+      title={`Update a ${kindName.noun}`}
       mod={mod}
       error={
         entry === null && snapshot.isStarted ? GONE_ENTRY_MESSAGE : review.error
@@ -117,6 +127,8 @@ export function UpdateDialog({
       )}
       <FilePickers
         mode="update"
+        fileTypes={UPDATE_FILE_TYPES[entry?.kind ?? "mosaic"]}
+        updatedKind={kindName}
         isDisabled={isBusy || entry === null}
         onPick={handlePick}
         onPickError={review.showError}

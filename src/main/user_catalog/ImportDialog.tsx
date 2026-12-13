@@ -4,7 +4,7 @@ import { planImport } from "../../lib/user_catalog/index.ts";
 import type { ImportReview } from "../../lib/user_catalog/index.ts";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
 import { CatalogDialogFrame } from "./CatalogDialogFrame.tsx";
-import { FilePickers } from "./FilePickers.tsx";
+import { FilePickers, IMPORT_FILE_TYPES } from "./FilePickers.tsx";
 import type { PickedSelection } from "./picked_selection.ts";
 import { ReviewList } from "./ReviewList.tsx";
 import { useCatalogReview } from "./use_catalog_review.ts";
@@ -56,8 +56,9 @@ function describeImportError(
 }
 
 /**
- * `userCatalog.import`: "Import mosaics", with "Choose files…", "Choose
- * folder…" and a drop zone, then the review of the picked files. "Import"
+ * `userCatalog.import`: "Import", with "Choose files…", "Choose folder…" and
+ * a drop zone, then the review of the picked files: their mosaics,
+ * collections with their tiles, loose tiles and mods. "Import"
  * applies the checked rows and answers `true`. Cancel and Escape answer
  * `false`. When the browser refused the store, it says so and picks nothing.
  */
@@ -99,7 +100,7 @@ export function ImportDialog({
   return (
     <CatalogDialogFrame
       shownId={shownId}
-      title="Import mosaics"
+      title="Import"
       mod={mod}
       error={error}
       acceptLabel="Import"
@@ -108,11 +109,13 @@ export function ImportDialog({
       onCancel={handleCancel}
     >
       <p className="m-0 text-sm">
-        Mosaic files are kept in this browser. Only files ending in .yaml or
-        .yml are read.
+        Mosaics, tile collections and tiles are kept in this browser, with the
+        files they need from the same folder. Only files ending in .yaml, .yml
+        or .md are read.
       </p>
       <FilePickers
         mode="import"
+        fileTypes={IMPORT_FILE_TYPES}
         isDisabled={isBusy || !snapshot.isAvailable}
         onPick={handlePick}
         onPickError={review.showError}

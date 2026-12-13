@@ -57,8 +57,8 @@ export interface BrowserDatabase<Entry extends AddressedEntry> {
 
 /** The IndexedDB database of the app. A later store raises the version. */
 export const BROWSER_DATABASE_NAME = "teselarium";
-/** Version 2 added `versions`. */
-export const BROWSER_DATABASE_VERSION = 2;
+/** Version 2 added `versions`. Version 3 gave each entry a kind. */
+export const BROWSER_DATABASE_VERSION = 3;
 /** Keyed by address, `{ address, text }` as value. */
 export const FILES_STORE = "files";
 /** Keyed by the entry's address, `{ position, entry }` as value. */
@@ -384,7 +384,7 @@ async function clearIndexedDatabase(database: IDBDatabase): Promise<void> {
 }
 
 /**
- * What the upgrade to version 2 does with an entry: the entry in its new
+ * What the upgrade from version 1 to 2 does with an entry: the entry in its new
  * form, and, for an entry with a stored file, the time its text gets as its
  * "imported" version.
  */
@@ -401,6 +401,11 @@ export interface BrowserDatabaseOptions<Entry extends AddressedEntry> {
    * entry is kept, and its version gets the upgrade's time.
    */
   upgradeEntry?: (entry: Entry) => UpgradedEntry<Entry>;
+  /**
+   * Called by the upgrade from version 1 or 2 for each entry, after
+   * `upgradeEntry`: the entry with its kind. Without it, an entry is kept.
+   */
+  upgradeEntryKind?: (entry: Entry) => Entry;
   /** Called when the opening waits for another tab, which still has an older version open, to close. */
   onBlocked?: () => void;
   /** Called after this tab's connection closed because another tab opens a newer version. */
@@ -417,43 +422,74 @@ function upgradeWithTime<Entry extends AddressedEntry>(
   return upgraded;
 }
 
-/** Upgrades each entry, and writes one "imported" version for each entry with a stored file, inside the upgrade's transaction. */
-async function writeImportedVersions<Entry extends AddressedEntry>(
+function keepEntry<Entry extends AddressedEntry>(entry: Entry): Entry {
+  return entry;
+}
+
+/** The upgrades of each entry, with their defaults. */
+interface EntryUpgrades<Entry extends AddressedEntry> {
+  toVersionTwo: (entry: Entry) => UpgradedEntry<Entry>;
+  toVersionThree: (entry: Entry) => Entry;
+}
+
+/** Writes the "imported" version of an entry of version 1 with a stored file. */
+async function writeImportedVersion(
   transaction: IDBTransaction,
-  upgradeEntry: (entry: Entry) => UpgradedEntry<Entry>,
+  address: string,
+  savedAt: string,
 ): Promise<void> {
   const filesStore = transaction.objectStore(FILES_STORE);
+  const file = (await readRequest(filesStore.get(address))) as
+    StoredFile | undefined;
+  if (file === undefined) {
+    return;
+  }
+  const version: StoredVersion = {
+    address,
+    savedAt,
+    kind: "imported",
+    text: file.text,
+  };
+  transaction.objectStore(VERSIONS_STORE).put(version);
+}
+
+/**
+ * Upgrades each entry from `oldVersion`, inside the upgrade's transaction:
+ * from version 1, to version 2 with one "imported" version for each entry
+ * with a stored file, then, from version 1 or 2, to version 3.
+ */
+async function writeUpgradedEntries<Entry extends AddressedEntry>(
+  transaction: IDBTransaction,
+  oldVersion: number,
+  upgrades: EntryUpgrades<Entry>,
+): Promise<void> {
   const catalogStore = transaction.objectStore(USER_CATALOG_STORE);
-  const versionsStore = transaction.objectStore(VERSIONS_STORE);
   const records = (await readRequest(
     catalogStore.getAll(),
   )) as PositionedEntry<Entry>[];
   for (const record of records) {
     const address = record.entry.address;
-    const upgraded = upgradeEntry(record.entry);
-    catalogStore.put({ ...record, entry: upgraded.entry }, address);
-    const file = (await readRequest(filesStore.get(address))) as
-      StoredFile | undefined;
-    if (file === undefined) {
-      continue;
+    let entry = record.entry;
+    if (oldVersion === 1) {
+      const upgraded = upgrades.toVersionTwo(entry);
+      entry = upgraded.entry;
+      await writeImportedVersion(transaction, address, upgraded.savedAt);
     }
-    const version: StoredVersion = {
+    catalogStore.put(
+      { ...record, entry: upgrades.toVersionThree(entry) },
       address,
-      savedAt: upgraded.savedAt,
-      kind: "imported",
-      text: file.text,
-    };
-    versionsStore.put(version);
+    );
   }
 }
 
 /** Aborts the upgrade when its writes fail, so the database stays at its old version. */
-async function upgradeVersions<Entry extends AddressedEntry>(
+async function upgradeEntries<Entry extends AddressedEntry>(
   transaction: IDBTransaction,
-  upgradeEntry: (entry: Entry) => UpgradedEntry<Entry>,
+  oldVersion: number,
+  upgrades: EntryUpgrades<Entry>,
 ): Promise<void> {
   try {
-    await writeImportedVersions(transaction, upgradeEntry);
+    await writeUpgradedEntries(transaction, oldVersion, upgrades);
   } catch {
     transaction.abort();
   }
@@ -478,8 +514,13 @@ function createStores<Entry extends AddressedEntry>(
     versionsStore.createIndex(VERSIONS_ADDRESS_INDEX, "address");
   }
   const transaction = request.transaction;
-  if (event.oldVersion === 1 && transaction !== null) {
-    void upgradeVersions(transaction, options.upgradeEntry ?? upgradeWithTime);
+  const hasEntries = event.oldVersion === 1 || event.oldVersion === 2;
+  if (hasEntries && transaction !== null) {
+    const upgrades: EntryUpgrades<Entry> = {
+      toVersionTwo: options.upgradeEntry ?? upgradeWithTime,
+      toVersionThree: options.upgradeEntryKind ?? keepEntry,
+    };
+    void upgradeEntries(transaction, event.oldVersion, upgrades);
   }
 }
 
@@ -549,9 +590,9 @@ class IndexedBrowserDatabase<
 
 /**
  * Opens the app's IndexedDB database, creating its stores the first time and
- * upgrading a version 1 database to version 2. Resolves with `null` when the
- * browser has no IndexedDB or refuses to open it, as some private windows
- * do, and when the upgrade fails, which leaves the data at version 1.
+ * upgrading a version 1 or 2 database to version 3. Resolves with `null` when
+ * the browser has no IndexedDB or refuses to open it, as some private windows
+ * do, and when the upgrade fails, which leaves the data at its old version.
  */
 export async function openBrowserDatabase<Entry extends AddressedEntry>(
   options: BrowserDatabaseOptions<Entry> = {},

@@ -256,13 +256,13 @@ async function waitForHandlers(request: FakeOpenRequest): Promise<void> {
 }
 
 describe("openBrowserDatabase", function describeOpenBrowserDatabase(): void {
-  it("opens version 2", async function opensVersionTwo(): Promise<void> {
+  it("opens version 3", async function opensVersionThree(): Promise<void> {
     const request = buildFakeOpenRequest();
     const factory = buildFakeFactory(request);
 
     void openBrowserDatabase<TestEntry>({ factory });
 
-    expect(factory.open).toHaveBeenCalledWith("teselarium", 2);
+    expect(factory.open).toHaveBeenCalledWith("teselarium", 3);
   });
 
   it("resolves to null when the upgrade fails", async function failsUpgrade(): Promise<void> {

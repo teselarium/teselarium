@@ -31,12 +31,12 @@ readModValue(localStorage, slot, "selected"); // unchanged
 
 ### Browser database
 
-The IndexedDB database `teselarium`, version 2, has three object stores:
+The IndexedDB database `teselarium`, version 3, has three object stores:
 
 | Store | Key | Value |
 | --- | --- | --- |
 | `files` | the file's `teselarium-browser:` address | `{ address, text }` |
-| `user-catalog` | the entry's address | `{ position, entry }`, where `entry` is the user catalog entry and `position` its place in the order of addition |
+| `user-catalog` | the entry's address | `{ position, entry }`, where `entry` is the user catalog entry, with its `kind` from version 3 on, and `position` its place in the order of addition |
 | `versions` | `[address, savedAt]`, with an index `address` on `address` | `{ address, savedAt, kind, text }`, one text a stored file had, where `kind` is `"imported"`, `"updated"`, `"saved"` or `"restored"` and `savedAt` an ISO 8601 time in UTC. Added in version 2. |
 
 - `BrowserDatabase<Entry>`: the interface the app uses, generic over the entry type, which only needs an `address`:
@@ -48,6 +48,7 @@ The IndexedDB database `teselarium`, version 2, has three object stores:
 - `openBrowserDatabase(options?)`: opens the database, creating its stores on the first open and upgrading an older version (`onupgradeneeded`). It resolves with `null` when the browser has no IndexedDB, refuses to open it, as some private windows do, or the upgrade fails. `options` (`BrowserDatabaseOptions`) are:
   - `factory`: the `IDBFactory`, `globalThis.indexedDB` by default;
   - `upgradeEntry(entry)`: what the upgrade from version 1 does with each entry, `{ entry, savedAt }`, see below;
+  - `upgradeEntryKind(entry)`: what the upgrade from version 1 or 2 does with each entry, after `upgradeEntry`: the entry with its kind, see below;
   - `onBlocked()`: called when the opening waits for another tab, which still has an older version open, to close;
   - `onVersionChange()`: called after this tab's connection closed because another tab opens a newer version.
 - `createMemoryBrowserDatabase()`: a new, empty `BrowserDatabase` kept in memory, with the same order rules. Unit tests use it in place of IndexedDB, which jsdom does not have. The IndexedDB version is tested in the browsers, in the e2e tests tagged `@storage`.
@@ -57,18 +58,20 @@ The IndexedDB database `teselarium`, version 2, has three object stores:
 
 Every write that changes a stored file's text, whether an import, an update from a file, a save, a restore or a conflict choice, puts a version with the new text in the same transaction. So the newest version of a file is always its current text, and a text that is replaced is still the version before it. The database keeps what it is given: which versions to keep is decided by the [user catalog](../../user_catalog/README.md#versions) when it plans a write, and its deletions go in the same `apply`. It keeps the 20 newest versions of a file, and always the version it was last imported, updated from a file or exported with.
 
-#### The upgrade from version 1
+#### Upgrades from older versions
 
-`onupgradeneeded` creates the stores a database lacks, so a new database gets all three. From version 1, it then runs in the upgrade's transaction:
+`onupgradeneeded` creates the stores a database lacks, so a new database gets all three. It then upgrades each entry in the upgrade's transaction:
 
-1. each entry is put back as `upgradeEntry(entry).entry`. The user catalog gives the entry its sync state: a stored entry is synced with its imported text (see the [user catalog](../../user_catalog/README.md#sync-state));
-2. each entry with a stored file gets one `"imported"` version of its current text, at `upgradeEntry(entry).savedAt`, its last update or its import time.
+1. from version 1 only, the entry becomes `upgradeEntry(entry).entry`. The user catalog gives the entry its sync state: a stored entry is synced with its imported text (see the [user catalog](../../user_catalog/README.md#sync-state)). Each entry with a stored file gets one `"imported"` version of its current text, at `upgradeEntry(entry).savedAt`, its last update or its import time;
+2. from version 1 or 2, the entry is put back as `upgradeEntryKind(entry)`. Every entry of those versions is a mosaic, so the user catalog gives it the kind `"mosaic"` (see the [user catalog](../../user_catalog/README.md#entries-and-provenance)).
 
-A write of the upgrade that fails aborts the transaction, so the data stays at version 1 and `openBrowserDatabase` resolves with `null`, as for any opening that fails: the app starts with the empty, read-only user catalog, and the next load tries the upgrade again.
+Files and versions keep their form in version 3. A write of the upgrade that fails aborts the transaction, so the data stays at its old version and `openBrowserDatabase` resolves with `null`, as for any opening that fails: the app starts with the empty, read-only user catalog, and the next load tries the upgrade again.
+
+An older app that opens a version 3 database fails to open it, and lists no stored entry, as when the storage cannot be used.
 
 #### Other tabs
 
-A tab with version 1 open has no `versionchange` handler, so a tab that opens version 2 waits until the older tab is closed or reloaded. Meanwhile `onBlocked` is called, and the user catalog store says so (see the [main module](../../../main/README.md#the-user-catalog)). From version 2 on, a connection closes itself on `versionchange` and calls `onVersionChange`, so a later upgrade in another tab is never blocked, and the store asks for a reload of the tab whose connection closed.
+A tab with version 1 open has no `versionchange` handler, so a tab that opens version 2 waits until the older tab is closed or reloaded. Meanwhile `onBlocked` is called, and the user catalog store says so (see the [main module](../../../main/README.md#the-user-catalog)). From version 2 on, a connection closes itself on `versionchange` and calls `onVersionChange`, so a later upgrade in another tab, such as the one to version 3, is never blocked, and the store asks for a reload of the tab whose connection closed.
 
 Example:
 

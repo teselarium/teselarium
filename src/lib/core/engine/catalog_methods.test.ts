@@ -30,6 +30,7 @@ function recordFetch(
 }
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: "teselarium-browser:///r1/maps/nobel_map.yaml",
   place: "browser",
   root: "r1",
@@ -45,6 +46,7 @@ const STORED_ENTRY: UserCatalogEntry = {
 };
 
 const REMOTE_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: "https://mosaics.example.net/maps/laureates.yml",
   place: "remote",
   root: null,
@@ -59,7 +61,11 @@ const REMOTE_ENTRY: UserCatalogEntry = {
   syncedAt: null,
 };
 
-const INSTANCE_MARKS = { listedBy: "instance", place: "remote" };
+const INSTANCE_MARKS = {
+  listedBy: "instance",
+  place: "remote",
+  provenance: null,
+};
 
 /**
  * A context of a mod with no permission, whose catalog is `CATALOG` with the
@@ -101,6 +107,7 @@ describe("catalog.list", function describeCatalogList(): void {
     expect(result).toEqual({
       mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
       collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+      tiles: [],
       mosaics: [
         {
           source: BOOKS_MOSAIC_SOURCE,
@@ -121,6 +128,7 @@ describe("catalog.list", function describeCatalogList(): void {
     expect(result).toEqual({
       mods: [{ source: BOOK_LIST_MOD_SOURCE, ...INSTANCE_MARKS }],
       collections: [{ source: BOOKS_COLLECTION_SOURCE, ...INSTANCE_MARKS }],
+      tiles: [],
       mosaics: [
         {
           source: BOOKS_MOSAIC_SOURCE,

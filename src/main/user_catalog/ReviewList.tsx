@@ -6,29 +6,36 @@ import type {
   ImportReview,
   ImportReviewRow,
 } from "../../lib/user_catalog/index.ts";
-import { STATUS_VIEWS } from "./review_statuses.ts";
+import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
+import { describeTileSummary, STATUS_VIEWS } from "./review_statuses.ts";
 import { Badge } from "../Badge.tsx";
 import { StageDialogDescription } from "../stage/StageDialogParts.tsx";
 
 interface ReviewListProps {
   review: ImportReview;
-  /** The checked rows, by index. */
-  checked: ReadonlySet<number>;
-  /** The choice of each conflict, by index. */
-  choices: ReadonlyMap<number, ConflictChoice>;
+  /** The checked rows, by address. */
+  checked: ReadonlySet<string>;
+  /** The choice of each conflict, a collection's tiles included, by address. */
+  choices: ReadonlyMap<string, ConflictChoice>;
   isDisabled: boolean;
-  onToggle: (index: number, isChecked: boolean) => void;
-  onChoose: (index: number, choice: ConflictChoice) => void;
+  onToggle: (address: string, isChecked: boolean) => void;
+  onChoose: (address: string, choice: ConflictChoice) => void;
 }
 
 interface ReviewRowProps {
   row: ImportReviewRow;
-  index: number;
   isChecked: boolean;
+  choices: ReadonlyMap<string, ConflictChoice>;
+  isDisabled: boolean;
+  onToggle: (address: string, isChecked: boolean) => void;
+  onChoose: (address: string, choice: ConflictChoice) => void;
+}
+
+interface RowDetailsProps {
+  row: ImportReviewRow;
   choice: ConflictChoice | null;
   isDisabled: boolean;
-  onToggle: (index: number, isChecked: boolean) => void;
-  onChoose: (index: number, choice: ConflictChoice) => void;
+  onChoose: (address: string, choice: ConflictChoice) => void;
 }
 
 /** The choices of a conflict, in the order the review offers them (`user-catalog`, "Conflict choices"). */
@@ -42,12 +49,15 @@ const CONFLICT_CHOICE_LABELS: Record<ConflictChoice, string> = {
 const REPLACES_LOCAL_CHANGES_MESSAGE =
   "The changes made here since the last export are replaced. They stay in the history.";
 
+/** The statuses of a collection's tile that its row lists by name, under its summary. */
+const TILE_STATUSES_SHOWN = new Set(["conflict", "changed-here", "not-tile"]);
+
 interface ConflictChoicesProps {
   path: string;
-  index: number;
+  address: string;
   choice: ConflictChoice | null;
   isDisabled: boolean;
-  onChoose: (index: number, choice: ConflictChoice) => void;
+  onChoose: (address: string, choice: ConflictChoice) => void;
 }
 
 /**
@@ -57,7 +67,7 @@ interface ConflictChoicesProps {
  */
 function ConflictChoices({
   path,
-  index,
+  address,
   choice,
   isDisabled,
   onChoose,
@@ -72,12 +82,12 @@ function ConflictChoices({
       >
         <input
           type="radio"
-          name={`conflict-${index}`}
+          name={`conflict-${address}`}
           value={value}
           className="size-5 accent-primary"
           checked={choice === conflictChoice}
           disabled={isDisabled}
-          onChange={onChoose.bind(undefined, index, conflictChoice)}
+          onChange={onChoose.bind(undefined, address, conflictChoice)}
         />
         {label}
       </label>,
@@ -105,22 +115,36 @@ function describeIgnored(count: number): string {
   return `${count} other files were ignored.`;
 }
 
-function ReviewRow({
+function describeModFiles(count: number): string {
+  if (count === 0) {
+    return "Mods cannot be imported yet.";
+  }
+  const files = count === 1 ? "1 other file" : `${count} other files`;
+  const description = `Its folder holds ${files}. Mods cannot be imported yet.`;
+  return description;
+}
+
+/** The path, kind and status of a row, which wrap on a narrow dialog. */
+function RowHeading({ row }: { row: ImportReviewRow }): ReactElement {
+  const view = STATUS_VIEWS[row.status];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code className="text-sm wrap-anywhere">{row.path}</code>
+      <span className="text-sm text-muted-foreground" data-review-kind="">
+        {ENTRY_KIND_NAMES[row.kind].label}
+      </span>
+      <Badge variant={view.variant}>{view.label}</Badge>
+    </div>
+  );
+}
+
+/** What a row says under its heading: its title, error, warnings, and its conflict's choices. */
+function RowDetails({
   row,
-  index,
-  isChecked,
   choice,
   isDisabled,
-  onToggle,
   onChoose,
-}: ReviewRowProps): ReactElement {
-  const view = STATUS_VIEWS[row.status];
-  const isCheckable = isCheckableRow(row);
-
-  function handleCheckedChange(checkedState: boolean | "indeterminate"): void {
-    onToggle(index, checkedState === true);
-  }
-
+}: RowDetailsProps): ReactElement {
   const warnings: ReactElement[] = [];
   for (const warning of row.warnings) {
     warnings.push(
@@ -130,7 +154,101 @@ function ReviewRow({
     );
   }
   return (
-    <li className="flex gap-3 py-2" data-review-row={row.status}>
+    <>
+      {row.title === null ? null : (
+        <span className="text-sm wrap-anywhere">{row.title}</span>
+      )}
+      {row.error === null ? null : (
+        <p className="m-0 text-sm text-destructive wrap-anywhere">
+          {row.error}
+        </p>
+      )}
+      {warnings.length === 0 ? null : (
+        <ul className="m-0 list-none p-0 text-sm wrap-anywhere">{warnings}</ul>
+      )}
+      {row.status === "conflict" ? (
+        <ConflictChoices
+          path={row.path}
+          address={row.address}
+          choice={choice}
+          isDisabled={isDisabled}
+          onChoose={onChoose}
+        />
+      ) : null}
+    </>
+  );
+}
+
+interface CollectionTilesProps {
+  row: ImportReviewRow;
+  choices: ReadonlyMap<string, ConflictChoice>;
+  isDisabled: boolean;
+  onChoose: (address: string, choice: ConflictChoice) => void;
+}
+
+/** A collection's summary, and its tiles that need a look: those in conflict, changed here, or not tiles. */
+function CollectionTiles({
+  row,
+  choices,
+  isDisabled,
+  onChoose,
+}: CollectionTilesProps): ReactElement | null {
+  if (row.tileSummary === null) {
+    return null;
+  }
+  const shownTiles: ReactElement[] = [];
+  for (const tile of row.tiles) {
+    if (TILE_STATUSES_SHOWN.has(tile.status)) {
+      shownTiles.push(
+        <li key={tile.address} className="flex flex-col gap-1 py-1">
+          <RowHeading row={tile} />
+          <RowDetails
+            row={tile}
+            choice={choices.get(tile.address) ?? null}
+            isDisabled={isDisabled}
+            onChoose={onChoose}
+          />
+        </li>,
+      );
+    }
+  }
+  return (
+    <>
+      <p className="m-0 text-sm wrap-anywhere" data-tile-summary="">
+        {describeTileSummary(row.tileSummary)}
+      </p>
+      {shownTiles.length === 0 ? null : (
+        <ul
+          aria-label={`Tiles of ${row.path}`}
+          className="m-0 list-none border-l-2 py-0 pr-0 pl-3"
+        >
+          {shownTiles}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function ReviewRow({
+  row,
+  isChecked,
+  choices,
+  isDisabled,
+  onToggle,
+  onChoose,
+}: ReviewRowProps): ReactElement {
+  const isCheckable = isCheckableRow(row);
+
+  function handleCheckedChange(checkedState: boolean | "indeterminate"): void {
+    onToggle(row.address, checkedState === true);
+  }
+
+  return (
+    <li
+      className="flex gap-3 py-2"
+      data-review-row={row.status}
+      data-review-row-kind={row.kind}
+    >
       {/* 32px on a phone, as touch needs; the app's usual size from `sm`. */}
       <Checkbox
         className="mt-0.5 size-8 shadow-none sm:size-5"
@@ -140,36 +258,28 @@ function ReviewRow({
         onCheckedChange={handleCheckedChange}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="text-sm wrap-anywhere">{row.path}</code>
-          <Badge variant={view.variant}>{view.label}</Badge>
-        </div>
-        {row.title === null ? null : (
-          <span className="text-sm wrap-anywhere">{row.title}</span>
-        )}
-        {row.error === null ? null : (
-          <p className="m-0 text-sm text-destructive wrap-anywhere">
-            {row.error}
+        <RowHeading row={row} />
+        <RowDetails
+          row={row}
+          choice={choices.get(row.address) ?? null}
+          isDisabled={isDisabled}
+          onChoose={onChoose}
+        />
+        <CollectionTiles
+          row={row}
+          choices={choices}
+          isDisabled={isDisabled}
+          onChoose={onChoose}
+        />
+        {row.kind === "mod" ? (
+          <p className="m-0 text-sm wrap-anywhere">
+            {describeModFiles(row.modFileCount)}
           </p>
-        )}
-        {warnings.length === 0 ? null : (
-          <ul className="m-0 list-none p-0 text-sm wrap-anywhere">
-            {warnings}
-          </ul>
-        )}
+        ) : null}
         {row.status === "missing" ? (
           <StageDialogDescription>
             Check it to remove it from your catalog.
           </StageDialogDescription>
-        ) : null}
-        {row.status === "conflict" ? (
-          <ConflictChoices
-            path={row.path}
-            index={index}
-            choice={choice}
-            isDisabled={isDisabled}
-            onChoose={onChoose}
-          />
         ) : null}
         {row.replacesLocalChanges ? (
           <p
@@ -194,14 +304,13 @@ export function ReviewList({
   onChoose,
 }: ReviewListProps): ReactElement {
   const rows: ReactElement[] = [];
-  for (const [index, row] of review.rows.entries()) {
+  for (const row of review.rows) {
     rows.push(
       <ReviewRow
-        key={`${row.status}:${row.path}:${index}`}
+        key={row.address}
         row={row}
-        index={index}
-        isChecked={checked.has(index)}
-        choice={choices.get(index) ?? null}
+        isChecked={checked.has(row.address)}
+        choices={choices}
         isDisabled={isDisabled}
         onToggle={onToggle}
         onChoose={onChoose}
@@ -212,7 +321,7 @@ export function ReviewList({
     <div className="flex min-h-0 flex-col gap-2">
       {rows.length === 0 ? (
         <StageDialogDescription>
-          No mosaic file was picked.
+          No file to import was picked.
         </StageDialogDescription>
       ) : (
         <ul

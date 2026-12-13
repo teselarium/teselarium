@@ -18,16 +18,17 @@ export type ReviewPhase = "pick" | "reading" | "review" | "applying";
 export interface CatalogReview {
   phase: ReviewPhase;
   review: ImportReview | null;
-  checked: ReadonlySet<number>;
-  /** The choice of each conflict, by row index. */
-  choices: ReadonlyMap<number, ConflictChoice>;
+  /** The checked rows, by address. */
+  checked: ReadonlySet<string>;
+  /** The choice of each conflict, nested tiles included, by row address. */
+  choices: ReadonlyMap<string, ConflictChoice>;
   error: string | null;
   /** Whether a checked row or the conflicts' choices can be applied, so the apply button is enabled. */
   canApply: boolean;
   /** Reads picked files into a review with `plan`. */
   startReview: (plan: () => Promise<ImportReview>) => void;
-  toggle: (index: number, isChecked: boolean) => void;
-  choose: (index: number, choice: ConflictChoice) => void;
+  toggle: (address: string, isChecked: boolean) => void;
+  choose: (address: string, choice: ConflictChoice) => void;
   showError: (message: string) => void;
   /** Applies the checked rows. Resolves with whether the store changed. */
   apply: () => Promise<boolean>;
@@ -39,8 +40,8 @@ function describeError(error: unknown): string {
 
 function canApplyChoices(
   review: ImportReview | null,
-  checked: ReadonlySet<number>,
-  choices: ReadonlyMap<number, ConflictChoice>,
+  checked: ReadonlySet<string>,
+  choices: ReadonlyMap<string, ConflictChoice>,
 ): boolean {
   if (review === null) {
     return false;
@@ -56,8 +57,8 @@ function canApplyChoices(
 export function useCatalogReview(store: UserCatalogStore): CatalogReview {
   const [phase, setPhase] = useState<ReviewPhase>("pick");
   const [review, setReview] = useState<ImportReview | null>(null);
-  const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
-  const [choices, setChoices] = useState<ReadonlyMap<number, ConflictChoice>>(
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const [choices, setChoices] = useState<ReadonlyMap<string, ConflictChoice>>(
     new Map(),
   );
   const [error, setError] = useState<string | null>(null);
@@ -80,19 +81,19 @@ export function useCatalogReview(store: UserCatalogStore): CatalogReview {
     void readReview(plan);
   }
 
-  function toggle(index: number, isChecked: boolean): void {
+  function toggle(address: string, isChecked: boolean): void {
     const nextChecked = new Set(checked);
     if (isChecked) {
-      nextChecked.add(index);
+      nextChecked.add(address);
     } else {
-      nextChecked.delete(index);
+      nextChecked.delete(address);
     }
     setChecked(nextChecked);
   }
 
-  function choose(index: number, choice: ConflictChoice): void {
+  function choose(address: string, choice: ConflictChoice): void {
     const nextChoices = new Map(choices);
-    nextChoices.set(index, choice);
+    nextChoices.set(address, choice);
     setChoices(nextChoices);
   }
 

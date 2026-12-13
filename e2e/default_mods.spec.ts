@@ -81,6 +81,7 @@ import {
   readTestCatalogMods,
   readTestCatalogMosaics,
 } from "./test_catalog.ts";
+import { pickNamedFolder } from "./folder_picks.ts";
 import { buildStoredSeedEntry, seedUserCatalog } from "./user_catalog_seeds.ts";
 import type { UserCatalogSeed } from "./user_catalog_seeds.ts";
 import {
@@ -643,6 +644,9 @@ const COLLECTION_EXPLORER_CASES = [
   "lists the collections of the catalog as cards",
   "lists a collection that cannot be inspected as an alert",
   "opens the viewer for the selected collection",
+  "marks a user collection Browser and Added by you, and others Remote",
+  "imports with an answer",
+  "adds by URL, cancelled",
   "keeps its own styles to layout",
   "draws each collection on the card background",
   "draws a failure with the destructive border",
@@ -678,6 +682,10 @@ const COLLECTION_VIEWER_CASES = [
   "draws issue levels as badges",
   "draws the tiles in a card, with the count under the filter",
   "keeps the filter field to a readable width",
+  "shows where a stored collection comes from",
+  "shows where a remote collection comes from",
+  "shows nothing of the kind for an instance collection",
+  "removes a stored collection",
 ];
 
 /** The cases of the mosaic explorer's test file (default_mods/mosaic_explorer/test/test.ts), in order. */
@@ -2871,8 +2879,12 @@ function readPlaceBadgeColors(): {
   return badges;
 }
 
-async function readPlaceBadgeContrasts(page: Page): Promise<BadgeContrast[]> {
-  const frame = await findModFrame(page, "Mosaics");
+/** The place badges of the explorer of `section`, the mosaic explorer by default, with each one's contrast. */
+async function readPlaceBadgeContrasts(
+  page: Page,
+  section = "Mosaics",
+): Promise<BadgeContrast[]> {
+  const frame = await findModFrame(page, section);
   const contrasts: BadgeContrast[] = [];
   for (const badge of await frame.evaluate(readPlaceBadgeColors)) {
     contrasts.push({
@@ -2884,9 +2896,12 @@ async function readPlaceBadgeContrasts(page: Page): Promise<BadgeContrast[]> {
   return contrasts;
 }
 
-async function readLowestPlaceBadgeContrast(page: Page): Promise<number> {
+async function readLowestPlaceBadgeContrast(
+  page: Page,
+  section = "Mosaics",
+): Promise<number> {
   let lowest = Number.POSITIVE_INFINITY;
-  for (const badge of await readPlaceBadgeContrasts(page)) {
+  for (const badge of await readPlaceBadgeContrasts(page, section)) {
     lowest = Math.min(lowest, badge.contrast);
   }
   return lowest;
@@ -2906,7 +2921,7 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
       .getByRole("button", { name: "Import…" })
       .click();
     const dialog = page.locator("dialog[open]");
-    await dialog.getByLabel("Mosaic files").setInputFiles({
+    await dialog.getByLabel("Files to import").setInputFiles({
       name: "nobel_map.yaml",
       mimeType: "application/yaml",
       buffer: Buffer.from(writeTilesMosaic(page, "Imported books")),
@@ -3019,6 +3034,179 @@ test.describe("Mosaic explorer and viewer of user mosaics", function describeUse
     await expect
       .poll(readLowestPlaceBadgeContrast.bind(undefined, page))
       .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+  });
+});
+
+/** The files of the folder `laureates`: a collection that lists two tiles, and both tiles. */
+const LAUREATES_FILES = {
+  "collection.yaml": [
+    "collection:",
+    '  title: "Laureates"',
+    '  description: "Two laureates, imported with their collection."',
+    "  tiles:",
+    '    - path: "./tiles/a.md"',
+    '    - path: "./tiles/b.md"',
+    "",
+  ].join("\n"),
+  "tiles/a.md": '---\ntitle: "A"\n---\n\nA\n',
+  "tiles/b.md": '---\ntitle: "B"\n---\n\nB\n',
+};
+
+/** A stored collection titled `title` and the stored tile it lists, seeded in the folder `my-mosaics`. */
+function buildStoredCollectionSeed(title: string): UserCatalogSeed {
+  const collection = buildStoredSeedEntry(
+    "laureates/collection.yaml",
+    "collection",
+  );
+  const tile = buildStoredSeedEntry("laureates/tiles/a.md", "tile");
+  const seed: UserCatalogSeed = {
+    entries: [collection, tile],
+    files: {
+      [collection.address]: [
+        "collection:",
+        `  title: "${title}"`,
+        "  tiles:",
+        '    - path: "./tiles/a.md"',
+        "",
+      ].join("\n"),
+      [tile.address]: '---\ntitle: "A"\n---\n\nA\n',
+    },
+  };
+  return seed;
+}
+
+function collectionCard(page: Page, title: string): Locator {
+  return collectionExplorerCards(page).filter({
+    has: page.getByRole("heading", { name: title }),
+  });
+}
+
+test.describe("Collection explorer and viewer of user collections", function describeUserCollections(): void {
+  test("Import from the collection explorer", async function importsCollection({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    await openSection(page, "Tiles");
+    await waitForCollectionList(page);
+    const explorer = await findModFrame(page, "Tiles");
+    await markFrame(explorer);
+
+    await collectionExplorerFrame(page)
+      .getByRole("button", { name: "Import…" })
+      .click();
+    const dialog = page.locator("dialog[open]");
+    await pickNamedFolder(
+      dialog.getByLabel("Folder to import"),
+      "laureates",
+      LAUREATES_FILES,
+    );
+    await expect(dialog).toContainText("Lists 2 tiles: 2 new.");
+    await dialog.getByRole("button", { name: "Import" }).click();
+
+    const card = collectionCard(page, "Laureates");
+    await expect(card.getByText("Browser", { exact: true })).toBeVisible();
+    await expect(card.getByText("Added by you")).toBeVisible();
+    await expect(card.getByText("2 tiles")).toBeVisible();
+    expect(await isFrameMarked(explorer)).toBe(true);
+  });
+
+  test("Removed from the viewer, its tiles kept", async function removesKeepingTiles({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    const seed = buildStoredCollectionSeed("Stored laureates");
+    await seedUserCatalog(page, seed);
+
+    await page.goto(
+      `/#/run?mod=collection_viewer&target=${encodeURIComponent(seed.entries[0].address)}`,
+    );
+    const viewer = collectionViewerFrame(page);
+    const section = viewer.getByRole("region", { name: "Where it comes from" });
+    await expect(section).toContainText("laureates/collection.yaml");
+    await section.getByRole("button", { name: "Remove" }).click();
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog).toContainText(
+      'Remove "Stored laureates" from your catalog?',
+    );
+    await dialog.getByRole("button", { name: "Remove" }).click();
+
+    await expect(
+      viewer.getByRole("status").filter({ hasText: "removed" }),
+    ).toHaveText("The collection was removed from your catalog.");
+    await expect(viewer.getByRole("button", { name: "Remove" })).toHaveCount(0);
+    await openSection(page, "Settings");
+    await expect(page.locator("[data-user-mosaics]")).toContainText(
+      "You added 1 tile, stored in this browser.",
+    );
+  });
+
+  test("Badges and buttons on a phone in both schemes", async function laysOutOnPhone({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    // The test catalog's collections, served, are the "Remote" ones.
+    await serveTestCatalog(page);
+    await page.goto("/#/");
+    const seed = buildStoredCollectionSeed(
+      "A stored collection with a rather long title that wraps on a phone",
+    );
+    await seedUserCatalog(page, seed);
+
+    await openSection(page, "Tiles");
+    await waitForCollectionList(page);
+    const explorer = await findModFrame(page, "Tiles");
+    expect(await explorer.evaluate(canFrameScrollSideways)).toBe(false);
+    for (const name of ["Import…", "Add by URL…"]) {
+      const box = await collectionExplorerFrame(page)
+        .getByRole("button", { name })
+        .boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(32);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+        SMALL_PHONE_VIEWPORT.width,
+      );
+    }
+    const card = collectionCard(
+      page,
+      "A stored collection with a rather long title that wraps on a phone",
+    );
+    const cardBox = await card.boundingBox();
+    const badgeBox = await card
+      .getByText("Browser", { exact: true })
+      .boundingBox();
+    expect((badgeBox?.x ?? 0) + (badgeBox?.width ?? 0)).toBeLessThanOrEqual(
+      (cardBox?.x ?? 0) + (cardBox?.width ?? 0),
+    );
+    const badges = await readPlaceBadgeContrasts(page, "Tiles");
+    expect(badges).toContainEqual(
+      expect.objectContaining({ text: "Browser", variant: "secondary" }),
+    );
+    expect(badges).toContainEqual(
+      expect.objectContaining({ text: "Remote", variant: "outline" }),
+    );
+    await expect
+      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+      .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect
+      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+      .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+
+    await page.goto(
+      `/#/run?mod=collection_viewer&target=${encodeURIComponent(seed.entries[0].address)}`,
+    );
+    const section = collectionViewerFrame(page).getByRole("region", {
+      name: "Where it comes from",
+    });
+    for (const name of ["Update from file…", "Export", "Remove"]) {
+      const box = await section.getByRole("button", { name }).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(32);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+        SMALL_PHONE_VIEWPORT.width,
+      );
+    }
+    const viewer = await findModFrame(page, "Collection Viewer");
+    expect(await viewer.evaluate(canFrameScrollSideways)).toBe(false);
   });
 });
 

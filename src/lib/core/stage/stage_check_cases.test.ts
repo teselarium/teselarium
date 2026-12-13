@@ -267,7 +267,7 @@ describe("Scripted answers", function describeScriptedAnswers(): void {
 
   it("Case without a scripted catalog", async function answersLiveCatalog(): Promise<void> {
     const { caseFrame, reporting } = await startCaseCheck(["lists mods"]);
-    const catalog = { mods: [], collections: [], mosaics: [] };
+    const catalog = { mods: [], collections: [], tiles: [], mosaics: [] };
 
     queueAnswer(caseFrame, "catalog.list", catalog);
     sendRequest(caseFrame, 1, "catalog.list", {});
@@ -287,6 +287,7 @@ describe("Scripted answers", function describeScriptedAnswers(): void {
               source: BOOK_LIST_MOD_SOURCE,
               listedBy: "instance",
               place: "remote",
+              provenance: null,
             },
           ],
           collections: [
@@ -294,8 +295,10 @@ describe("Scripted answers", function describeScriptedAnswers(): void {
               source: BOOKS_COLLECTION_SOURCE,
               listedBy: "instance",
               place: "remote",
+              provenance: null,
             },
           ],
+          tiles: [],
           mosaics: [
             {
               source: BOOKS_MOSAIC_SOURCE,

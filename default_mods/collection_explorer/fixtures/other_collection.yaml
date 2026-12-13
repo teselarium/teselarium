@@ -1,0 +1,6 @@
+# A second fixture collection for the explorer's tests (test/explorer_cases.ts), listed by the instance next to a user's: its tiles are never requested.
+collection:
+  title: "Other collection"
+  description: "Another fixture collection that the explorer's tests list."
+  tiles:
+    - path: "./tiles/first.md"

@@ -373,7 +373,10 @@ test.describe(
 
       const answer = await opener.evaluate(requestFromProbe, [
         "userCatalog.save",
-        { content: 'mosaic:\n  title: "Clock"\n  mod: "mod_viewer"\n' },
+        {
+          kind: "mosaic",
+          content: 'mosaic:\n  title: "Clock"\n  mod: "mod_viewer"\n',
+        },
       ]);
 
       expect(answer.code).toBe(-32002);

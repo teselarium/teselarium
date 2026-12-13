@@ -128,14 +128,14 @@ const USER_CATALOG_ANSWER_TEST_CODE = buildTestCode(
     "",
     "async function removesUnanswered(context) {",
     "  await context.mount();",
-    '  const removed = await requestFromMod("userCatalog.remove", { mosaic: "teselarium-browser:///fixture/nobel_map.yaml" });',
+    '  const removed = await requestFromMod("userCatalog.remove", { kind: "mosaic", entry: "teselarium-browser:///fixture/nobel_map.yaml" });',
     "  context.expect(removed).toBe(false);",
     "}",
     "",
     "async function savesAnswered(context) {",
     "  await context.mount();",
     `  context.answer("userCatalog.save", "${SAVED_FIXTURE_ADDRESS}");`,
-    `  const saved = await requestFromMod("userCatalog.save", { content: ${JSON.stringify(SAVED_DRAFT)} });`,
+    `  const saved = await requestFromMod("userCatalog.save", { kind: "mosaic", content: ${JSON.stringify(SAVED_DRAFT)} });`,
     `  context.expect(saved).toBe("${SAVED_FIXTURE_ADDRESS}");`,
     '  context.expect(context.requests[0].method).toBe("userCatalog.save");',
     `  context.expect(context.requests[0].params.content).toBe(${JSON.stringify(SAVED_DRAFT)});`,
@@ -177,6 +177,23 @@ const COMPLETED_PROVENANCE = {
   copiedFrom: null,
 };
 
+/** A fixture stored collection and its provenance. */
+const STORED_COLLECTION_SOURCE =
+  "teselarium-browser:///fixture/laureates/collection.yaml";
+const STORED_COLLECTION_PROVENANCE = {
+  folder: "laureates",
+  path: "collection.yaml",
+  addedAt: "2026-11-20T10:00:00.000Z",
+};
+
+/** A fixture stored mod file and its provenance. */
+const STORED_MOD_SOURCE = "teselarium-browser:///fixture/my_mod/mod_conf.yaml";
+const STORED_MOD_PROVENANCE = {
+  folder: "my_mod",
+  path: "mod_conf.yaml",
+  addedAt: "2026-11-20T10:00:00.000Z",
+};
+
 /** Cases that script `catalog.list` with a fixture catalog, with a wrong catalog, and send it unanswered. */
 const CATALOG_ANSWER_TEST_CODE = buildTestCode(
   [
@@ -184,7 +201,7 @@ const CATALOG_ANSWER_TEST_CODE = buildTestCode(
     `  context.answer("catalog.list", { mods: [{ source: "${LISTED_MOD_SOURCE}" }] });`,
     "  await context.mount();",
     '  const catalog = await globalThis.probe.engine.request("catalog.list", {});',
-    `  context.expect(catalog).toEqual({ mods: [{ source: "${LISTED_MOD_SOURCE}", listedBy: "instance", place: "remote" }], collections: [], mosaics: [] });`,
+    `  context.expect(catalog).toEqual({ mods: [{ source: "${LISTED_MOD_SOURCE}", listedBy: "instance", place: "remote", provenance: null }], collections: [], tiles: [], mosaics: [] });`,
     "}",
     "",
     "async function listsFixtureUserMosaic(context) {",
@@ -192,6 +209,21 @@ const CATALOG_ANSWER_TEST_CODE = buildTestCode(
     "  await context.mount();",
     '  const catalog = await globalThis.probe.engine.request("catalog.list", {});',
     `  context.expect(catalog.mosaics).toEqual([{ source: "${STORED_MOSAIC_SOURCE}", listedBy: "user", place: "browser", defaultOf: null, provenance: ${JSON.stringify(COMPLETED_PROVENANCE)} }]);`,
+    "}",
+    "",
+    "async function listsFixtureUserCollection(context) {",
+    `  context.answer("catalog.list", { collections: [{ source: "${STORED_COLLECTION_SOURCE}", provenance: ${JSON.stringify(STORED_COLLECTION_PROVENANCE)} }] });`,
+    "  await context.mount();",
+    '  const catalog = await globalThis.probe.engine.request("catalog.list", {});',
+    `  context.expect(catalog.collections).toEqual([{ source: "${STORED_COLLECTION_SOURCE}", listedBy: "user", place: "browser", provenance: ${JSON.stringify({ ...STORED_COLLECTION_PROVENANCE, updatedAt: null, changedSinceExport: false, copiedFrom: null })} }]);`,
+    "}",
+    "",
+    "async function listsFixtureUserMod(context) {",
+    `  context.answer("catalog.list", { mods: [{ source: "${STORED_MOD_SOURCE}", provenance: ${JSON.stringify(STORED_MOD_PROVENANCE)} }] });`,
+    "  await context.mount();",
+    '  const catalog = await globalThis.probe.engine.request("catalog.list", {});',
+    '  context.expect(catalog.mods[0].listedBy).toBe("user");',
+    '  context.expect(catalog.mods[0].place).toBe("browser");',
     "}",
     "",
     "function answersWrongCatalog(context) {",
@@ -212,6 +244,8 @@ const CATALOG_ANSWER_TEST_CODE = buildTestCode(
   [
     ["lists a fixture catalog", "listsFixtureCatalog"],
     ["lists a fixture user mosaic", "listsFixtureUserMosaic"],
+    ["lists a fixture user collection", "listsFixtureUserCollection"],
+    ["lists a fixture user mod", "listsFixtureUserMod"],
     ["answers a wrong catalog", "answersWrongCatalog"],
     ["answers a wrong mark", "answersWrongMark"],
     ["lists the live catalog", "listsLiveCatalog"],
@@ -626,6 +660,38 @@ test.describe(
       for (const url of requestedUrls) {
         expect(url).not.toContain("listed_mod");
       }
+    });
+
+    test("Fixture user collection", async function answersUserCollection({
+      page,
+    }): Promise<void> {
+      const report = await checkTestMod(
+        page,
+        buildTestedProbeFiles("catalog_answer", CATALOG_ANSWER_TEST_CODE),
+        "catalog_answer",
+      );
+
+      expect(findCase(report, "lists a fixture user collection")).toEqual({
+        name: "lists a fixture user collection",
+        status: "pass",
+        message: null,
+      });
+    });
+
+    test("Fixture user mod", async function answersUserMod({
+      page,
+    }): Promise<void> {
+      const report = await checkTestMod(
+        page,
+        buildTestedProbeFiles("catalog_answer", CATALOG_ANSWER_TEST_CODE),
+        "catalog_answer",
+      );
+
+      expect(findCase(report, "lists a fixture user mod")).toEqual({
+        name: "lists a fixture user mod",
+        status: "pass",
+        message: null,
+      });
     });
 
     test("Wrong catalog", async function rejectsWrongCatalog({

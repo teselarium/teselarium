@@ -334,7 +334,7 @@ function listEntryAddresses(entries: readonly UserCatalogEntry[]): string[] {
 }
 
 /** Removes every user entry and every stored file at once, as Settings' "Remove all" does. */
-export async function removeAllUserMosaics(
+export async function removeAllUserEntries(
   store: UserCatalogStore,
 ): Promise<void> {
   const database = await requireDatabase(store);

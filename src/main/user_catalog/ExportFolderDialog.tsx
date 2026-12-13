@@ -17,11 +17,8 @@ import {
   createReadTicket,
   keepIfCurrent,
 } from "./read_tickets.ts";
-import {
-  readUserCatalogText,
-  readUserCatalogVersions,
-  waitForUserCatalogStart,
-} from "./user_catalog_store.ts";
+import { readArchivedEntry } from "./user_catalog_reads.ts";
+import { waitForUserCatalogStart } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
 import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
@@ -63,16 +60,10 @@ async function readArchivedEntries(
     if (entry.place !== "browser" || entry.provenance.folder !== folder) {
       continue;
     }
-    const text = await readUserCatalogText(store, entry.address);
-    if (text === null) {
-      continue;
+    const read = await readArchivedEntry(store, entry);
+    if (read !== null) {
+      archived.push(read);
     }
-    const versions = await readUserCatalogVersions(store, entry.address);
-    archived.push({
-      entry,
-      text,
-      currentVersion: versions[0]?.savedAt ?? null,
-    });
   }
   return archived;
 }

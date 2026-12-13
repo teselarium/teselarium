@@ -2,7 +2,9 @@
  * Default mod: shows the tile collection named by the `target` parameter,
  * from `collections.inspect`: its name, description, source, entry issues
  * and tiles, which it never requests. Selecting a tile opens it in the tile
- * viewer, with the collection as `from`.
+ * viewer, with the collection as `from`. For a collection the user added,
+ * "Where it comes from" says where it came from, with "Update from file…",
+ * "Export" and "Remove" for a stored one, "Remove" for a remote one.
  *
  * Like the other default mods, it is built from the default mods' shared
  * interface (default_mods/ui/): a header card, then the tiles in a stacking
@@ -22,6 +24,10 @@ import {
   renderCollection,
   renderLoading,
 } from "./viewer_page.ts";
+import {
+  readUserCollection,
+  showUserCollection,
+} from "./user_collection_section.ts";
 import { inspectTarget } from "./viewer_view.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
@@ -51,7 +57,13 @@ export default async function mount(
   const view: ViewerView = {
     engine,
     tileViewer: String(context.config.tile_viewer ?? DEFAULT_TILE_VIEWER),
+    target,
+    inspection: reading.inspection,
+    messages: document.createElement("div"),
+    userEntry: document.createElement("div"),
     status: buildMessageRegion(),
   };
   renderCollection(view, reading.inspection);
+  engine.on("catalog.changed", showUserCollection.bind(undefined, view));
+  await readUserCollection(view);
 }

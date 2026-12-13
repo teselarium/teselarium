@@ -12,6 +12,7 @@ function buildStoredEntry(
   isChanged: boolean,
 ): UserCatalogEntry {
   const entry: UserCatalogEntry = {
+    kind: "mosaic",
     address: `teselarium-browser:///r1/${path}`,
     place: "browser",
     root: "r1",

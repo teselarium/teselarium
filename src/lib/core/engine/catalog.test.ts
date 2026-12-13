@@ -65,6 +65,7 @@ function buildInstanceCatalog(
 const BOOK_LIST_MARK = { source: BOOK_LIST_MOD_SOURCE, title: "Book List" };
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: "teselarium-browser:///r1/maps/nobel_map.yaml",
   place: "browser",
   root: "r1",
@@ -80,6 +81,7 @@ const STORED_ENTRY: UserCatalogEntry = {
 };
 
 const REMOTE_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: "https://mosaics.example.net/maps/laureates.yml",
   place: "remote",
   root: null,
@@ -101,7 +103,12 @@ const DEFAULT_MOSAIC_ENTRY: UserCatalogEntry = {
 };
 
 function markInstanceEntry(source: string): CatalogEntry {
-  const entry: CatalogEntry = { source, listedBy: "instance", place: "remote" };
+  const entry: CatalogEntry = {
+    source,
+    listedBy: "instance",
+    place: "remote",
+    provenance: null,
+  };
   return entry;
 }
 
@@ -138,6 +145,34 @@ function markUserMosaic(entry: UserCatalogEntry): CatalogMosaicEntry {
   return mosaic;
 }
 
+function buildUserEntry(
+  kind: UserCatalogEntry["kind"],
+  address: string,
+): UserCatalogEntry {
+  const entry: UserCatalogEntry = {
+    ...STORED_ENTRY,
+    kind,
+    address,
+    root: "r2",
+    provenance: {
+      ...STORED_ENTRY.provenance,
+      folder: "laureates",
+      path: address.slice("teselarium-browser:///r2/".length),
+    },
+  };
+  return entry;
+}
+
+function markUserEntry(entry: UserCatalogEntry): CatalogEntry {
+  const marked: CatalogEntry = {
+    source: entry.address,
+    listedBy: "user",
+    place: entry.place,
+    provenance: entry.provenance,
+  };
+  return marked;
+}
+
 describe("buildCatalog", function describeBuildCatalog(): void {
   it("lists the catalog with nothing fetched while the switch is off", async function listsWithoutFetching(): Promise<void> {
     const recording = buildRecordingFetch();
@@ -156,6 +191,7 @@ describe("buildCatalog", function describeBuildCatalog(): void {
     expect(catalog).toEqual({
       mods: [markInstanceEntry(BOOK_LIST_MOD_SOURCE)],
       collections: [markInstanceEntry(BOOKS_COLLECTION_SOURCE)],
+      tiles: [],
       mosaics: [markInstanceMosaic(BOOKS_MOSAIC_SOURCE)],
     });
     expect(recording.requested).toEqual([]);
@@ -271,6 +307,60 @@ describe("buildCatalog", function describeBuildCatalog(): void {
       markUserMosaic(REMOTE_ENTRY),
     ]);
     expect(recording.requested).toEqual([BOOK_LIST_MOD_SOURCE]);
+  });
+
+  it("Marks of user collections and tiles", async function marksUserCollections(): Promise<void> {
+    const recording = buildRecordingFetch();
+    const storedCollection = buildUserEntry(
+      "collection",
+      "teselarium-browser:///r2/laureates/collection.yaml",
+    );
+    const storedTile = buildUserEntry(
+      "tile",
+      "teselarium-browser:///r2/laureates/tiles/a.md",
+    );
+    const remoteCollection: UserCatalogEntry = {
+      ...REMOTE_ENTRY,
+      kind: "collection",
+      address: "https://tiles.example.net/laureates/collection.yaml",
+    };
+
+    const catalog = await buildCatalog(
+      buildInstanceCatalog({ collections: [BOOKS_COLLECTION_SOURCE] }),
+      false,
+      [STORED_ENTRY, storedCollection, storedTile, remoteCollection],
+      recording.fetchOptions,
+    );
+
+    expect(catalog.collections).toEqual([
+      markInstanceEntry(BOOKS_COLLECTION_SOURCE),
+      markUserEntry(storedCollection),
+      markUserEntry(remoteCollection),
+    ]);
+    expect(catalog.tiles).toEqual([markUserEntry(storedTile)]);
+    expect(catalog.collections[1].place).toBe("browser");
+    expect(catalog.collections[2].place).toBe("remote");
+    expect(catalog.mosaics).toEqual([markUserMosaic(STORED_ENTRY)]);
+    expect(recording.requested).toEqual([]);
+  });
+
+  it("Instance collection added by the user", async function dedupesInstanceCollection(): Promise<void> {
+    const userCopy: UserCatalogEntry = {
+      ...REMOTE_ENTRY,
+      kind: "collection",
+      address: BOOKS_COLLECTION_SOURCE,
+    };
+
+    const catalog = await buildCatalog(
+      buildInstanceCatalog({ collections: [BOOKS_COLLECTION_SOURCE] }),
+      false,
+      [userCopy],
+      buildRecordingFetch().fetchOptions,
+    );
+
+    expect(catalog.collections).toEqual([
+      markInstanceEntry(BOOKS_COLLECTION_SOURCE),
+    ]);
   });
 
   it("Marks of the vanilla catalog with a user mosaic", async function marksEntries(): Promise<void> {

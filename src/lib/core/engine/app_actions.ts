@@ -53,7 +53,7 @@ export interface CatalogUpdateAction {
   address: string;
 }
 
-/** `userCatalog.add`: the "Add a mosaic" dialog. */
+/** `userCatalog.add`: the "Add by URL" dialog. */
 export interface CatalogAddAction {
   kind: "catalogAdd";
   /** The resolved address the field starts with, or `null` for an empty field. */

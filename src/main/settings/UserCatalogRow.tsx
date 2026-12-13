@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 import { Button } from "../Button.tsx";
 import { Item, ItemActions, ItemContent, ItemFooter } from "../Item.tsx";
+import { USER_CATALOG_KINDS } from "../../lib/user_catalog/index.ts";
 import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
 import { useStoreSnapshot } from "../use_store_snapshot.ts";
+import { countKind } from "../user_catalog/entry_kind_names.ts";
 import {
   readUserCatalogSnapshot,
-  removeAllUserMosaics,
+  removeAllUserEntries,
   STORE_REFUSED_MESSAGE,
   subscribeUserCatalog,
   USER_CATALOG_NOTICE_MESSAGES,
@@ -30,8 +32,37 @@ function countStored(entries: readonly UserCatalogEntry[]): number {
   return count;
 }
 
-function describeMosaics(count: number): string {
-  return `${count} ${count === 1 ? "mosaic" : "mosaics"}`;
+/** The entries of each kind the user added, `1 mosaic, 1 collection and 12 tiles`, without the kinds of none. */
+function describeKindCounts(entries: readonly UserCatalogEntry[]): string {
+  const counts: string[] = [];
+  for (const kind of USER_CATALOG_KINDS) {
+    let count = 0;
+    for (const entry of entries) {
+      count += entry.kind === kind ? 1 : 0;
+    }
+    if (count > 0) {
+      counts.push(countKind(count, kind));
+    }
+  }
+  if (counts.length === 1) {
+    return counts[0];
+  }
+  const described = `${counts.slice(0, -1).join(", ")} and ${counts[counts.length - 1]}`;
+  return described;
+}
+
+/** How many of the entries are stored: `all stored`, `2 of them stored` or `none of them stored`. */
+function describeStoredShare(total: number, stored: number): string {
+  if (stored === total) {
+    return total === 1
+      ? "stored in this browser"
+      : "all stored in this browser";
+  }
+  if (stored === 0) {
+    return "none of them stored in this browser";
+  }
+  const share = `${stored} of them stored in this browser`;
+  return share;
 }
 
 function describePersistence(persisted: boolean | null): string {
@@ -39,19 +70,19 @@ function describePersistence(persisted: boolean | null): string {
     return " This browser keeps them.";
   }
   if (persisted === false) {
-    return " This browser may clear the stored mosaics when space runs low: export them to keep a copy.";
+    return " This browser may clear the stored files when space runs low: export them to keep a copy.";
   }
   return "";
 }
 
-/** "You added 3 mosaics, 2 of them stored in this browser.", and whether the browser keeps them. */
-function describeUserMosaics(snapshot: UserCatalogSnapshot): string {
+/** "You added 1 mosaic, 1 collection and 12 tiles, all stored in this browser.", and whether the browser keeps them. */
+function describeUserEntries(snapshot: UserCatalogSnapshot): string {
   const total = snapshot.entries.length;
   if (total === 0) {
-    return "You have added no mosaic.";
+    return "You have added nothing.";
   }
   const stored = countStored(snapshot.entries);
-  const counts = `You added ${describeMosaics(total)}, ${stored} of them stored in this browser.`;
+  const counts = `You added ${describeKindCounts(snapshot.entries)}, ${describeStoredShare(total, stored)}.`;
   if (stored === 0) {
     return counts;
   }
@@ -59,20 +90,30 @@ function describeUserMosaics(snapshot: UserCatalogSnapshot): string {
 }
 
 function describeRemoval(snapshot: UserCatalogSnapshot): string {
-  const total = snapshot.entries.length;
   const stored = countStored(snapshot.entries);
-  const question = `Remove all ${describeMosaics(total)} from your catalog?`;
+  const question = `Remove all ${describeKindCounts(snapshot.entries)} from your catalog?`;
   if (stored === 0) {
     return question;
   }
   return `${question} The ${stored} stored in this browser ${stored === 1 ? "is" : "are"} deleted.`;
 }
 
+/** The confirm button: `Remove 3 mosaics` for one kind, `Remove all 14` for several. */
+function describeRemoveButton(entries: readonly UserCatalogEntry[]): string {
+  const counts = describeKindCounts(entries);
+  if (!counts.includes(" and ")) {
+    const single = `Remove ${counts}`;
+    return single;
+  }
+  const several = `Remove all ${entries.length}`;
+  return several;
+}
+
 /**
- * The user's mosaics in the Catalog group: how many were added, how many are
- * stored in this browser, whether the browser keeps them, and, while any is
- * added, "Remove all", which asks first and removes them without reloading
- * any frame.
+ * The user's entries in the Catalog group: how many mosaics, collections and
+ * tiles were added, how many are stored in this browser, whether the browser
+ * keeps them, and, while any is added, "Remove all", which asks first and
+ * removes every kind without reloading any frame.
  */
 export function UserCatalogRow({
   userCatalog,
@@ -96,7 +137,7 @@ export function UserCatalogRow({
 
   async function removeAll(): Promise<void> {
     try {
-      await removeAllUserMosaics(userCatalog);
+      await removeAllUserEntries(userCatalog);
     } catch (removeError) {
       setError(
         removeError instanceof Error
@@ -111,19 +152,19 @@ export function UserCatalogRow({
     void removeAll();
   }
 
-  const hasMosaics = snapshot.entries.length > 0;
+  const hasEntries = snapshot.entries.length > 0;
   return (
     <Item size="sm" data-user-mosaics="">
       <ItemContent>
         <p className="wrap-anywhere">
-          {describeUserMosaics(snapshot)}
+          {describeUserEntries(snapshot)}
           {snapshot.isAvailable ? null : ` ${STORE_REFUSED_MESSAGE}`}
           {snapshot.notice === null
             ? null
             : ` ${USER_CATALOG_NOTICE_MESSAGES[snapshot.notice]}`}
         </p>
       </ItemContent>
-      {hasMosaics && !isConfirming ? (
+      {hasEntries && !isConfirming ? (
         <ItemActions>
           <Button
             type="button"
@@ -135,10 +176,10 @@ export function UserCatalogRow({
           </Button>
         </ItemActions>
       ) : null}
-      {hasMosaics && isConfirming ? (
+      {hasEntries && isConfirming ? (
         <ItemFooter
           role="group"
-          aria-label="Remove all your mosaics"
+          aria-label="Remove all you added"
           className="flex-wrap justify-start rounded-md bg-muted p-2"
         >
           <p className="m-0 min-w-0 flex-1 wrap-anywhere">
@@ -158,7 +199,7 @@ export function UserCatalogRow({
             size="sm"
             onClick={handleConfirmClick}
           >
-            Remove {describeMosaics(snapshot.entries.length)}
+            {describeRemoveButton(snapshot.entries)}
           </Button>
         </ItemFooter>
       ) : null}

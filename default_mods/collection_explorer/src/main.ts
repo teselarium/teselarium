@@ -1,8 +1,9 @@
 /**
- * Default mod: lists the tile collections of the catalog and opens the
- * viewer for the one the user picks. It reads each collection with
- * `collections.inspect`, so no tile is requested, and lists the catalog
- * again when it changes.
+ * Default mod: lists the tile collections of the catalog, with where each
+ * file lives and whether the user added it, and opens the viewer for the
+ * one the user picks. "Import…" and "Add by URL…" open the app's user
+ * catalog dialogs. It reads each collection with `collections.inspect`, so
+ * no tile is requested, and lists the catalog again when it changes.
  *
  * Like the other default mods, it is built from the default mods' shared
  * interface (default_mods/ui/): its cards are in the shared card grid, with
@@ -11,10 +12,7 @@
  */
 
 import type { Catalog, ModContext, ModEngine } from "../../mod_api.d.ts";
-import {
-  inspectCollections,
-  readCollectionSources,
-} from "./collection_entries.ts";
+import { inspectCollections } from "./collection_entries.ts";
 import {
   buildExplorerPage,
   renderCollectionList,
@@ -38,10 +36,7 @@ async function drawListing(
   listing: number,
   catalog: Catalog,
 ): Promise<void> {
-  const entries = await inspectCollections(
-    view.engine,
-    readCollectionSources(catalog),
-  );
+  const entries = await inspectCollections(view.engine, catalog.collections);
   if (listing !== view.listingCount) {
     return;
   }

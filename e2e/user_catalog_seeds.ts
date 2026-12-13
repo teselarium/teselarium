@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 /** A user catalog entry as the browser database keeps it (see the storage module's README). */
 export interface SeededEntry {
+  kind: "mosaic" | "collection" | "tile";
   address: string;
   place: "browser" | "remote";
   root: string | null;
@@ -21,11 +22,17 @@ export interface UserCatalogSeed {
   entries: SeededEntry[];
   /** The stored files' texts, by address. */
   files: Record<string, string>;
+  /** The database version to write, 3 by default. Version 2 entries have no kind. */
+  databaseVersion?: 2 | 3;
 }
 
 /** A stored entry imported from `path` of the folder `my-mosaics`. */
-export function buildStoredSeedEntry(path: string): SeededEntry {
+export function buildStoredSeedEntry(
+  path: string,
+  kind: SeededEntry["kind"] = "mosaic",
+): SeededEntry {
   const entry: SeededEntry = {
+    kind,
     address: `teselarium-browser:///seeded/${path}`,
     place: "browser",
     root: "seeded",
@@ -43,8 +50,12 @@ export function buildStoredSeedEntry(path: string): SeededEntry {
 }
 
 /** A remote entry added by URL. */
-export function buildRemoteSeedEntry(address: string): SeededEntry {
+export function buildRemoteSeedEntry(
+  address: string,
+  kind: SeededEntry["kind"] = "mosaic",
+): SeededEntry {
   const entry: SeededEntry = {
+    kind,
     address,
     place: "remote",
     root: null,
@@ -63,7 +74,7 @@ export function buildRemoteSeedEntry(address: string): SeededEntry {
 
 /**
  * Runs in the page: writes the entries and files into the app's database
- * `teselarium`, version 2, as its stores keep them, with the "imported"
+ * `teselarium`, at the seed's version, as its stores keep them, with the "imported"
  * version each stored entry is synced with, and resolves once written.
  */
 function writeSeed(seed: UserCatalogSeed): Promise<void> {
@@ -91,9 +102,12 @@ function writeSeed(seed: UserCatalogSeed): Promise<void> {
       }
     }
     for (const [position, entry] of seed.entries.entries()) {
-      transaction
-        .objectStore("user-catalog")
-        .put({ position, entry }, entry.address);
+      const { kind: _kind, ...entryOfVersionTwo } = entry;
+      const record = {
+        position,
+        entry: seed.databaseVersion === 2 ? entryOfVersionTwo : entry,
+      };
+      transaction.objectStore("user-catalog").put(record, entry.address);
     }
     transaction.oncomplete = function finishWrite(): void {
       database.close();
@@ -107,7 +121,7 @@ function writeSeed(seed: UserCatalogSeed): Promise<void> {
     resolve: () => void,
     reject: (error: unknown) => void,
   ): void {
-    const request = indexedDB.open("teselarium", 2);
+    const request = indexedDB.open("teselarium", seed.databaseVersion ?? 3);
     request.onupgradeneeded = function createStores(): void {
       request.result.createObjectStore("files", { keyPath: "address" });
       request.result.createObjectStore("user-catalog");

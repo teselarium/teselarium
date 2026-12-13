@@ -29,8 +29,13 @@ const ANSWER_KINDS = {
 };
 
 // The lists of a scripted catalog, and whether their entries are mosaics,
-// which may also have `defaultOf` and `provenance`.
-const CATALOG_LISTS = { mods: false, collections: false, mosaics: true };
+// which may also have `defaultOf`. Every entry may have a `provenance`.
+const CATALOG_LISTS = {
+  mods: false,
+  collections: false,
+  tiles: false,
+  mosaics: true,
+};
 
 const CATALOG_LISTED_BY = ["instance", "default", "user"];
 const CATALOG_PLACES = ["remote", "browser"];
@@ -305,7 +310,7 @@ function hasProvenanceShape(provenance) {
   return hasShape;
 }
 
-// A mosaic entry's `provenance`: `null`, or `{ folder, path, addedAt,
+// An entry's `provenance`: `null`, or `{ folder, path, addedAt,
 // updatedAt, changedSinceExport, copiedFrom }`, completed from the keys the
 // case gave.
 function readCatalogProvenance(provenance, label) {
@@ -364,7 +369,7 @@ function readDefaultListedBy(defaultOf, provenance) {
 function checkCatalogKeys(entry, label, isMosaic) {
   const keys = isMosaic
     ? ["source", "listedBy", "place", "defaultOf", "provenance"]
-    : ["source", "listedBy", "place"];
+    : ["source", "listedBy", "place", "provenance"];
   if (!isPlainMapping(entry) || !isNonEmptyText(entry.source)) {
     throwNotCatalog(`"${label}" must be a mapping with a non-empty "source"`);
   }
@@ -379,9 +384,7 @@ function checkCatalogKeys(entry, label, isMosaic) {
 function readCatalogEntry(entry, label, isMosaic) {
   checkCatalogKeys(entry, label, isMosaic);
   const defaultOf = isMosaic ? readCatalogMark(entry.defaultOf, label) : null;
-  const provenance = isMosaic
-    ? readCatalogProvenance(entry.provenance, label)
-    : null;
+  const provenance = readCatalogProvenance(entry.provenance, label);
   const marks = {
     source: entry.source,
     listedBy: readCatalogChoice(
@@ -396,11 +399,12 @@ function readCatalogEntry(entry, label, isMosaic) {
       readDefaultPlace(entry.source),
       `${label}.place`,
     ),
+    provenance,
   };
   if (!isMosaic) {
     return marks;
   }
-  const readMosaic = { ...marks, defaultOf, provenance };
+  const readMosaic = { ...marks, defaultOf };
   return readMosaic;
 }
 

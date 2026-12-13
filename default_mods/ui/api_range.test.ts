@@ -16,12 +16,12 @@ afterEach(clearDocument);
 describe("buildApiRangeDescription", function describeApiRange(): void {
   it("marks a matching range with a success badge", function marksMatch(): void {
     const description = buildApiRangeDescription(
-      buildInspection("^0.3.0", true),
+      buildInspection("^0.4.0", true),
       "0.3.1",
     );
 
     expect(description.innerHTML).toBe(
-      '<code>^0.3.0</code> <span data-tes-variant="success">matches</span>',
+      '<code>^0.4.0</code> <span data-tes-variant="success">matches</span>',
     );
   });
 

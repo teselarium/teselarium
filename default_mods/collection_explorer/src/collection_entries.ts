@@ -1,37 +1,32 @@
 import type {
-  Catalog,
+  CatalogEntry,
   CollectionInspection,
   ModEngine,
 } from "../../mod_api.d.ts";
 import { describeError } from "./error_messages.ts";
 
-/** A collection of the catalog: its inspection, or why it cannot be inspected. */
+/** A collection of the catalog with its marks: its inspection, or why it cannot be inspected. */
 export type CollectionEntry =
-  | { source: string; inspection: CollectionInspection; error: null }
-  | { source: string; inspection: null; error: string };
+  | {
+      catalogEntry: CatalogEntry;
+      inspection: CollectionInspection;
+      error: null;
+    }
+  | { catalogEntry: CatalogEntry; inspection: null; error: string };
 
-/** The sources of the catalog's collections, in catalog order. */
-export function readCollectionSources(catalog: Catalog): string[] {
-  const sources: string[] = [];
-  for (const entry of catalog.collections) {
-    sources.push(entry.source);
-  }
-  return sources;
-}
-
-async function inspectSource(
+async function inspectCatalogEntry(
   engine: ModEngine,
-  source: string,
+  catalogEntry: CatalogEntry,
 ): Promise<CollectionEntry> {
   try {
     const inspection = await engine.request("collections.inspect", {
-      collection: source,
+      collection: catalogEntry.source,
     });
-    const entry: CollectionEntry = { source, inspection, error: null };
+    const entry: CollectionEntry = { catalogEntry, inspection, error: null };
     return entry;
   } catch (error) {
     const failedEntry: CollectionEntry = {
-      source,
+      catalogEntry,
       inspection: null,
       error: describeError(error),
     };
@@ -39,14 +34,14 @@ async function inspectSource(
   }
 }
 
-/** Inspects each source, one after another, so the list keeps the catalog's order. */
+/** Inspects each catalog collection, one after another, so the list keeps the catalog's order. */
 export async function inspectCollections(
   engine: ModEngine,
-  sources: string[],
+  catalogEntries: readonly CatalogEntry[],
 ): Promise<CollectionEntry[]> {
   const entries: CollectionEntry[] = [];
-  for (const source of sources) {
-    entries.push(await inspectSource(engine, source));
+  for (const catalogEntry of catalogEntries) {
+    entries.push(await inspectCatalogEntry(engine, catalogEntry));
   }
   return entries;
 }

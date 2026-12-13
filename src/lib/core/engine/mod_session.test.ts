@@ -617,9 +617,15 @@ describe("connectModSession", function describeConnectModSession(): void {
     const played = await playSession();
     const catalog: Catalog = {
       mods: [
-        { source: BOOK_LIST_MOD_SOURCE, listedBy: "instance", place: "remote" },
+        {
+          source: BOOK_LIST_MOD_SOURCE,
+          listedBy: "instance",
+          place: "remote",
+          provenance: null,
+        },
       ],
       collections: [],
+      tiles: [],
       mosaics: [],
     };
 
@@ -987,6 +993,7 @@ describe("stopModSession", function describeStopModSession(): void {
     pushCatalogChanged(played.session, {
       mods: [],
       collections: [],
+      tiles: [],
       mosaics: [],
     });
     // Nothing reaches the mod side once the channel is closed.

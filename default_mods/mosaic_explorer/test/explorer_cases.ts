@@ -346,7 +346,9 @@ export async function exportsStoredMosaics(
   );
   const inspectedSource = readInspectedSource(context);
   context.expect(inspectedSource.endsWith(LISTED_MOSAIC_PATH)).toBe(true);
-  context.expect(exportRequest.params).toEqual({ mosaic: inspectedSource });
+  context
+    .expect(exportRequest.params)
+    .toEqual({ kind: "mosaic", entry: inspectedSource });
   context.expect(readStatusText(context)).toBe("");
 }
 

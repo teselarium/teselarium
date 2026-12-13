@@ -7,6 +7,10 @@
 - **Tile Collection**: List of tiles paths or urls in yaml format.
 - **Mosaic Design (Mod)**: Javascript plugin that allows to visualize and interact with a collection of tiles of a given tile type. 
 - **Mosaic**: Shareable yaml file that opens a mosaic design with a tile collection: it overrides the mod's configuration, maps the collection's field names to the mod's tile type and declares the media hosts the tiles need.
+- **Entry**: An item of the user catalog: a file the user imported into this browser (stored) or added by its address (remote).
+- **Entry kind**: What an entry's file is: a mosaic, a tile collection or a tile. The import reads it from the file's content, not its name.
+- **Loose tile**: A tile that no collection of the same import lists. It is imported as a tile of no collection.
+- **Membership**: The collections that list a tile. It is read from the collection files, never stored, so a tile can be in no collection, one or several.
 
 ## Architecture Overview
 

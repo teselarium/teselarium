@@ -322,11 +322,17 @@ async function saveDraft(view: EditView): Promise<void> {
   }
   view.nodes.saveButton.disabled = true;
   view.nodes.messages.replaceChildren();
-  const params: { content: string; mosaic?: string; copiedFrom?: string } = {
+  const params: {
+    kind: "mosaic";
+    content: string;
+    entry?: string;
+    copiedFrom?: string;
+  } = {
+    kind: "mosaic",
     content: view.content,
   };
   if (view.address !== null) {
-    params.mosaic = view.address;
+    params.entry = view.address;
   }
   if (view.copiedFrom !== null) {
     params.copiedFrom = view.copiedFrom;

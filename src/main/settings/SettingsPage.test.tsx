@@ -73,6 +73,7 @@ function buildUserEntry(
   place: "browser" | "remote",
 ): UserCatalogEntry {
   const entry: UserCatalogEntry = {
+    kind: "mosaic",
     address,
     place,
     root: place === "browser" ? "r1" : null,
@@ -110,6 +111,31 @@ async function buildUserCatalogOptions(
     database,
     entries: await database.readEntries(),
     isKept,
+  };
+  return options;
+}
+
+/** A stored mosaic, a stored collection and its 12 stored tiles, in a memory database kept persistently. */
+async function buildEveryKindOptions(): Promise<TestUserCatalogOptions> {
+  const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+  const addresses: [UserCatalogEntry["kind"], string][] = [
+    ["mosaic", "teselarium-browser:///r1/map.yaml"],
+    ["collection", "teselarium-browser:///r1/collection.yaml"],
+  ];
+  for (let index = 1; index <= 12; index += 1) {
+    addresses.push(["tile", `teselarium-browser:///r1/tiles/${index}.md`]);
+  }
+  const putFiles: { address: string; text: string }[] = [];
+  const putEntries: UserCatalogEntry[] = [];
+  for (const [kind, address] of addresses) {
+    putFiles.push({ address, text: `${kind}\n` });
+    putEntries.push({ ...buildUserEntry(address, "browser"), kind });
+  }
+  await database.apply({ putFiles, putEntries, deleteAddresses: [] });
+  const options: TestUserCatalogOptions = {
+    database,
+    entries: await database.readEntries(),
+    isKept: true,
   };
   return options;
 }
@@ -264,7 +290,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
     ).toBeChecked();
     expect(screen.getByText("Nothing is recently used.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
-    expect(screen.getByText("You have added no mosaic.")).toBeInTheDocument();
+    expect(screen.getByText("You have added nothing.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove all" })).toBeNull();
     expect(screen.getByText("No remembered decisions.")).toBeInTheDocument();
   });
@@ -295,7 +321,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
     expect(
       await screen.findByText(
-        "You added 3 mosaics, 2 of them stored in this browser. This browser may clear the stored mosaics when space runs low: export them to keep a copy.",
+        "You added 3 mosaics, 2 of them stored in this browser. This browser may clear the stored files when space runs low: export them to keep a copy.",
       ),
     ).toBeInTheDocument();
   });
@@ -315,11 +341,48 @@ describe("SettingsPage", function describeSettingsPage(): void {
     fireEvent.click(screen.getByRole("button", { name: "Remove 3 mosaics" }));
 
     expect(
-      await screen.findByText("You have added no mosaic."),
+      await screen.findByText("You have added nothing."),
     ).toBeInTheDocument();
     expect(fixture.stage.userCatalog).toEqual([]);
     expect(await options.database?.readEntries()).toEqual([]);
     expect(readStageSnapshot(fixture.stage).sandboxes).toBe(sandboxesBefore);
+  });
+
+  it("Count of every kind", async function countsEveryKind(): Promise<void> {
+    const fixture = await startTestApp("#/settings", {
+      userCatalog: await buildEveryKindOptions(),
+    });
+
+    renderApp(fixture);
+
+    expect(
+      await screen.findByText(
+        "You added 1 mosaic, 1 collection and 12 tiles, all stored in this browser. This browser keeps them.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("removes every kind with Remove all", async function removesEveryKind(): Promise<void> {
+    const options = await buildEveryKindOptions();
+    const fixture = await startTestApp("#/settings", { userCatalog: options });
+    renderApp(fixture);
+    await screen.findByText(/You added 1 mosaic/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove all" }));
+    expect(
+      screen.getByText(
+        "Remove all 1 mosaic, 1 collection and 12 tiles from your catalog? The 14 stored in this browser are deleted.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove all 14" }));
+
+    expect(
+      await screen.findByText("You have added nothing."),
+    ).toBeInTheDocument();
+    expect(await options.database?.readEntries()).toEqual([]);
+    expect(
+      await options.database?.readText("teselarium-browser:///r1/tiles/1.md"),
+    ).toBeNull();
   });
 
   it("keeps the mosaics when Remove all is cancelled", async function keepsOnCancel(): Promise<void> {

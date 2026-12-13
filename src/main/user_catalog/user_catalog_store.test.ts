@@ -21,7 +21,7 @@ import {
   readStartUserCatalog,
   readUserCatalogSnapshot,
   readUserCatalogText,
-  removeAllUserMosaics,
+  removeAllUserEntries,
   subscribeUserCatalog,
   UserCatalogUnavailableError,
   waitForUserCatalogStart,
@@ -37,6 +37,7 @@ const STORED_ADDRESS = "teselarium-browser:///r1/nobel_map.yaml";
 const REMOTE_ADDRESS = "https://mosaics.example.net/maps/laureates.yml";
 
 const STORED_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: STORED_ADDRESS,
   place: "browser",
   root: "r1",
@@ -52,6 +53,7 @@ const STORED_ENTRY: UserCatalogEntry = {
 };
 
 const REMOTE_ENTRY: UserCatalogEntry = {
+  kind: "mosaic",
   address: REMOTE_ADDRESS,
   place: "remote",
   root: null,
@@ -393,7 +395,7 @@ describe("applyUserCatalogChanges", function describeApply(): void {
   });
 });
 
-describe("removeAllUserMosaics", function describeRemoveAll(): void {
+describe("removeAllUserEntries", function describeRemoveAll(): void {
   it("All removed", async function removesAll(): Promise<void> {
     const { store, database, recentlyUsed } = buildStoreFixture();
     await storeNobelMap(store);
@@ -403,7 +405,7 @@ describe("removeAllUserMosaics", function describeRemoveAll(): void {
       source: REMOTE_ADDRESS,
     });
 
-    await removeAllUserMosaics(store);
+    await removeAllUserEntries(store);
 
     expect(readUserCatalogSnapshot(store).entries).toEqual([]);
     expect(store.stage.userCatalog).toEqual([]);

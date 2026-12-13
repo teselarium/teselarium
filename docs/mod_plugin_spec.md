@@ -24,7 +24,7 @@ Mods use configuration files called mod_conf.yaml for defining mod metadata and 
 mod:
   title: "Country Map"
   version: "1.0.1"
-  api: "^0.3.0"
+  api: "^0.4.0"
   description: "Shows any collection on a world map, with a marker per country, a list of its tiles and a card for each one."
   entrypoint: "./main.js"
   type_path: "./country_tile_type.md"
@@ -313,7 +313,7 @@ The sample country map mod, `public/samples/mods/country_map/`, is the complete 
 mod:
   title: "Country Map"
   version: "1.0.0"
-  api: "^0.3.0"
+  api: "^0.4.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:
@@ -353,7 +353,7 @@ The same mod with its own copy of the files, next to `mod_conf.yaml`:
 mod:
   title: "country_map"
   version: "0.1.0"
-  api: "^0.3.0"
+  api: "^0.4.0"
   entrypoint: "./main.js"
   libraries:
     leaflet:
@@ -533,7 +533,7 @@ async function deletesAfterConfirming(context) {
 }
 ```
 
-A catalog answer is a mapping whose optional `mods`, `collections` and `mosaics` are lists of entries with a non-empty string `source`, an optional `listedBy` (`"instance"`, `"default"` or `"user"`) and an optional `place` (`"remote"` or `"browser"`). A mosaic entry may also have `defaultOf`: `null`, or `{ source, title }` with non-empty strings, and `provenance`: `null`, or a mapping with a non-empty string `addedAt`, `folder`, `path`, `updatedAt` and `copiedFrom` each a string or `null`, `null` when missing, and a boolean `changedSinceExport`, `false` when missing (since mod API `0.1.18`; `changedSinceExport` and `copiedFrom` since `0.1.19`). Any other key throws. A missing list is empty. A missing `listedBy` is `"default"` for a mosaic with a `defaultOf`, `"user"` for one with a `provenance`, and `"instance"` otherwise. A missing `place` is `"browser"` for a `teselarium-browser:` source and `"remote"` otherwise. A missing `defaultOf` or `provenance` is `null`. So `catalog.list` resolves with the catalog in its complete form, as the app answers it (see [Reading the catalog](modules/lib/core/engine/README.md#reading-the-catalog)). A case that shows a stored user mosaic lists a fixture with `place: "browser"` or a `teselarium-browser:` source, and a `provenance`, so it never needs a store. Any other value throws, naming the first wrong key, for example `the answer to catalog.list must be a catalog: "mods[0]" must be a mapping with a non-empty "source"` or `the answer to catalog.list must be a catalog: "mosaics[0].place" must be "remote" or "browser"`. Sources are kept as given, so a case can list its own fixtures by their address in the default mods folder, and the mod's `*.inspect` requests resolve them against the app's address. A `catalog.list` without a queued answer, in a case or in the mount check, gets the live catalog: the catalog as the app answers it. Script it before `mount` when the mod lists the catalog as it mounts, so the case never depends on what the app ships:
+A catalog answer is a mapping whose optional `mods`, `collections`, `tiles` and `mosaics` are lists of entries with a non-empty string `source`, an optional `listedBy` (`"instance"`, `"default"` or `"user"`), an optional `place` (`"remote"` or `"browser"`), and an optional `provenance`: `null`, or a mapping with a non-empty string `addedAt`, `folder`, `path`, `updatedAt` and `copiedFrom` each a string or `null`, `null` when missing, and a boolean `changedSinceExport`, `false` when missing (since mod API `0.1.18` on mosaics; `changedSinceExport` and `copiedFrom` since `0.1.19`; `tiles`, and `provenance` on any entry, since `0.4.0`). A mosaic entry may also have `defaultOf`: `null`, or `{ source, title }` with non-empty strings. Any other key throws. A missing list is empty. A missing `listedBy` is `"default"` for a mosaic with a `defaultOf`, `"user"` for an entry with a `provenance`, and `"instance"` otherwise. A missing `place` is `"browser"` for a `teselarium-browser:` source and `"remote"` otherwise. A missing `defaultOf` or `provenance` is `null`. So `catalog.list` resolves with the catalog in its complete form, as the app answers it (see [Reading the catalog](modules/lib/core/engine/README.md#reading-the-catalog)). A case that shows a stored user mosaic, collection or tile lists a fixture with `place: "browser"` or a `teselarium-browser:` source, and a `provenance`, so it never needs a store. Any other value throws, naming the first wrong key, for example `the answer to catalog.list must be a catalog: "mods[0]" must be a mapping with a non-empty "source"` or `the answer to catalog.list must be a catalog: "mosaics[0].place" must be "remote" or "browser"`. Sources are kept as given, so a case can list its own fixtures by their address in the default mods folder, and the mod's `*.inspect` requests resolve them against the app's address. A `catalog.list` without a queued answer, in a case or in the mount check, gets the live catalog: the catalog as the app answers it. Script it before `mount` when the mod lists the catalog as it mounts, so the case never depends on what the app ships:
 
 ```js
 async function listsTheFixtureMod(context) {
@@ -541,8 +541,8 @@ async function listsTheFixtureMod(context) {
     mods: [{ source: "./default_mods/mod_explorer/fixtures/listed_mod" }],
   });
   await context.mount();
-  // catalog.list resolved with that mod, marked listedBy "instance" and place
-  // "remote", no collection and no mosaic.
+  // catalog.list resolved with that mod, marked listedBy "instance", place
+  // "remote" and provenance null, no collection, no tile and no mosaic.
 }
 ```
 

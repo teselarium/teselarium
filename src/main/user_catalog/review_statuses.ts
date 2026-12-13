@@ -1,4 +1,7 @@
-import type { ImportStatus } from "../../lib/user_catalog/index.ts";
+import type {
+  CollectionTileSummary,
+  ImportStatus,
+} from "../../lib/user_catalog/index.ts";
 import type { BadgeVariant } from "../badge_variants.ts";
 
 /** How the review shows a status: its label and its badge variant. */
@@ -15,5 +18,46 @@ export const STATUS_VIEWS: Record<ImportStatus, StatusView> = {
   "changed-here": { label: "Changed here only", variant: "outline" },
   conflict: { label: "Changed here and in the file", variant: "warning" },
   invalid: { label: "Not a mosaic", variant: "destructive" },
+  "not-collection": { label: "Not a collection", variant: "destructive" },
+  "not-tile": { label: "Not a tile", variant: "destructive" },
+  "not-importable": { label: "Not importable yet", variant: "outline" },
   missing: { label: "Not in the folder", variant: "outline" },
 };
+
+/** The statuses a collection's summary counts, in its order, with how a count names each. */
+const SUMMARY_STATUSES: readonly [ImportStatus, string][] = [
+  ["new", "new"],
+  ["changed", "changed"],
+  ["unchanged", "unchanged"],
+  ["changed-here", "changed here only"],
+  ["conflict", "changed here and in the file"],
+  ["not-tile", "not a tile"],
+];
+
+/**
+ * What a collection's row says of its tiles: how many it lists, then how
+ * many are new, changed, unchanged, in conflict, not tiles, or not in this
+ * browser. `Lists 2 tiles: 2 new.`, or `Lists no tile.`.
+ */
+export function describeTileSummary(summary: CollectionTileSummary): string {
+  if (summary.listed === 0) {
+    return "Lists no tile.";
+  }
+  const counts: string[] = [];
+  for (const [status, name] of SUMMARY_STATUSES) {
+    const count = summary.statuses[status] ?? 0;
+    if (count > 0) {
+      counts.push(`${count} ${name}`);
+    }
+  }
+  if (summary.missing > 0) {
+    counts.push(`${summary.missing} not in this browser`);
+  }
+  const listed = `Lists ${summary.listed} ${summary.listed === 1 ? "tile" : "tiles"}`;
+  if (counts.length === 0) {
+    const listedOnly = `${listed}.`;
+    return listedOnly;
+  }
+  const description = `${listed}: ${counts.join(", ")}.`;
+  return description;
+}

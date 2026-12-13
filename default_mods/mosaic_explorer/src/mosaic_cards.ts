@@ -3,6 +3,11 @@ import { buildActionButton } from "../../ui/actions.ts";
 import type { ActionVariant } from "../../ui/actions.ts";
 import { buildFailureAlert } from "../../ui/alerts.ts";
 import { buildBadge } from "../../ui/badges.ts";
+import {
+  ADDED_BY_YOU,
+  buildListedByMark,
+  buildPlaceBadge,
+} from "../../ui/catalog_marks.ts";
 import { buildGridCard, buildGridCell } from "../../ui/card_grid.ts";
 import type { MosaicEntry } from "./mosaic_entries.ts";
 import {
@@ -77,31 +82,9 @@ function describeListedBy(catalogEntry: CatalogMosaicEntry): string | null {
     return `Default mosaic of ${catalogEntry.defaultOf.title}`;
   }
   if (catalogEntry.listedBy === "user") {
-    return "Added by you";
+    return ADDED_BY_YOU;
   }
   return null;
-}
-
-/**
- * The mark of who listed the mosaic, under the title: a `<small>`, not a
- * `<p>`, so the card's first paragraph stays its description.
- */
-function buildListedByMark(text: string): HTMLElement {
-  const mark = document.createElement("small");
-  mark.textContent = text;
-  return mark;
-}
-
-/**
- * Where the mosaic's file lives, after its title: "Browser", a secondary
- * badge, for a file stored in this browser, or "Remote", an outline badge.
- */
-function buildPlaceBadge(catalogEntry: CatalogMosaicEntry): HTMLElement {
-  const isStored = catalogEntry.place === "browser";
-  const badge = isStored
-    ? buildBadge("Browser", "secondary")
-    : buildBadge("Remote", "outline");
-  return badge;
 }
 
 /** "Unexported changes", a warning badge, for a stored mosaic whose text no exported or imported file holds (`changedSinceExport`). */
@@ -111,7 +94,7 @@ function buildChangedBadge(): HTMLElement {
 
 /** The items of the card's header after its title: where its file lives, the mark of who listed it and whether it has unexported changes. */
 function buildHeaderItems(catalogEntry: CatalogMosaicEntry): HTMLElement[] {
-  const items = [buildPlaceBadge(catalogEntry)];
+  const items = [buildPlaceBadge(catalogEntry.place)];
   const listedBy = describeListedBy(catalogEntry);
   if (listedBy !== null) {
     items.push(buildListedByMark(listedBy));

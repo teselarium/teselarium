@@ -566,11 +566,31 @@ function buildSettingsSeed(page: Page): UserCatalogSeed {
   return seed;
 }
 
+/** The settings seed, with a stored collection and a stored tile of it too. */
+function buildEveryKindSeed(page: Page): UserCatalogSeed {
+  const seed = buildSettingsSeed(page);
+  const collection = buildStoredSeedEntry(
+    "laureates/collection.yaml",
+    "collection",
+  );
+  const tile = buildStoredSeedEntry("laureates/tiles/a.md", "tile");
+  const everyKind: UserCatalogSeed = {
+    entries: [...seed.entries, collection, tile],
+    files: {
+      ...seed.files,
+      [collection.address]:
+        'collection:\n  title: "Laureates"\n  tiles:\n    - path: "./tiles/a.md"\n',
+      [tile.address]: '---\ntitle: "A"\n---\n',
+    },
+  };
+  return everyKind;
+}
+
 function userMosaicsRow(page: Page): Locator {
   return page.locator("[data-user-mosaics]");
 }
 
-test.describe("Your mosaics in Settings", function describeUserMosaics(): void {
+test.describe("Your catalog in Settings", function describeUserCatalog(): void {
   test("Remove all", async function removesAll({ page }): Promise<void> {
     await page.goto("/#/settings");
     await seedUserCatalog(page, buildSettingsSeed(page));
@@ -590,9 +610,7 @@ test.describe("Your mosaics in Settings", function describeUserMosaics(): void {
     await userMosaicsRow(page)
       .getByRole("button", { name: "Remove 2 mosaics" })
       .click();
-    await expect(userMosaicsRow(page)).toContainText(
-      "You have added no mosaic.",
-    );
+    await expect(userMosaicsRow(page)).toContainText("You have added nothing.");
     await openSection(page, "Mosaics");
 
     await expect(titles.filter({ hasText: "Stored books" })).toHaveCount(0);
@@ -606,10 +624,12 @@ test.describe("Your mosaics in Settings", function describeUserMosaics(): void {
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize(SMALL_PHONE_VIEWPORT);
       await page.goto("/#/settings");
-      await seedUserCatalog(page, buildSettingsSeed(page));
+      await seedUserCatalog(page, buildEveryKindSeed(page));
 
       const row = userMosaicsRow(page);
-      await expect(row).toContainText("You added 2 mosaics");
+      await expect(row).toContainText(
+        "You added 2 mosaics, 1 collection and 1 tile, 3 of them stored in this browser.",
+      );
       const rowBox = await row.boundingBox();
       const textBox = await row.locator("p").first().boundingBox();
       const removeBox = await row

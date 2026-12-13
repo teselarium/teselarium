@@ -16,7 +16,10 @@ export interface FolderArchive {
   changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>;
 }
 
-function buildNoChanges(): Required<BrowserDatabaseChanges<UserCatalogEntry>> {
+/** Changes with every list present and empty, for the export plans to fill. */
+export function buildNoChanges(): Required<
+  BrowserDatabaseChanges<UserCatalogEntry>
+> {
   const changes: Required<BrowserDatabaseChanges<UserCatalogEntry>> = {
     putFiles: [],
     putEntries: [],
@@ -32,7 +35,7 @@ function buildNoChanges(): Required<BrowserDatabaseChanges<UserCatalogEntry>> {
  * exported. An entry without a version, which only a write outside the
  * planners could leave, is kept as it is.
  */
-function syncExportedEntry(
+export function syncExportedEntry(
   entry: UserCatalogEntry,
   currentVersion: string | null,
 ): UserCatalogEntry {
@@ -61,6 +64,15 @@ export function planExportSync(
   return changes;
 }
 
+/** The `.zip` bytes of texts by their path in the archive. */
+export function zipTexts(texts: ReadonlyMap<string, string>): Uint8Array {
+  const files: Zippable = {};
+  for (const [path, text] of texts) {
+    files[path] = strToU8(text);
+  }
+  return zipSync(files);
+}
+
 /**
  * The `.zip` of the stored entries of `folder`, each at its path with its
  * stored text, so unzipping it over the folder replaces the files in place,
@@ -70,7 +82,7 @@ export function buildFolderArchive(
   archived: readonly ArchivedEntry[],
   folder: string,
 ): FolderArchive {
-  const files: Zippable = {};
+  const texts = new Map<string, string>();
   const changes = buildNoChanges();
   for (const { entry, text, currentVersion } of archived) {
     const isOfFolder =
@@ -78,9 +90,9 @@ export function buildFolderArchive(
     if (!isOfFolder || entry.provenance.path === null) {
       continue;
     }
-    files[entry.provenance.path] = strToU8(text);
+    texts.set(entry.provenance.path, text);
     changes.putEntries.push(syncExportedEntry(entry, currentVersion));
   }
-  const folderArchive: FolderArchive = { bytes: zipSync(files), changes };
+  const folderArchive: FolderArchive = { bytes: zipTexts(texts), changes };
   return folderArchive;
 }

@@ -18,6 +18,7 @@ const NOBEL_TEXT = writeTestMosaic("Nobel map", "https://tiles.example.net/a/");
 const POETS_TEXT = writeTestMosaic("Poets", "https://tiles.example.net/b/");
 
 const STORED_NOBEL: UserCatalogEntry = {
+  kind: "mosaic",
   address: "teselarium-browser:///r1/nobel_map.yaml",
   place: "browser",
   root: "r1",
@@ -57,9 +58,7 @@ describe("ImportDialog", function describeImportDialog(): void {
     const dialog = renderCatalogDialog(fixture, IMPORT);
 
     expect(dialog.open).toBe(true);
-    expect(
-      screen.getByRole("heading", { name: "Import mosaics" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Import" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose files…" })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: "Choose folder…" }),
@@ -72,14 +71,14 @@ describe("ImportDialog", function describeImportDialog(): void {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, IMPORT);
 
-    pickWithInput("Mosaic folder", [
+    pickWithInput("Folder to import", [
       buildPickedFile(
         "nobel_map.yaml",
         NOBEL_TEXT,
         "my-mosaics/nobel_map.yaml",
       ),
-      buildPickedFile("notes.md", "# Notes", "my-mosaics/notes.md"),
-      buildPickedFile("a.md", "# A", "my-mosaics/tiles/a.md"),
+      buildPickedFile("notes.txt", "Notes", "my-mosaics/notes.txt"),
+      buildPickedFile("cover.png", "PNG", "my-mosaics/cover.png"),
     ]);
     await waitForReview();
 
@@ -89,6 +88,78 @@ describe("ImportDialog", function describeImportDialog(): void {
     expect(screen.getByText("2 other files were ignored.")).toBeInTheDocument();
   });
 
+  it("Kinds in one folder", async function showsEveryKind(): Promise<void> {
+    const fixture = await buildDialogFixture();
+    renderCatalogDialog(fixture, IMPORT);
+    const collectionText = [
+      "collection:",
+      '  title: "Laureates"',
+      "  tiles:",
+      '    - path: "./tiles/a.md"',
+      '    - path: "./tiles/b.md"',
+      "",
+    ].join("\n");
+
+    pickWithInput("Folder to import", [
+      buildPickedFile("nobel_map.yaml", NOBEL_TEXT, "mixed/nobel_map.yaml"),
+      buildPickedFile(
+        "collection.yaml",
+        collectionText,
+        "mixed/laureates/collection.yaml",
+      ),
+      buildPickedFile("a.md", "# A\n", "mixed/laureates/tiles/a.md"),
+      buildPickedFile(
+        "b.md",
+        "---\ntitle: [\n---\n",
+        "mixed/laureates/tiles/b.md",
+      ),
+      buildPickedFile("notes.md", "# Notes\n", "mixed/notes.md"),
+      buildPickedFile(
+        "mod_conf.yaml",
+        'mod:\n  title: "My mod"\n',
+        "mixed/my_mod/mod_conf.yaml",
+      ),
+      buildPickedFile("README.md", "# My mod\n", "mixed/my_mod/README.md"),
+    ]);
+    await waitForReview();
+
+    const list = screen.getByRole("list", { name: "Picked files" });
+    const rows = list.querySelectorAll(":scope > li");
+    expect(rows).toHaveLength(4);
+    expect(findReviewRow("nobel_map.yaml")).toHaveTextContent("MosaicNew");
+    const collection = findReviewRow("laureates/collection.yaml");
+    expect(collection).toHaveTextContent("CollectionNew");
+    expect(collection).toHaveTextContent("Lists 2 tiles: 1 new, 1 not a tile.");
+    const tiles = within(collection).getByRole("list", {
+      name: "Tiles of laureates/collection.yaml",
+    });
+    expect(tiles).toHaveTextContent("laureates/tiles/b.mdTileNot a tile");
+    expect(findReviewRow("notes.md")).toHaveTextContent("TileNew");
+    const mod = findReviewRow("my_mod/mod_conf.yaml");
+    expect(mod).toHaveTextContent("ModNot importable yet");
+    expect(mod).toHaveTextContent("Its folder holds 1 other file.");
+    expect(
+      within(mod).getByRole("checkbox", {
+        name: "Import my_mod/mod_conf.yaml",
+      }),
+    ).toBeDisabled();
+
+    fireEvent.click(readImportButton());
+
+    await waitFor(function expectEveryKindStored(): void {
+      const kinds: string[] = [];
+      for (const entry of readUserCatalogSnapshot(fixture.store).entries) {
+        kinds.push(`${entry.kind} ${entry.provenance.path ?? ""}`);
+      }
+      expect(kinds).toEqual([
+        "mosaic nobel_map.yaml",
+        "collection laureates/collection.yaml",
+        "tile laureates/tiles/a.md",
+        "tile notes.md",
+      ]);
+    });
+  });
+
   it("Picked again after a change", async function showsStatuses(): Promise<void> {
     const fixture = await buildDialogFixture(
       [STORED_NOBEL],
@@ -96,7 +167,7 @@ describe("ImportDialog", function describeImportDialog(): void {
     );
     renderCatalogDialog(fixture, IMPORT);
 
-    pickWithInput("Mosaic folder", [
+    pickWithInput("Folder to import", [
       buildPickedFile(
         "nobel_map.yaml",
         POETS_TEXT,
@@ -134,7 +205,7 @@ describe("ImportDialog", function describeImportDialog(): void {
     );
     renderCatalogDialog(fixture, IMPORT);
 
-    pickWithInput("Mosaic folder", [
+    pickWithInput("Folder to import", [
       buildPickedFile("poets.yaml", POETS_TEXT, "my-mosaics/poets.yaml"),
     ]);
     await waitForReview();
@@ -150,7 +221,7 @@ describe("ImportDialog", function describeImportDialog(): void {
   it("disables Import with nothing checked", async function disablesImport(): Promise<void> {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, IMPORT);
-    pickWithInput("Mosaic files", [
+    pickWithInput("Files to import", [
       buildPickedFile("nobel_map.yaml", NOBEL_TEXT),
     ]);
     await waitForReview();
@@ -166,7 +237,7 @@ describe("ImportDialog", function describeImportDialog(): void {
   it("Applied", async function appliesImport(): Promise<void> {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, IMPORT);
-    pickWithInput("Mosaic files", [
+    pickWithInput("Files to import", [
       buildPickedFile("nobel_map.yaml", NOBEL_TEXT),
       buildPickedFile("poets.yaml", POETS_TEXT),
     ]);
@@ -225,7 +296,7 @@ describe("ImportDialog", function describeImportDialog(): void {
     const fixture = await buildEditedFixture();
     renderCatalogDialog(fixture, IMPORT);
 
-    pickWithInput("Mosaic folder", [
+    pickWithInput("Folder to import", [
       buildPickedFile(
         "nobel_map.yaml",
         NOBEL_TEXT,
@@ -247,7 +318,7 @@ describe("ImportDialog", function describeImportDialog(): void {
     const fixture = await buildEditedFixture();
     renderCatalogDialog(fixture, IMPORT);
 
-    pickWithInput("Mosaic folder", [
+    pickWithInput("Folder to import", [
       buildPickedFile(
         "nobel_map.yaml",
         POETS_TEXT,

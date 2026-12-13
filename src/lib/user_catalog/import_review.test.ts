@@ -4,6 +4,8 @@ import { createMemoryBrowserDatabase } from "../core/storage/index.ts";
 import type { BrowserDatabase } from "../core/storage/index.ts";
 import { loadMosaicFile } from "../mosaic/index.ts";
 import type { LoadedMosaic } from "../mosaic/index.ts";
+import { loadTile, readTileCollectionIndex } from "../tile/index.ts";
+import type { Tile, TileCollectionIndex } from "../tile/index.ts";
 import {
   applyReview,
   canApplyReview,
@@ -58,6 +60,20 @@ function readPickedMosaic(
   });
 }
 
+function readPickedCollection(
+  address: string,
+  localFiles: LocalFiles,
+): Promise<TileCollectionIndex> {
+  return readTileCollectionIndex(address, { localFiles });
+}
+
+function readPickedTile(
+  address: string,
+  localFiles: LocalFiles,
+): Promise<Tile> {
+  return loadTile(address, { localFiles });
+}
+
 /** Gives roots `root-1`, `root-2`… in order. */
 class CountingRoots {
   private count = 0;
@@ -77,6 +93,8 @@ async function readSources(
     storedFiles: database,
     storedVersions: database,
     readMosaic: readPickedMosaic,
+    readCollection: readPickedCollection,
+    readTile: readPickedTile,
     createRoot: roots.createRoot.bind(roots),
   };
   return sources;
@@ -165,8 +183,8 @@ describe("planImport", function describePlanImport(): void {
     const review = await planImport(
       [
         pickFile("nobel_map.yaml", NOBEL_TEXT),
-        pickFile("notes.md", "# Notes"),
-        pickFile("tiles/a.md", "# A"),
+        pickFile("notes.txt", "Notes"),
+        pickFile("cover.png", "PNG"),
       ],
       "my-mosaics",
       await readSources(database),
@@ -187,6 +205,7 @@ describe("planImport", function describePlanImport(): void {
 
     expect(review.rows).toEqual([
       {
+        kind: "mosaic",
         path: "maps/nobel_map.yaml",
         status: "new",
         title: "Nobel map",
@@ -199,6 +218,9 @@ describe("planImport", function describePlanImport(): void {
         versions: [],
         keepBothRoot: null,
         replacesLocalChanges: false,
+        tiles: [],
+        tileSummary: null,
+        modFileCount: 0,
       },
     ]);
   });
@@ -361,7 +383,9 @@ describe("planImport", function describePlanImport(): void {
     expect(row.warnings).toEqual([
       '"../tiles/laureates" is not in this browser, so the mosaic will not open until it is',
     ]);
-    expect(listDefaultChecked(review)).toEqual(new Set([0]));
+    expect(listDefaultChecked(review)).toEqual(
+      new Set([review.rows[0].address]),
+    );
   });
 
   it("gives no warning for a relative collection among the picked files", async function keepsPickedReference(): Promise<void> {
@@ -468,7 +492,12 @@ describe("Status of a matching file", function describeMatchingStatus(): void {
     );
 
     await database.apply(
-      applyReview(review, new Set(), UPDATE_TIME, new Map([[0, "take-file"]])),
+      applyReview(
+        review,
+        new Set(),
+        UPDATE_TIME,
+        new Map([[review.rows[0].address, "take-file"]]),
+      ),
     );
 
     expect(await database.readText(edited.address)).toBe(FILE_TEXT);
@@ -494,7 +523,7 @@ describe("Status of a matching file", function describeMatchingStatus(): void {
         conflictReview,
         new Set(),
         UPDATE_TIME,
-        new Map([[0, "keep-both"]]),
+        new Map([[conflictReview.rows[0].address, "keep-both"]]),
       ),
     );
 
@@ -530,7 +559,7 @@ describe("Status of a matching file", function describeMatchingStatus(): void {
       review,
       new Set(),
       UPDATE_TIME,
-      new Map([[0, "keep-mine"]]),
+      new Map([[review.rows[0].address, "keep-mine"]]),
     );
 
     expect(changes).toEqual({
@@ -551,7 +580,11 @@ describe("Status of a matching file", function describeMatchingStatus(): void {
       await readSources(database),
     );
 
-    const changes = applyReview(review, new Set([0]), UPDATE_TIME);
+    const changes = applyReview(
+      review,
+      new Set([review.rows[0].address]),
+      UPDATE_TIME,
+    );
 
     expect(changes.putFiles).toEqual([]);
   });
@@ -602,10 +635,16 @@ describe("canApplyReview", function describeCanApplyReview(): void {
     );
 
     expect(canApplyReview(review, new Set(), new Map())).toBe(false);
-    expect(canApplyReview(review, new Set([1]), new Map())).toBe(true);
-    expect(canApplyReview(review, new Set(), new Map([[0, "keep-mine"]]))).toBe(
-      true,
-    );
+    expect(
+      canApplyReview(review, new Set([review.rows[1].address]), new Map()),
+    ).toBe(true);
+    expect(
+      canApplyReview(
+        review,
+        new Set(),
+        new Map([[review.rows[0].address, "keep-mine"]]),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -663,7 +702,9 @@ describe("planUpdate", function describePlanUpdate(): void {
       edited,
       await readSources(database),
     );
-    await database.apply(applyReview(review, new Set([0]), UPDATE_TIME));
+    await database.apply(
+      applyReview(review, new Set([review.rows[0].address]), UPDATE_TIME),
+    );
 
     expect(review.rows[0].status).toBe("changed");
     expect(review.rows[0].replacesLocalChanges).toBe(true);
@@ -713,13 +754,18 @@ describe("applyReview", function describeApplyReview(): void {
       await readSources(database),
     );
 
-    const changes = applyReview(review, new Set([0]), IMPORT_TIME);
+    const changes = applyReview(
+      review,
+      new Set([review.rows[0].address]),
+      IMPORT_TIME,
+    );
 
     const address = "teselarium-browser:///root-1/maps/nobel_map.yaml";
     expect(changes).toEqual({
       putFiles: [{ address, text: NOBEL_TEXT }],
       putEntries: [
         {
+          kind: "mosaic",
           address,
           place: "browser",
           root: "root-1",
@@ -759,7 +805,9 @@ describe("applyReview", function describeApplyReview(): void {
       await readSources(database),
     );
 
-    await database.apply(applyReview(review, new Set([0]), UPDATE_TIME));
+    await database.apply(
+      applyReview(review, new Set([review.rows[0].address]), UPDATE_TIME),
+    );
 
     const [updatedEntry] = await database.readEntries();
     expect(updatedEntry.address).toBe(entry.address);
@@ -787,7 +835,9 @@ describe("applyReview", function describeApplyReview(): void {
       await readSources(database),
     );
 
-    await database.apply(applyReview(review, new Set([0]), UPDATE_TIME));
+    await database.apply(
+      applyReview(review, new Set([review.rows[0].address]), UPDATE_TIME),
+    );
 
     expect(await database.readEntries()).toEqual([]);
     expect(await database.readText(entry.address)).toBeNull();
@@ -821,7 +871,11 @@ describe("applyReview", function describeApplyReview(): void {
       await readSources(database),
     );
 
-    const changes = applyReview(review, new Set([0]), IMPORT_TIME);
+    const changes = applyReview(
+      review,
+      new Set([review.rows[0].address]),
+      IMPORT_TIME,
+    );
 
     expect(changes).toEqual({
       putFiles: [],
@@ -830,5 +884,532 @@ describe("applyReview", function describeApplyReview(): void {
       deleteVersions: [],
       deleteAddresses: [],
     });
+  });
+});
+
+function writeCollection(title: string, tilePaths: readonly string[]): string {
+  const tilesLine = tilePaths.length === 0 ? "  tiles: []" : "  tiles:";
+  const lines = ["collection:", `  title: "${title}"`, tilesLine];
+  for (const tilePath of tilePaths) {
+    lines.push(`    - path: "${tilePath}"`);
+  }
+  lines.push("");
+  const text = lines.join("\n");
+  return text;
+}
+
+function writeTile(title: string): string {
+  const text = `---\ntitle: "${title}"\n---\n\n${title}\n`;
+  return text;
+}
+
+const LAUREATES_TEXT = writeCollection("Laureates", [
+  "./tiles/a.md",
+  "./tiles/b.md",
+]);
+const MOD_TEXT = 'mod:\n  title: "My mod"\n  type_path: "./item_type.md"\n';
+
+async function importFolder(
+  database: BrowserDatabase<UserCatalogEntry>,
+  folder: string,
+  picked: PickedFile[],
+): Promise<ImportReview> {
+  const review = await planImport(picked, folder, await readSources(database));
+  await database.apply(
+    applyReview(review, listDefaultChecked(review), IMPORT_TIME),
+  );
+  return review;
+}
+
+function readEntrySummary(entry: UserCatalogEntry): string {
+  return `${entry.kind} ${entry.provenance.path ?? entry.address}`;
+}
+
+async function listEntrySummaries(
+  database: BrowserDatabase<UserCatalogEntry>,
+): Promise<string[]> {
+  const entries = await database.readEntries();
+  const summaries = entries.map(readEntrySummary);
+  return summaries;
+}
+
+function readKindSummary(row: ImportReviewRow): string {
+  return `${row.kind} ${row.path}: ${row.status}`;
+}
+
+describe("entry kinds in the review", function describeKinds(): void {
+  it("Kinds in one folder", async function plansEachKind(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [
+        pickFile("nobel_map.yaml", NOBEL_TEXT),
+        pickFile("laureates/collection.yaml", writeCollection("Laureates", [])),
+        pickFile("notes.md", writeTile("Notes")),
+      ],
+      "my-folder",
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "mosaic nobel_map.yaml: new",
+      "collection laureates/collection.yaml: new",
+      "tile notes.md: new",
+    ]);
+  });
+
+  it("Collection named as anything", async function plansAnyName(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [pickFile("laureates.yml", writeCollection("Laureates", []))],
+      null,
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "collection laureates.yml: new",
+    ]);
+    expect(review.rows[0].title).toBe("Laureates");
+  });
+
+  it("lists a YAML file of no kind as not a mosaic", async function plansNoKind(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [pickFile("settings.yaml", "theme: dark\n")],
+      null,
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "mosaic settings.yaml: invalid",
+    ]);
+    expect(review.rows[0].error).toContain('"mosaic"');
+  });
+
+  it("Entries of each kind", async function storesEachKind(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    await importFolder(database, "nobel", [
+      pickFile("nobel_map.yaml", writeMosaic("Nobel map", "./laureates/")),
+      pickFile("laureates/collection.yaml", LAUREATES_TEXT),
+      pickFile("laureates/tiles/a.md", writeTile("A")),
+      pickFile("laureates/tiles/b.md", writeTile("B")),
+    ]);
+
+    expect(await listEntrySummaries(database)).toEqual([
+      "mosaic nobel_map.yaml",
+      "collection laureates/collection.yaml",
+      "tile laureates/tiles/a.md",
+      "tile laureates/tiles/b.md",
+    ]);
+  });
+});
+
+describe("A collection brings its tiles", function describeCollectionTiles(): void {
+  it("Collection with its tiles", async function plansCollectionTiles(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+      pickFile("tiles/b.md", writeTile("B")),
+      pickFile("tiles/a.md", writeTile("A")),
+    ]);
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "collection collection.yaml: new",
+    ]);
+    const [collection] = review.rows;
+    expect(collection.tiles.map(readKindSummary)).toEqual([
+      "tile tiles/a.md: new",
+      "tile tiles/b.md: new",
+    ]);
+    expect(collection.tileSummary).toEqual({
+      listed: 2,
+      missing: 0,
+      statuses: { new: 2 },
+    });
+    expect(await listEntrySummaries(database)).toEqual([
+      "collection collection.yaml",
+      "tile tiles/a.md",
+      "tile tiles/b.md",
+    ]);
+  });
+
+  it("Tile not valid", async function plansInvalidTile(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [
+        pickFile("collection.yaml", LAUREATES_TEXT),
+        pickFile("tiles/a.md", writeTile("A")),
+        pickFile("tiles/b.md", "---\ntitle: [\n---\nB\n"),
+      ],
+      "laureates",
+      await readSources(database),
+    );
+
+    const [collection] = review.rows;
+    expect(collection.tileSummary?.statuses).toEqual({
+      new: 1,
+      "not-tile": 1,
+    });
+    const invalidTile = collection.tiles[1];
+    expect(invalidTile.path).toBe("tiles/b.md");
+    expect(invalidTile.error).toEqual(expect.any(String));
+    expect(listDefaultChecked(review)).toEqual(new Set([collection.address]));
+  });
+
+  it("imports a changed tile of an unchanged collection", async function appliesChangedTile(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+      pickFile("tiles/a.md", writeTile("A")),
+      pickFile("tiles/b.md", writeTile("B")),
+    ]);
+
+    const review = await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+      pickFile("tiles/a.md", writeTile("A, changed")),
+      pickFile("tiles/b.md", writeTile("B")),
+    ]);
+
+    const [collection] = review.rows;
+    expect(collection.status).toBe("unchanged");
+    expect(isCheckableRow(collection)).toBe(true);
+    expect(collection.tileSummary?.statuses).toEqual({
+      changed: 1,
+      unchanged: 1,
+    });
+    expect(await database.readText(collection.tiles[0].address)).toBe(
+      writeTile("A, changed"),
+    );
+  });
+
+  it("Collection with a missing tile", async function warnsMissingTile(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [
+        pickFile("collection.yaml", LAUREATES_TEXT),
+        pickFile("tiles/a.md", writeTile("A")),
+      ],
+      "laureates",
+      await readSources(database),
+    );
+
+    const [collection] = review.rows;
+    expect(collection.warnings).toEqual([
+      '"./tiles/b.md" is not in this browser, so the collection will report it missing until it is',
+    ]);
+    expect(collection.tileSummary).toMatchObject({ listed: 2, missing: 1 });
+    expect(listDefaultChecked(review)).toEqual(new Set([collection.address]));
+  });
+
+  it("gives no warning for a tile stored before, nor an absolute url", async function keepsStoredTile(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "laureates", [
+      pickFile("tiles/b.md", writeTile("B")),
+    ]);
+    const collectionText = [
+      "collection:",
+      '  title: "Laureates"',
+      "  tiles:",
+      '    - path: "./tiles/b.md"',
+      '    - url: "https://tiles.example.net/c.md"',
+      "",
+    ].join("\n");
+
+    const review = await planImport(
+      [pickFile("collection.yaml", collectionText)],
+      "laureates",
+      await readSources(database),
+    );
+
+    const collection = findRow(review, "collection.yaml");
+    expect(collection.warnings).toEqual([]);
+    expect(collection.tileSummary).toEqual({
+      listed: 2,
+      missing: 0,
+      statuses: {},
+    });
+  });
+});
+
+describe("Tiles of several collections", function describeSharedTiles(): void {
+  it("Shared tile", async function plansSharedTile(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await importFolder(database, "shared", [
+      pickFile("poets.yaml", writeCollection("Poets", ["./tiles/shared.md"])),
+      pickFile(
+        "laureates.yaml",
+        writeCollection("Laureates", ["./tiles/shared.md"]),
+      ),
+      pickFile("tiles/shared.md", writeTile("Shared")),
+    ]);
+
+    const [poets, laureates] = review.rows;
+    expect(review.rows).toHaveLength(2);
+    expect(poets.tiles[0]).toBe(laureates.tiles[0]);
+    expect(poets.tileSummary?.statuses).toEqual({ new: 1 });
+    expect(laureates.tileSummary?.statuses).toEqual({ new: 1 });
+    expect(await listEntrySummaries(database)).toEqual([
+      "collection poets.yaml",
+      "tile tiles/shared.md",
+      "collection laureates.yaml",
+    ]);
+  });
+
+  it("updates a stored tile whichever collection lists it", async function updatesSharedTile(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "shared", [
+      pickFile("tiles/shared.md", writeTile("Shared")),
+    ]);
+    const [storedTile] = await database.readEntries();
+
+    const review = await planImport(
+      [
+        pickFile("poets.yaml", writeCollection("Poets", ["./tiles/shared.md"])),
+        pickFile("tiles/shared.md", writeTile("Shared, changed")),
+      ],
+      "shared",
+      await readSources(database),
+    );
+
+    const [poets] = review.rows;
+    expect(poets.tiles[0].entry).toEqual(storedTile);
+    expect(poets.tiles[0].status).toBe("changed");
+  });
+});
+
+describe("Loose tiles", function describeLooseTiles(): void {
+  it("Folder of notes", async function plansLooseTiles(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await importFolder(database, "notes", [
+      pickFile("a.md", writeTile("A")),
+      pickFile("b.md", writeTile("B")),
+    ]);
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "tile a.md: new",
+      "tile b.md: new",
+    ]);
+    expect(listDefaultChecked(review).size).toBe(2);
+    expect(await listEntrySummaries(database)).toEqual([
+      "tile a.md",
+      "tile b.md",
+    ]);
+  });
+});
+
+describe("Mods are recognized", function describeMods(): void {
+  it("Folder with a mod", async function plansMod(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await importFolder(database, "mixed", [
+      pickFile("my_mod/mod_conf.yaml", MOD_TEXT),
+      pickFile("nobel_map.yaml", NOBEL_TEXT),
+    ]);
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "mod my_mod/mod_conf.yaml: not-importable",
+      "mosaic nobel_map.yaml: new",
+    ]);
+    expect(isCheckableRow(review.rows[0])).toBe(false);
+    expect(await listEntrySummaries(database)).toEqual([
+      "mosaic nobel_map.yaml",
+    ]);
+  });
+
+  it("Tile type file of a mod", async function plansModFiles(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [
+        pickFile("my_mod/mod_conf.yaml", MOD_TEXT),
+        pickFile("my_mod/item_type.md", "---\ntitle: Item\n---\n"),
+        pickFile("my_mod/README.md", "# My mod\n"),
+        pickFile("my_mod/main.js", "export {};\n"),
+      ],
+      "mods",
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "mod my_mod/mod_conf.yaml: not-importable",
+    ]);
+    expect(review.rows[0].modFileCount).toBe(3);
+    expect(review.ignoredCount).toBe(0);
+  });
+});
+
+describe("applyReview of collections", function describeApplyCollections(): void {
+  it("stores the collection, its tiles and one version each", async function storesVersions(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+      pickFile("tiles/a.md", writeTile("A")),
+      pickFile("tiles/b.md", writeTile("B")),
+    ]);
+
+    const [collection] = review.rows;
+    for (const row of [collection, ...collection.tiles]) {
+      const versions = await database.readVersions(row.address);
+      expect(versions.map(readKind)).toEqual(["imported"]);
+      expect(await database.readText(row.address)).toBe(row.text);
+    }
+  });
+
+  it("imports none of its tiles when unchecked", async function skipsUnchecked(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    const review = await planImport(
+      [
+        pickFile("collection.yaml", LAUREATES_TEXT),
+        pickFile("tiles/a.md", writeTile("A")),
+      ],
+      "laureates",
+      await readSources(database),
+    );
+
+    const changes = applyReview(review, new Set(), IMPORT_TIME);
+
+    expect(changes.putFiles).toEqual([]);
+  });
+
+  it("follows the choice of a tile in conflict", async function followsTileChoice(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+      pickFile("tiles/a.md", writeTile("A")),
+    ]);
+    const tileEntry = (await database.readEntries())[1];
+    await saveInApp(database, tileEntry, writeTile("A, mine"));
+    const review = await planImport(
+      [
+        pickFile("collection.yaml", LAUREATES_TEXT),
+        pickFile("tiles/a.md", writeTile("A, theirs")),
+        pickFile("tiles/b.md", writeTile("B")),
+      ],
+      "laureates",
+      await readSources(database),
+    );
+    const [collection] = review.rows;
+    const [conflictTile, newTile] = collection.tiles;
+    expect(conflictTile.status).toBe("conflict");
+    expect(canApplyReview(review, new Set(), new Map())).toBe(false);
+
+    const unchosen = applyReview(
+      review,
+      new Set([collection.address]),
+      UPDATE_TIME,
+    );
+    expect(unchosen.putFiles).toEqual([
+      { address: newTile.address, text: writeTile("B") },
+    ]);
+
+    await database.apply(
+      applyReview(
+        review,
+        new Set([collection.address]),
+        UPDATE_TIME,
+        new Map([[conflictTile.address, "keep-both"]]),
+      ),
+    );
+    const entries = await database.readEntries();
+    expect(entries.map(readEntrySummary)).toContain("tile a (from file).md");
+    expect(await database.readText(conflictTile.address)).toBe(
+      writeTile("A, mine"),
+    );
+  });
+});
+
+describe("planUpdate of each kind", function describeUpdateKinds(): void {
+  it("Update a collection's file", async function updatesCollection(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+      pickFile("tiles/a.md", writeTile("A")),
+      pickFile("tiles/b.md", writeTile("B")),
+    ]);
+    const [collection] = await database.readEntries();
+    const changedText = writeCollection("Laureates", ["./tiles/a.md"]);
+
+    const review = await planUpdate(
+      pickFile("laureates (2).yaml", changedText),
+      collection,
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "collection collection.yaml: changed",
+    ]);
+    const changes = applyReview(
+      review,
+      listDefaultChecked(review),
+      UPDATE_TIME,
+    );
+    expect(changes.putFiles).toEqual([
+      { address: collection.address, text: changedText },
+    ]);
+  });
+
+  it("refuses a file that became another kind", async function refusesOtherKind(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "laureates", [
+      pickFile("collection.yaml", LAUREATES_TEXT),
+    ]);
+    const [collection] = await database.readEntries();
+
+    const review = await planUpdate(
+      pickFile("nobel_map.yaml", NOBEL_TEXT),
+      collection,
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "collection collection.yaml: not-collection",
+    ]);
+    expect(review.rows[0].error).toEqual(expect.any(String));
+  });
+
+  it("refuses a picked file that matches an entry of another kind", async function refusesMatchOfOtherKind(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+    await importFolder(database, "laureates", [
+      pickFile("index.yaml", LAUREATES_TEXT),
+    ]);
+
+    const review = await planImport(
+      [pickFile("index.yaml", NOBEL_TEXT)],
+      "laureates",
+      await readSources(database),
+    );
+
+    expect(review.rows.map(readKindSummary)).toEqual([
+      "collection index.yaml: not-collection",
+    ]);
+  });
+});
+
+describe("roots of single files", function describeSingleFileRoots(): void {
+  it("gives a collection and its tiles one root", async function sharesRoot(): Promise<void> {
+    const database = createMemoryBrowserDatabase<UserCatalogEntry>();
+
+    const review = await planImport(
+      [
+        pickFile("laureates.yml", writeCollection("Laureates", ["./a.md"])),
+        pickFile("a.md", writeTile("A")),
+        pickFile("notes.md", writeTile("Notes")),
+      ],
+      null,
+      await readSources(database),
+    );
+
+    const [collection, notes] = review.rows;
+    expect(collection.tiles[0].root).toBe(collection.root);
+    expect(notes.root).not.toBe(collection.root);
   });
 });

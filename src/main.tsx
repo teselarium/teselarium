@@ -16,7 +16,10 @@ import {
 import type { Stage } from "./lib/core/stage/index.ts";
 import { openBrowserDatabase } from "./lib/core/storage/index.ts";
 import { buildThemeTokenStyles } from "./lib/core/theme/index.ts";
-import { upgradeStoredEntry } from "./lib/user_catalog/index.ts";
+import {
+  upgradeEntryKind,
+  upgradeStoredEntry,
+} from "./lib/user_catalog/index.ts";
 import type { UserCatalogEntry } from "./lib/user_catalog/index.ts";
 import { DEFAULT_MODS } from "./main/default_mods.ts";
 import { INSTANCE_CATALOG } from "./main/instance_catalog.ts";
@@ -108,6 +111,7 @@ function openUserCatalogDatabase(
 ): Promise<UserCatalogDatabase | null> {
   return openBrowserDatabase<UserCatalogEntry>({
     upgradeEntry: upgradeStoredEntry,
+    upgradeEntryKind,
     onBlocked: raiseUserCatalogNotice.bind(undefined, notices, "blocked"),
     onVersionChange: raiseUserCatalogNotice.bind(undefined, notices, "reload"),
   });

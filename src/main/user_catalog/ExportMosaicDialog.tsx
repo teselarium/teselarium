@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import type { ActionMod, SaveFileAction } from "../../lib/core/stage/index.ts";
+import { MAX_SAVE_BYTES } from "../../lib/core/engine/index.ts";
 import type { ActionAnswer } from "../../lib/core/engine/index.ts";
 import type { BrowserDatabaseChanges } from "../../lib/core/storage/index.ts";
 import {
+  buildCollectionArchive,
   findStoredEntry,
   planExportSync,
   readExportFileName,
 } from "../../lib/user_catalog/index.ts";
-import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
+import type {
+  ArchivedEntry,
+  UserCatalogEntry,
+} from "../../lib/user_catalog/index.ts";
 import { ActionDialog } from "../stage/ActionDialog.tsx";
 import { CatalogDialogFrame } from "./CatalogDialogFrame.tsx";
 import { applyExportSync } from "./export_syncs.ts";
@@ -17,17 +22,26 @@ import {
   createReadTicket,
   keepIfCurrent,
 } from "./read_tickets.ts";
+import { ENTRY_KIND_NAMES } from "./entry_kind_names.ts";
 import { GONE_ENTRY_MESSAGE } from "./UpdateDialog.tsx";
 import {
-  readUserCatalogText,
-  readUserCatalogVersions,
-  waitForUserCatalogStart,
-} from "./user_catalog_store.ts";
+  readArchivedEntry,
+  readCollectionTileAddresses,
+} from "./user_catalog_reads.ts";
+import { waitForUserCatalogStart } from "./user_catalog_store.ts";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
 import { StageDialogStatus } from "../stage/StageDialogParts.tsx";
 
-/** The type of an exported mosaic file. */
-const MOSAIC_FILE_TYPE = "application/yaml";
+/** The type of an exported file, by its kind. A collection is exported as a `.zip`. */
+const EXPORT_FILE_TYPES: Record<UserCatalogEntry["kind"], string> = {
+  mosaic: "application/yaml",
+  collection: "application/zip",
+  tile: "text/markdown",
+};
+
+/** The message of a collection whose `.zip` is above the limit of `files.save`. */
+export const LARGE_COLLECTION_MESSAGE =
+  "The collection's .zip is larger than 20 MB, so it cannot be saved.";
 
 interface ExportMosaicDialogProps {
   shownId: number;
@@ -38,7 +52,7 @@ interface ExportMosaicDialogProps {
   onAnswer: (id: number, answer: ActionAnswer) => void;
 }
 
-/** What the export shows: the file being read, the save question with the sync it makes, or the entry gone. */
+/** What the export shows: the files being read, the save question with the sync it makes, or why there is none. */
 type ExportState =
   | { kind: "reading" }
   | {
@@ -46,20 +60,73 @@ type ExportState =
       action: SaveFileAction;
       changes: BrowserDatabaseChanges<UserCatalogEntry>;
     }
-  | { kind: "gone" };
+  | { kind: "failed"; message: string };
 
-/** The save action of a stored entry's file: its exact text, under its provenance file name. */
-function buildExportAction(
-  entry: UserCatalogEntry,
-  text: string,
-): SaveFileAction {
-  const action: SaveFileAction = {
-    kind: "save",
-    name: readExportFileName(entry),
-    type: MOSAIC_FILE_TYPE,
-    bytes: new TextEncoder().encode(text),
+function buildFailedState(message: string): ExportState {
+  const failed: ExportState = { kind: "failed", message };
+  return failed;
+}
+
+/** A stored mosaic's or tile's file: its exact text, under its provenance file name. */
+function buildFileExport(archived: ArchivedEntry): ExportState {
+  const ready: ExportState = {
+    kind: "ready",
+    action: {
+      kind: "save",
+      name: readExportFileName(archived.entry),
+      type: EXPORT_FILE_TYPES[archived.entry.kind],
+      bytes: new TextEncoder().encode(archived.text),
+    },
+    changes: planExportSync(archived.entry, archived.currentVersion),
   };
-  return action;
+  return ready;
+}
+
+/** The stored tile entries, with their texts, at the addresses a collection lists. */
+async function readListedTiles(
+  store: UserCatalogStore,
+  tileAddresses: readonly string[],
+): Promise<ArchivedEntry[]> {
+  const tiles: ArchivedEntry[] = [];
+  for (const address of tileAddresses) {
+    const entry = findStoredEntry(store.snapshot.entries, address);
+    const read =
+      entry?.kind === "tile" ? await readArchivedEntry(store, entry) : null;
+    if (read !== null) {
+      tiles.push(read);
+    }
+  }
+  return tiles;
+}
+
+/** A stored collection's `.zip`: its file and the stored tiles it lists at its root. */
+async function buildCollectionExport(
+  store: UserCatalogStore,
+  collection: ArchivedEntry,
+): Promise<ExportState> {
+  const tileAddresses = await readCollectionTileAddresses(
+    store,
+    collection.entry.address,
+  );
+  const archive = buildCollectionArchive(
+    collection,
+    tileAddresses,
+    await readListedTiles(store, tileAddresses),
+  );
+  if (archive.bytes.byteLength > MAX_SAVE_BYTES) {
+    return buildFailedState(LARGE_COLLECTION_MESSAGE);
+  }
+  const ready: ExportState = {
+    kind: "ready",
+    action: {
+      kind: "save",
+      name: archive.name,
+      type: EXPORT_FILE_TYPES.collection,
+      bytes: new Uint8Array(archive.bytes),
+    },
+    changes: archive.changes,
+  };
+  return ready;
 }
 
 async function readExportState(
@@ -68,26 +135,29 @@ async function readExportState(
 ): Promise<ExportState> {
   await waitForUserCatalogStart(store);
   const entry = findStoredEntry(store.snapshot.entries, address);
-  const text =
-    entry === null ? null : await readUserCatalogText(store, address);
-  if (entry === null || text === null) {
-    const gone: ExportState = { kind: "gone" };
-    return gone;
+  const archived =
+    entry === null ? null : await readArchivedEntry(store, entry);
+  if (archived === null) {
+    return buildFailedState(GONE_ENTRY_MESSAGE);
   }
-  const versions = await readUserCatalogVersions(store, address);
-  const ready: ExportState = {
-    kind: "ready",
-    action: buildExportAction(entry, text),
-    changes: planExportSync(entry, versions[0]?.savedAt ?? null),
-  };
-  return ready;
+  if (archived.entry.kind !== "collection") {
+    return buildFileExport(archived);
+  }
+  try {
+    return await buildCollectionExport(store, archived);
+  } catch (error) {
+    return buildFailedState(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
 }
 
 /**
  * `userCatalog.export`: the save dialog of `files.save` for a stored entry's
- * file, once its text is read. Save downloads exactly the stored text, makes
- * the entry unchanged since export, and answers `true`. Cancel and Escape
- * answer `false`.
+ * file, once its text is read: a mosaic's or a tile's exact text, or a
+ * collection's `.zip`, with the stored tiles it lists at its root. Save
+ * downloads it, makes what it holds unchanged since export, and answers
+ * `true`. Cancel and Escape answer `false`.
  */
 export function ExportMosaicDialog({
   shownId,
@@ -126,12 +196,13 @@ export function ExportMosaicDialog({
       />
     );
   }
+  const entry = findStoredEntry(userCatalog.snapshot.entries, address);
   return (
     <CatalogDialogFrame
       shownId={shownId}
-      title="Export a mosaic"
+      title={`Export a ${ENTRY_KIND_NAMES[entry?.kind ?? "mosaic"].noun}`}
       mod={mod}
-      error={state.kind === "gone" ? GONE_ENTRY_MESSAGE : null}
+      error={state.kind === "failed" ? state.message : null}
       acceptLabel={null}
       isAcceptDisabled
       onAccept={handleCancel}
