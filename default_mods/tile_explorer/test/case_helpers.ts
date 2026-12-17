@@ -87,31 +87,49 @@ export function readStatusText(context: CaseContext): string {
   return regions[regions.length - 1]?.textContent ?? "";
 }
 
-/** The titles of the drawn cards, in list order. */
-export function listCardTitles(context: CaseContext): string[] {
-  const titles: string[] = [];
-  for (const heading of context.root.querySelectorAll("li > article h2")) {
-    titles.push(heading.textContent);
-  }
-  return titles;
+/** The rows of the tile table, in list order. */
+function listTileRows(context: CaseContext): HTMLElement[] {
+  const rows = context.root.querySelectorAll<HTMLElement>(
+    'section[aria-label="Tiles"] tbody > tr',
+  );
+  return [...rows];
 }
 
-/** The card whose title is `title`. */
-export function findCard(context: CaseContext, title: string): HTMLElement {
-  for (const card of context.root.querySelectorAll<HTMLElement>(
-    "li > article",
-  )) {
-    if (card.querySelector("h2")?.textContent === title) {
-      return card;
+/** The cell of a row in the column at `index`: 0 Tile, 1 Collections, 2 Place, 3 Actions. */
+export function readCell(row: HTMLElement, index: number): HTMLElement {
+  const cell = row.children[index];
+  if (!(cell instanceof HTMLElement)) {
+    throw new Error(`The tile row has no cell ${index + 1}.`);
+  }
+  return cell;
+}
+
+/** The labels of the rows of read tiles, in list order: rows of tiles that cannot be read are left out. */
+export function listRowLabels(context: CaseContext): string[] {
+  const labels: string[] = [];
+  for (const row of listTileRows(context)) {
+    const tileCell = readCell(row, 0);
+    if (tileCell.querySelector('[role="alert"]') === null) {
+      labels.push(tileCell.textContent);
     }
   }
-  throw new Error(`The explorer draws no card titled "${title}".`);
+  return labels;
 }
 
-/** The texts of a card's header items after its title: its badge and its mark. */
-export function readHeaderTexts(card: Element): string[] {
+/** The row of the read tile whose label is `label`. */
+export function findRow(context: CaseContext, label: string): HTMLElement {
+  for (const row of listTileRows(context)) {
+    if (readCell(row, 0).textContent === label) {
+      return row;
+    }
+  }
+  throw new Error(`The explorer draws no row labeled "${label}".`);
+}
+
+/** The texts of a row's Place cell: its badge and its mark. */
+export function readPlaceTexts(row: HTMLElement): string[] {
   const texts: string[] = [];
-  for (const item of card.querySelectorAll("header > :not(h2)")) {
+  for (const item of readCell(row, 2).children) {
     texts.push(item.textContent);
   }
   return texts;
@@ -177,8 +195,13 @@ export function findButtonByText(
   return findButtonIn(context.root, text);
 }
 
-export function findViewButton(card: HTMLElement): HTMLButtonElement {
-  return findButtonIn(card, "View");
+/** The "View" icon button of a row, in its Actions cell. */
+export function findViewButton(row: HTMLElement): HTMLButtonElement {
+  const button = readCell(row, 3).querySelector("button");
+  if (button === null) {
+    throw new Error("The tile row has no View button.");
+  }
+  return button;
 }
 
 /** The requests the explorer sent with `method`, in order. */

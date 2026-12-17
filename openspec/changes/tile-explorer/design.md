@@ -15,7 +15,7 @@ After `unified-import`, `catalog.list` answers `tiles`, the user's tiles, and th
 **Non-Goals:**
 
 - Filters that know tile types: tiles of collections meant for different mods follow different types, and a type comes from a mod, not from a tile.
-- Thumbnails on the explorer's cards: "View" opens the tile viewer, which shows them.
+- Thumbnails in the explorer's rows: "View" opens the tile viewer, which shows them.
 - A persistent search index.
 - Selecting several tiles at once: that comes with `collection-editor`'s picker.
 
@@ -31,7 +31,7 @@ The explorer builds its list of addresses from the collection indexes and `catal
 
 ### One rule for a tile's label
 
-A tile's label, its `title` when it is a non-empty string and the decoded file name of its source otherwise, is today worked out by the tile viewer for its heading. It becomes one function in `default_mods/ui/tile_label.ts`, which the tile viewer imports, and which the engine's `tiles.inspect` mirrors: the engine cannot import from `default_mods/`, so a shared case table of sources, titles and labels, used by the engine's unit tests and by `ui/*.test.ts`, keeps both sides answering the same label. The explorer's cards and the editor's rows show the `label` that `tiles.inspect` answers, and compute nothing.
+A tile's label, its `title` when it is a non-empty string and the decoded file name of its source otherwise, is today worked out by the tile viewer for its heading. It becomes one function in `default_mods/ui/tile_label.ts`, which the tile viewer imports, and which the engine's `tiles.inspect` mirrors: the engine cannot import from `default_mods/`, so a shared case table of sources, titles and labels, used by the engine's unit tests and by `ui/*.test.ts`, keeps both sides answering the same label. The explorer's rows and the editor's rows show the `label` that `tiles.inspect` answers, and compute nothing.
 
 ### The tile viewer's user entry buttons
 
@@ -43,7 +43,21 @@ The explorer reads which collections list a tile from the same collection indexe
 
 ### The shared tile finder
 
-The list, the search field, the three filters and the "n of m tiles" line are one part, `default_mods/ui/tile_finder.ts`. It takes the read tiles and the membership map, and calls back with the visible tiles. The search and filter functions are pure and tested apart from the DOM. The tile explorer adds the cards' actions; `collection-editor` will add checkboxes to pick tiles. The collection viewer keeps its own filter by label, a different meaning (find a tile in this collection's list), so it does not use this part.
+The list, the search field, the three filters and the "n of m tiles" line are one part, `default_mods/ui/tile_finder.ts`. It takes the read tiles and the membership map, and calls back with the visible tiles. The search and filter functions are pure and tested apart from the DOM. The tile explorer draws the visible tiles as its table; `collection-editor` will add checkboxes to pick tiles. The collection viewer keeps its own filter by label, a different meaning (find a tile in this collection's list), so it does not use this part.
+
+### Tiles as a table
+
+The explorer shows its tiles as a table in a card, built on the default mods' stacking table, as the collection viewer lists a collection's tiles: Tile (the label, as text), Collections (their titles, or "No collection"), Place (the place badge and "Added by you") and Actions. Fixed columns let the eye run down a column to compare tiles, and below 30rem each row stacks as a block, so a phone never scrolls sideways. The Actions column holds a "View" icon button named `View <label>`, and leaves room for an "Edit" icon button later; the label stays text, so a row has one control per action. The Actions heading is visually hidden, since the icons need no caption.
+
+*Alternative:* cards in the shared card grid, as the other explorers. Rejected: three cards to a row, each with its own badges and line, are hard to read and compare.
+
+*Alternative:* a list, one tile per row with its details on a second line. Rejected: the badges and collections sit wherever the label ends, so tiles cannot be compared down a column.
+
+*Alternative:* a sheet, one column per metadata field. Rejected: tiles of different collections follow different types, so most cells are empty and the columns grow with every field read, and on a phone it scrolls sideways.
+
+### Icon buttons in the theme
+
+An icon-only button is a general pattern, shadcn's `Button size="icon"`, so it joins the theme's vocabulary rather than being a default mods' part: in mods, `data-tes-size="icon"` on a `<button>`, styled by the base stylesheet as a 2.25rem square that keeps the button's variant, with its name in `aria-label`. The parity check compares it with the app's. A small shared builder in `default_mods/ui/` makes the button with its icon (`ui/icons.ts`) and accessible name, so "View" and a later "Edit" are built alike. No tooltip explains the icon: touch devices cannot show one, so the eye and the pencil carry the meaning, and the accessible name carries it for screen readers.
 
 ### Sidebar sections
 

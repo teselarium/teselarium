@@ -894,6 +894,49 @@ function describeNewPatterns(): void {
     expect(await tabs.nth(1).evaluate(isFullyShown)).toBe(true);
   });
 
+  test("Icon button", async function sizesIconButton({ page }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      "light",
+      `<button type="button" data-tes-size="icon" aria-label="View Kallocain">${ICON_SVG}</button>`,
+    );
+
+    const button = await frame.locator("button").evaluate(readElementBox);
+    const icon = await frame.locator("button svg").evaluate(readElementBox);
+    expect(button.width).toBe(button.height);
+    expect(button.width).toBeGreaterThanOrEqual(32);
+    expect(icon.left - button.left).toBeCloseTo(
+      button.left + button.width - (icon.left + icon.width),
+      0,
+    );
+    expect(icon.top - button.top).toBeCloseTo(
+      button.top + button.height - (icon.top + icon.height),
+      0,
+    );
+  });
+
+  test("Ghost icon button", async function drawsGhostIconButton({
+    page,
+  }): Promise<void> {
+    const frame = await showInProbe(
+      page,
+      "light",
+      `<button type="button" data-tes-size="icon" aria-label="View" data-tes-variant="ghost">${ICON_SVG}</button><button type="button" data-tes-size="icon" aria-label="Edit">${ICON_SVG}</button>`,
+    );
+
+    const look = await frame.evaluate(readElementLook, "button");
+    expect(look.background).toBe("rgba(0, 0, 0, 0)");
+    expect(look.borderWidth).toBe("0px");
+    expect(await readComputed(frame, "button", "box-shadow")).toBe("none");
+    const ghost = await frame.locator("button").nth(0).evaluate(readElementBox);
+    const outline = await frame
+      .locator("button")
+      .nth(1)
+      .evaluate(readElementBox);
+    expect(ghost.width).toBe(outline.width);
+    expect(ghost.height).toBe(outline.height);
+  });
+
   test("Icon in a button", async function sizesIcon({ page }): Promise<void> {
     const frame = await showInProbe(
       page,
@@ -908,6 +951,10 @@ function describeNewPatterns(): void {
     );
   });
 }
+
+/** An icon a test puts in a button: lucide's eye, as a mod would draw it. */
+const ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 const DATA_LIST =
   '<dl data-tes-variant="data-list"><dt>Version</dt><dd>1.1.0</dd><dt>Source</dt><dd>https://example.org/mods/book_list/</dd></dl>';

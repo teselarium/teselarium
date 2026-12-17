@@ -46,6 +46,40 @@ export function buildActionButton(
   return button;
 }
 
+/** An icon button: the action whose icon it shows, the accessible name that says what it acts on, its click handler and optionally its variant. */
+export interface IconButtonOptions {
+  action: string;
+  accessibleName: string;
+  handleClick: (event: MouseEvent) => void;
+  variant?: ActionVariant;
+}
+
+/**
+ * A button that shows only the icon of an action (see icons.ts), such as
+ * "View": a `<button type="button" data-tes-size="icon">`, which the base
+ * stylesheet draws as a square, named by `aria-label`, such as
+ * "View Kallocain", since its icon says nothing to a screen reader. Throws
+ * for an action that has no icon, as a button without one would be empty.
+ */
+export function buildIconButton(options: IconButtonOptions): HTMLButtonElement {
+  const icon = buildActionIcon(options.action);
+  if (icon === null) {
+    throw new Error(
+      `The icon button "${options.accessibleName}" names the action "${options.action}", which has no icon in ui/icons.ts.`,
+    );
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.tesSize = "icon";
+  button.setAttribute("aria-label", options.accessibleName);
+  if (options.variant !== undefined) {
+    button.dataset.tesVariant = options.variant;
+  }
+  button.append(icon);
+  button.addEventListener("click", options.handleClick);
+  return button;
+}
+
 /** A title that opens another view: a link button, `link` colored and underlined, without an icon. */
 export function buildLinkButton(
   text: string,

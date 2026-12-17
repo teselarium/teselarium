@@ -678,7 +678,7 @@ const TILE_EXPLORER_CASES = [
   "filters by field, with a search",
   "imports with an answer",
   "keeps its own styles to layout",
-  "draws each tile on the card background",
+  "draws the table on the card background",
 ];
 
 /** The cases of the collection viewer's test file (default_mods/collection_viewer/test/test.ts), in order. */
@@ -4406,10 +4406,12 @@ function tileExplorerFrame(page: Page): FrameLocator {
   return visibleSandbox(page).frameLocator('iframe[title="Tiles"]');
 }
 
-function tileCard(page: Page, title: string): Locator {
-  return tileExplorerFrame(page)
-    .locator("li > article")
-    .filter({ has: page.getByRole("heading", { name: title }) });
+/** The table row of the tile labeled `label`. */
+function tileRow(page: Page, label: string): Locator {
+  const frame = tileExplorerFrame(page);
+  return frame
+    .locator("tbody > tr")
+    .filter({ has: frame.getByRole("cell", { name: label, exact: true }) });
 }
 
 /** Waits until the tile explorer has read every tile: its list is not busy and its progress line is empty. */
@@ -4437,12 +4439,19 @@ function buildStoredTileSeed(title: string): UserCatalogSeed {
 const LONG_TILE_TITLE =
   "A stored tile with a rather long title that wraps on a phone: Kallocainmedicineofthestate";
 
-/** Runs in the tile explorer's frame: the width of the finder, its controls' fields and the first card. */
-function readFinderWidths(): {
+/** What the phone test reads of the tile explorer's layout. */
+interface FinderLayout {
   finder: number;
   fields: number[];
   card: number;
-} {
+  /** Each row's width, as a share of its table's. */
+  rowShares: number[];
+  /** Whether each row's cells sit one under the other. */
+  stackedRows: boolean[];
+}
+
+/** Runs in the tile explorer's frame: the widths of the finder, its fields and the table's card, and how its rows lay out. Self-contained. */
+function readFinderLayout(): FinderLayout {
   const finder = document.querySelector('[data-tes-part="tile-finder"]');
   const fields: number[] = [];
   for (const field of document.querySelectorAll(
@@ -4450,14 +4459,86 @@ function readFinderWidths(): {
   )) {
     fields.push(field.getBoundingClientRect().width);
   }
-  const widths = {
+  const table = document.querySelector("table");
+  const tableWidth = table?.getBoundingClientRect().width ?? 1;
+  const rowShares: number[] = [];
+  const stackedRows: boolean[] = [];
+  // Self-contained, since it runs in the frame: a row is stacked when each
+  // cell with a box starts below the one before it.
+  for (const row of document.querySelectorAll("tbody > tr")) {
+    rowShares.push(row.getBoundingClientRect().width / tableWidth);
+    let previousBottom = Number.NEGATIVE_INFINITY;
+    let isStacked = true;
+    for (const cell of row.children) {
+      const box = cell.getBoundingClientRect();
+      isStacked &&= box.height === 0 || box.top >= previousBottom - 0.5;
+      previousBottom = box.height === 0 ? previousBottom : box.bottom;
+    }
+    stackedRows.push(isStacked);
+  }
+  const layout: FinderLayout = {
     finder: finder?.getBoundingClientRect().width ?? 0,
     fields,
     card:
-      document.querySelector("li > article")?.getBoundingClientRect().width ??
-      0,
+      document
+        .querySelector('section[aria-label="Tiles"] > article')
+        ?.getBoundingClientRect().width ?? 0,
+    rowShares,
+    stackedRows,
   };
-  return widths;
+  return layout;
+}
+
+/** Runs in the tile explorer's frame: each place badge in the table, its text color and the fill behind it. */
+function readTableBadgeColors(): {
+  text: string;
+  variant: string | null;
+  color: string;
+  fill: string;
+}[] {
+  const badges: {
+    text: string;
+    variant: string | null;
+    color: string;
+    fill: string;
+  }[] = [];
+  const card = document.querySelector('section[aria-label="Tiles"] > article');
+  const cardFill = card === null ? "" : getComputedStyle(card).backgroundColor;
+  for (const badge of document.querySelectorAll(
+    "td > span[data-tes-variant]",
+  )) {
+    const badgeFill = getComputedStyle(badge).backgroundColor;
+    const isTransparent = badgeFill === "rgba(0, 0, 0, 0)";
+    badges.push({
+      text: badge.textContent ?? "",
+      variant: badge.getAttribute("data-tes-variant"),
+      color: getComputedStyle(badge).color,
+      fill: isTransparent ? cardFill : badgeFill,
+    });
+  }
+  return badges;
+}
+
+/** The place badges of the tile explorer's table, with each one's contrast. */
+async function readTableBadgeContrasts(page: Page): Promise<BadgeContrast[]> {
+  const frame = await findModFrame(page, "Tiles");
+  const contrasts: BadgeContrast[] = [];
+  for (const badge of await frame.evaluate(readTableBadgeColors)) {
+    contrasts.push({
+      text: badge.text,
+      variant: badge.variant,
+      contrast: readContrastRatio(badge.color, badge.fill),
+    });
+  }
+  return contrasts;
+}
+
+async function readLowestTableBadgeContrast(page: Page): Promise<number> {
+  let lowest = Number.POSITIVE_INFINITY;
+  for (const badge of await readTableBadgeContrasts(page)) {
+    lowest = Math.min(lowest, badge.contrast);
+  }
+  return lowest;
 }
 
 /** Runs in the tile explorer's frame: the focused element's outline style and width. */
@@ -4470,12 +4551,23 @@ function readFocusedOutline(): { style: string; width: string } {
   return outline;
 }
 
-async function expectSearchFocusRing(page: Page): Promise<void> {
-  await tileExplorerFrame(page).getByLabel("Search").focus();
+/** Focuses `control` and expects the base stylesheet's focus ring on it. */
+async function expectFocusRing(page: Page, control: Locator): Promise<void> {
+  await control.focus();
   const frame = await findModFrame(page, "Tiles");
   const outline = await frame.evaluate(readFocusedOutline);
   expect(outline.style).toBe("solid");
   expect(outline.width).toBe("3px");
+}
+
+/** The search field and a "View" icon button each show their focus ring. */
+async function expectFocusRings(page: Page, label: string): Promise<void> {
+  const frame = tileExplorerFrame(page);
+  await expectFocusRing(page, frame.getByLabel("Search"));
+  await expectFocusRing(
+    page,
+    frame.getByRole("button", { name: `View ${label}` }),
+  );
 }
 
 test.describe(
@@ -4509,10 +4601,10 @@ test.describe(
       await dialog.getByRole("button", { name: "Import" }).click();
 
       for (const title of ["Loose A", "Loose B"]) {
-        const card = tileCard(page, title);
-        await expect(card.getByText("Browser", { exact: true })).toBeVisible();
-        await expect(card.getByText("Added by you")).toBeVisible();
-        await expect(card.getByText("In no collection")).toBeVisible();
+        const row = tileRow(page, title);
+        await expect(row.getByText("Browser", { exact: true })).toBeVisible();
+        await expect(row.getByText("Added by you")).toBeVisible();
+        await expect(row.getByText("No collection")).toBeVisible();
       }
       expect(await isFrameMarked(explorer)).toBe(true);
     });
@@ -4529,11 +4621,16 @@ test.describe(
 
       const explorer = await findModFrame(page, "Tiles");
       expect(await explorer.evaluate(canFrameScrollSideways)).toBe(false);
-      const widths = await explorer.evaluate(readFinderWidths);
-      expect(widths.fields).toHaveLength(4);
-      for (const width of [...widths.fields, widths.card]) {
-        expect(Math.abs(width - widths.finder)).toBeLessThanOrEqual(1);
+      const layout = await explorer.evaluate(readFinderLayout);
+      expect(layout.fields).toHaveLength(4);
+      for (const width of [...layout.fields, layout.card]) {
+        expect(Math.abs(width - layout.finder)).toBeLessThanOrEqual(1);
       }
+      expect(layout.rowShares.length).toBeGreaterThan(0);
+      for (const share of layout.rowShares) {
+        expect(share).toBeCloseTo(1, 2);
+      }
+      expect(layout.stackedRows).not.toContain(false);
       const frame = tileExplorerFrame(page);
       const controls = [
         frame.getByLabel("Search"),
@@ -4542,14 +4639,21 @@ test.describe(
         frame.getByLabel("Field"),
         frame.getByRole("button", { name: "Import…" }),
         frame.getByRole("button", { name: "Add by URL…" }),
-        frame.getByRole("button", { name: `View ${LONG_TILE_TITLE}` }),
       ];
       for (const control of controls) {
         const box = await control.boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(32);
       }
-      const heading = tileCard(page, LONG_TILE_TITLE).getByRole("heading");
-      expect(await heading.evaluate(countLines)).toBeGreaterThan(1);
+      const viewBox = await frame
+        .getByRole("button", { name: `View ${LONG_TILE_TITLE}` })
+        .boundingBox();
+      expect(viewBox?.height).toBeGreaterThanOrEqual(32);
+      expect(viewBox?.width).toBe(viewBox?.height);
+      const labelCell = tileRow(page, LONG_TILE_TITLE).getByRole("cell", {
+        name: LONG_TILE_TITLE,
+        exact: true,
+      });
+      expect(await labelCell.evaluate(countLines)).toBeGreaterThan(1);
     });
 
     test("Explorer in both schemes", async function checksColors({
@@ -4564,7 +4668,7 @@ test.describe(
       await page.goto(TILE_EXPLORER_RUN_LINK);
       await waitForTileList(page);
 
-      const badges = await readPlaceBadgeContrasts(page, "Tiles");
+      const badges = await readTableBadgeContrasts(page);
       expect(badges).toContainEqual(
         expect.objectContaining({ text: "Browser", variant: "secondary" }),
       );
@@ -4572,15 +4676,15 @@ test.describe(
         expect.objectContaining({ text: "Remote", variant: "outline" }),
       );
       await expect
-        .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+        .poll(readLowestTableBadgeContrast.bind(undefined, page))
         .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
-      await expectSearchFocusRing(page);
+      await expectFocusRings(page, "Stored tile");
       await page.emulateMedia({ colorScheme: "dark" });
       await waitForFrameColorScheme(await findModFrame(page, "Tiles"), "dark");
       await expect
-        .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+        .poll(readLowestTableBadgeContrast.bind(undefined, page))
         .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
-      await expectSearchFocusRing(page);
+      await expectFocusRings(page, "Stored tile");
     });
   },
 );

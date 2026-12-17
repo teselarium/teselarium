@@ -1,17 +1,19 @@
 /**
  * Default mod: lists every tile of the catalog once, the tiles of each
  * catalog collection and then the user's tiles that no collection lists,
- * with where each file lives, whether the user added it and the collections
- * that list it, and opens the viewer for the one the user picks. It reads
- * the collection indexes with `collections.inspect` and the tiles with
- * `tiles.inspect`, 50 at a time, showing each batch as soon as it is read.
+ * as a table with the collections that list each one, where its file lives
+ * and whether the user added it, and opens the viewer for the one the user
+ * picks. It reads the collection indexes with `collections.inspect` and the
+ * tiles with `tiles.inspect`, 50 at a time, showing each batch as soon as it
+ * is read.
  * The search field and the filters find tiles by what they say. "Import…"
  * and "Add by URL…" open the app's user catalog dialogs, and the explorer
  * lists the catalog again when it changes.
  *
  * Like the other default mods, it is built from the default mods' shared
- * interface (default_mods/ui/): the tile finder, and cards in the shared
- * card grid. Its look comes from the theme and those parts.
+ * interface (default_mods/ui/): the tile finder, and a stacking table in a
+ * card, whose "View" is an icon button. Its look comes from the theme and
+ * those parts.
  */
 
 import type {
@@ -28,7 +30,7 @@ import {
   showTilesLoading,
 } from "./explorer_page.ts";
 import type { ExplorerView } from "./explorer_view.ts";
-import { renderTileCards } from "./tile_cards.ts";
+import { renderTileTable } from "./tile_table.ts";
 import { addReadAddress, listCatalogTiles } from "./tile_listing.ts";
 import type { TileListing } from "./tile_listing.ts";
 import {
@@ -139,7 +141,7 @@ export default async function mount(
     },
     listingCount: 0,
   };
-  view.finder.onChange = renderTileCards.bind(undefined, view);
+  view.finder.onChange = renderTileTable.bind(undefined, view);
   view.progress.setAttribute("role", "status");
   view.status.setAttribute("role", "status");
   buildExplorerPage(view, context.mod.title);

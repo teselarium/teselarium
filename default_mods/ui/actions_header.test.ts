@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buildActionButton,
   buildActionRow,
+  buildIconButton,
   buildLinkButton,
 } from "./actions.ts";
 import { buildBadge } from "./badges.ts";
@@ -111,6 +112,60 @@ describe("buildActionButton", function describeBuildActionButton(): void {
 
     expect(button.querySelector("svg")).toBe(null);
     expect(clicks).toEqual(["click"]);
+  });
+});
+
+describe("buildIconButton", function describeBuildIconButton(): void {
+  it("shows only the action's icon, named by its accessible name", function buildsIconButton(): void {
+    const button = buildIconButton({
+      action: "View",
+      accessibleName: "View Kallocain",
+      handleClick: ignoreClick,
+    });
+
+    expect(button.type).toBe("button");
+    expect(button.dataset.tesSize).toBe("icon");
+    expect(button.getAttribute("aria-label")).toBe("View Kallocain");
+    expect(button.textContent).toBe("");
+    expect(button.children).toHaveLength(1);
+    expect(button.firstElementChild?.outerHTML).toBe(
+      buildActionIcon("View")?.outerHTML,
+    );
+    expect(button.hasAttribute("data-tes-variant")).toBe(false);
+  });
+
+  it("keeps its variant", function keepsVariant(): void {
+    const button = buildIconButton({
+      action: "Edit",
+      accessibleName: "Edit Kallocain",
+      handleClick: ignoreClick,
+      variant: "ghost",
+    });
+
+    expect(button.dataset.tesVariant).toBe("ghost");
+  });
+
+  it("calls its handler on click", function callsHandler(): void {
+    const clicks: string[] = [];
+    const button = buildIconButton({
+      action: "View",
+      accessibleName: "View Kallocain",
+      handleClick: recordClick.bind(undefined, clicks),
+    });
+
+    button.click();
+
+    expect(clicks).toEqual(["click"]);
+  });
+
+  it("refuses an action without an icon, naming it", function refusesUnknownAction(): void {
+    expect(function buildUnknown(): void {
+      buildIconButton({
+        action: "Share",
+        accessibleName: "Share Kallocain",
+        handleClick: ignoreClick,
+      });
+    }).toThrow('names the action "Share", which has no icon');
   });
 });
 

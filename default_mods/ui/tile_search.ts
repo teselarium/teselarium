@@ -175,7 +175,7 @@ export function listListingCollections(
   return listingCollections;
 }
 
-/** The line naming the collections that list a tile, such as `In Laureates, Books`, or `In no collection`. */
+/** The titles of the collections that list a tile, such as `Laureates, Books`, or `No collection`. */
 export function describeMembership(
   source: string,
   membership: TileMembership,
@@ -189,9 +189,9 @@ export function describeMembership(
     }
   }
   if (titles.length === 0) {
-    return "In no collection";
+    return "No collection";
   }
-  const line = `In ${titles.join(", ")}`;
+  const line = titles.join(", ");
   return line;
 }
 

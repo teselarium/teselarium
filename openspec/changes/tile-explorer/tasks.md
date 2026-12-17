@@ -36,7 +36,15 @@
 - [x] 5.3 Update the e2e tests that open the collection explorer through the Tiles item to use Collections, add an e2e test of the sidebar on a 360×740 viewport and of the tile icon in light and dark, and verify they pass
 - [x] 5.4 Update `docs/modules/main/README.md` (sections) and `docs/modules/README.md` (default mods), and verify they name the tile explorer
 
-## 6. Release and verification
+## 6. Tile table
 
-- [x] 6.1 Add `.changeset/tile-explorer.md` with a patch bump (the mod API takes a patch bump) and a one-line summary: "A Tiles section to browse, search and filter every tile; collections move to their own section"
-- [x] 6.2 On a clean install (`npm ci`), run `npm run build`, `npm run test`, `npm run lint`, `npm run format:check`, `npm run test:e2e`, `npm run test:instance-content` and `npm run test:e2e:instance-content`, and verify each passes
+- [x] 6.1 Style `<button data-tes-size="icon">` in the base stylesheet as a 2.25rem square keeping its variant, add the icon button pair to the parity gallery and test mod, and its row to the theme's vocabulary table, and verify with `e2e/theme_parity.spec.ts` the scenarios of "Icon buttons" in light and dark
+- [x] 6.2 Add the icon button builder to `default_mods/ui/` (icon from `ui/icons.ts`, name in `aria-label`, `data-tes-size="icon"`), with its part style guard entry and its row in the shared parts table of `default_mods/README.md`, and verify with `ui/*.test.ts` its accessible name and markup
+- [x] 6.3 Replace the tile explorer's cards with the stacking table in a card (Tile, Collections, Place, a visually hidden Actions heading with the "View" icon button, an alert row for a tile that cannot be read), and verify with the cases "Tile of two collections", "Tile of no collection", "Viewing a tile in a case", the marks, the search and the filters
+- [x] 6.4 Update the tile explorer's e2e tests: on a 360×740 viewport (rows stacked as full-width blocks, labels wrapping, no sideways scroll, 32px targets, 32px-square icon buttons), in light and dark (badge contrast, the focus ring of the search field and of a "View" icon button), the import test with `No collection`, and "Tile explorer passes its check" with the new case names; verify they pass
+- [x] 6.5 Update `docs/modules/tiles/explorer/README.md` (the table, the icon button) and the theme module's README (the icon button), and verify they describe the table and the vocabulary row
+
+## 7. Release and verification
+
+- [x] 7.1 Add `.changeset/tile-explorer.md` with a patch bump (the mod API takes a patch bump) and a one-line summary: "A Tiles section to browse, search and filter every tile; collections move to their own section"
+- [x] 7.2 On a clean install (`npm ci`), run `npm run build`, `npm run test`, `npm run lint`, `npm run format:check`, `npm run test:e2e`, `npm run test:instance-content` and `npm run test:e2e:instance-content`, and verify each passes

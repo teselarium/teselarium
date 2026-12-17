@@ -204,10 +204,10 @@ describe("filter options and lines", function describeOptions(): void {
 
   it("names the collections of a tile, or none", function describesMembership(): void {
     expect(describeMembership(KALLOCAIN.source, MEMBERSHIP, COLLECTIONS)).toBe(
-      "In Laureates, Books",
+      "Laureates, Books",
     );
     expect(describeMembership(STORED.source, MEMBERSHIP, COLLECTIONS)).toBe(
-      "In no collection",
+      "No collection",
     );
   });
 

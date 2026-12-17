@@ -57,5 +57,5 @@ export default function registerExplorerTests(t: ModTestRegistration): void {
   t.test("filters by field, with a search", filtersByFieldAndSearch);
   t.test("imports with an answer", importsWhenAsked);
   t.test("keeps its own styles to layout", keepsOwnStylesToLayout);
-  t.test("draws each tile on the card background", drawsCardBackground);
+  t.test("draws the table on the card background", drawsCardBackground);
 }

@@ -54,7 +54,7 @@ export function buildTableRow(cells: (string | Node)[]): HTMLElement {
   return row;
 }
 
-function buildHeaderGroup(columns: string[]): HTMLElement {
+function buildHeaderGroup(columns: (string | Node)[]): HTMLElement {
   const header = document.createElement("tr");
   header.setAttribute("role", "row");
   for (const column of columns) {
@@ -69,10 +69,11 @@ function buildHeaderGroup(columns: string[]): HTMLElement {
 /**
  * A table that stacks its rows below 30rem: `<table data-tes-part="stacking-table">`
  * with a header row of `columns` and the given rows, every part with its
- * explicit table role.
+ * explicit table role. A column heading may be a node, such as a visually
+ * hidden one for a column whose cells need no caption.
  */
 export function buildStackingTable(
-  columns: string[],
+  columns: (string | Node)[],
   rows: HTMLElement[],
 ): HTMLElement {
   addPartStyle(STACKING_TABLE_STYLE);

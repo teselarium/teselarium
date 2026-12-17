@@ -62,15 +62,22 @@ The tile explorer SHALL read tiles in batches of at most 50, in list order, and 
 - **WHEN** the catalog's collections list 180 tiles
 - **THEN** the explorer shows the first 50 tiles once they are read, says `Read 50 of 180 tiles`, and shows the others as their batches are read
 
-### Requirement: Tile explorer cards
-Each tile SHALL be a card with its label as title, the place badge and `Added by you` of the other explorers, a line naming the collections of the catalog that list it, or `In no collection`, and a "View" button. "View" SHALL send `mods.open` for the mod in its config's `viewer`, with the tile's address as `tile`, and, when a collection lists it, the first such collection's source as `from`.
+### Requirement: Tile explorer table
+The tile explorer SHALL show the tiles the search and filters let through as a table in a card, one row per tile, with the columns Tile, Collections, Place and Actions, stacking its rows below 30rem. The Tile cell SHALL hold the tile's label as text, the Collections cell the titles of the catalog collections that list the tile, separated by commas, or `No collection`, and the Place cell the place badge of the other explorers, with `Added by you` for a user's tile.
 
 #### Scenario: Tile of two collections
 - **WHEN** the explorer lists a tile that the collections "Laureates" and "Books" list
-- **THEN** its card says `In Laureates, Books`
+- **THEN** its row's Collections cell says `Laureates, Books`
+
+#### Scenario: Tile of no collection
+- **WHEN** the explorer lists a user tile that no collection lists
+- **THEN** its row's Collections cell says `No collection`, and its Place cell holds the "Browser" or "Remote" badge and `Added by you`
+
+### Requirement: Tile explorer View button
+The Actions cell of each read tile SHALL hold a "View" outline icon button with the View icon, whose accessible name is `View <label>`; the Actions heading SHALL be hidden visually and kept for screen readers, and the row of a tile that cannot be read SHALL have no button. "View" SHALL send `mods.open` for the mod in its config's `viewer`, with the tile's address as `tile`, and, when a collection lists it, the first such collection's source as `from`.
 
 #### Scenario: View a tile
-- **WHEN** the user presses "View" on a tile that "Laureates" lists
+- **WHEN** the user presses the "View" icon button of a tile that "Laureates" lists
 - **THEN** the tile viewer is the visible mod and shows the tile, with Laureates as its collection, and the Tiles item is the current one
 
 ### Requirement: Tile explorer search
@@ -100,34 +107,34 @@ The tile explorer SHALL have, above its list, the "Import…" and "Add by URL…
 
 #### Scenario: Import loose tiles
 - **WHEN** the user presses "Import…" in the tile explorer, picks `a.md` and `b.md`, and presses "Import" in the review
-- **THEN** the explorer lists both tiles with the "Browser" badge and `In no collection`
+- **THEN** the explorer lists both tiles with the "Browser" badge and `No collection`
 
 ### Requirement: Tile explorer on a phone
-On a 360×740 viewport, the tile explorer's search field and filters SHALL stack above the list, each the full width, the cards SHALL take the full width, and nothing SHALL scroll sideways. The selects and buttons SHALL be at least 32px tall.
+On a 360×740 viewport, the tile explorer's search field and filters SHALL stack above the table, each the full width, each row of the table SHALL be a block the full width, its cells one under the other, and nothing SHALL scroll sideways. The selects and buttons, the "View" icon buttons included, SHALL be at least 32px tall, and the icon buttons at least 32px wide.
 
 #### Scenario: Explorer on a phone
 - **WHEN** the tile explorer lists tiles with long labels on a 360×740 viewport
-- **THEN** the search field, the three filters and the cards each take the full width, the labels wrap, and the frame does not scroll sideways
+- **THEN** the search field, the three filters and each row of the table take the full width, the labels wrap, each "View" icon button is at least 32px square, and the frame does not scroll sideways
 
 ### Requirement: Tile explorer colors
-The tile explorer SHALL take every color from the theme's tokens and the shared parts. Its badges' text SHALL have a contrast of at least 4.5:1 with their fill, and its search field and selects SHALL keep a visible focus ring, in the light and in the dark color scheme.
+The tile explorer SHALL take every color from the theme's tokens and the shared parts, the table's row separators included. Its badges' text SHALL have a contrast of at least 4.5:1 with their fill, and its search field, selects and "View" icon buttons SHALL keep a visible focus ring, in the light and in the dark color scheme.
 
 #### Scenario: Explorer in both schemes
 - **WHEN** the tile explorer lists a stored and a remote tile, in the light and then the dark color scheme
-- **THEN** each badge has a contrast of at least 4.5:1 with its fill, and the focused search field shows its focus ring
+- **THEN** each badge has a contrast of at least 4.5:1 with its fill, the focused search field shows its focus ring, and the focused "View" icon button shows its focus ring
 
 ### Requirement: Tile explorer vanilla config
 The tile explorer's vanilla config SHALL use `tile_viewer` as viewer.
 
 #### Scenario: Vanilla config opens the tile viewer
-- **WHEN** the tile explorer runs in the vanilla app and the user presses "View" on a tile
+- **WHEN** the tile explorer runs in the vanilla app and the user presses a tile's "View" icon button
 - **THEN** the tile viewer shows the tile
 
 ### Requirement: Tile explorer cases
-The tile explorer's cases SHALL answer `catalog.list` with a catalog of fixture collections and tiles before mounting, and SHALL cover the list's order, a tile that cannot be read, the cards' collections line, the search, each filter, "Import…" and "View": the case answers `mods.open` with `null`, and `requests` shows a `mods.open` for the mod in its config's `viewer` with the tile's address as `tile`.
+The tile explorer's cases SHALL answer `catalog.list` with a catalog of fixture collections and tiles before mounting, and SHALL cover the list's order, a tile that cannot be read, the table's Collections and Place cells, the search, each filter, "Import…" and "View": the case answers `mods.open` with `null`, and `requests` shows a `mods.open` for the mod in its config's `viewer` with the tile's address as `tile`.
 
 #### Scenario: Viewing a tile in a case
-- **WHEN** a case answers `catalog.list` with one fixture collection, mounts the explorer with `viewer` `tile_viewer`, answers `mods.open` with `null`, and presses "View" on its first tile
+- **WHEN** a case answers `catalog.list` with one fixture collection, mounts the explorer with `viewer` `tile_viewer`, answers `mods.open` with `null`, and presses the "View" icon button of its first tile
 - **THEN** the case's `requests` holds a `mods.open` with `mod` `tile_viewer`, that tile's address as `tile` and the collection's source as `from`
 
 ### Requirement: Tile viewer exports and removes user tiles

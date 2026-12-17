@@ -45,6 +45,7 @@ const PARITY_PAIRS: readonly ParityPair[] = [
   buildPair("destructive buttons", "button-destructive"),
   buildPair("ghost buttons", "button-ghost"),
   buildPair("link buttons", "button-link"),
+  buildPair("icon buttons", "button-icon"),
   buildPair("article and card", "card"),
   buildPair("text input and input", "input"),
   buildPair("primary badges", "badge-primary"),
@@ -245,6 +246,33 @@ function describeParity(colorScheme: "light" | "dark"): void {
     }
   });
 }
+
+/** The size of the gallery item `item`, in CSS pixels. */
+async function readItemSize(
+  locator: Locator,
+): Promise<{ width: number; height: number }> {
+  const box = await locator.boundingBox();
+  const size = { width: box?.width ?? 0, height: box?.height ?? 0 };
+  return size;
+}
+
+test.describe("Sizes", { tag: "@frames" }, function describeSizes(): void {
+  test("Icon buttons have the same size", async function comparesIconButtons({
+    page,
+  }): Promise<void> {
+    await page.goto(GALLERY_HASH);
+    const appSize = await readItemSize(
+      page.locator(selectGalleryItem("button-icon")),
+    );
+    const frame = await openGalleryMod(page);
+    const modSize = await readItemSize(
+      frame.locator(selectGalleryItem("button-icon")),
+    );
+
+    expect(modSize).toEqual(appSize);
+    expect(modSize.width).toBe(modSize.height);
+  });
+});
 
 test.describe("Galleries", function describeGalleries(): void {
   test("Both galleries open without browser errors", async function opensGalleries({

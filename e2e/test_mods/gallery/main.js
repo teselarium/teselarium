@@ -18,6 +18,7 @@ const GALLERY_HTML = `
   <button type="button" data-gallery-item="button-outline">outline</button>
   <button type="button" data-tes-variant="ghost" data-gallery-item="button-ghost">ghost</button>
   <button type="button" data-tes-variant="link" data-gallery-item="button-link">link</button>
+  <button type="button" data-tes-size="icon" aria-label="View" data-gallery-item="button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </p>
 <article data-gallery-item="card"><p>Card</p></article>
 <input type="text" aria-label="Field" data-gallery-item="input">

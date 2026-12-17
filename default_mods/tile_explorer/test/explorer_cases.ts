@@ -6,18 +6,19 @@ import {
   chooseOption,
   CONFIG_VIEWER,
   findButtonByText,
-  findCard,
+  findRow,
   findElement,
   findSettledRequest,
   findViewButton,
   LAUREATES_LOCATION,
-  listCardTitles,
+  listRowLabels,
   listRequests,
   mountWithBooks,
   mountWithCatalog,
   readCollectionSource,
   readCountText,
-  readHeaderTexts,
+  readCell,
+  readPlaceTexts,
   readProgressText,
   readStatusText,
   readTilePath,
@@ -31,7 +32,7 @@ export async function listsEachTileOnce(context: CaseContext): Promise<void> {
   await mountWithBooks(context);
 
   context
-    .expect(listCardTitles(context))
+    .expect(listRowLabels(context))
     .toEqual(["Kallocain", "Human Acts", "We", "notes.md"]);
   context.expect(readCountText(context)).toBe("4 of 4 tiles");
 }
@@ -44,11 +45,13 @@ export async function listsUnreadableTileAsAlert(
     collections: [{ source: BROKEN_TILES_LOCATION }],
   });
 
-  const alert = findElement(context, 'li > [role="alert"]');
+  const alert = findElement(context, 'tbody [role="alert"]');
   const address = alert.querySelector("code")?.textContent ?? "";
   context.expect(address.endsWith(readTilePath("missing.md"))).toBe(true);
   context.expect(alert.textContent).toContain("404");
-  context.expect(listCardTitles(context)).toEqual(["We"]);
+  const alertRow = alert.closest("tr") as HTMLElement;
+  context.expect(readCell(alertRow, 3).querySelector("button")).toBe(null);
+  context.expect(listRowLabels(context)).toEqual(["We"]);
 }
 
 /** Records each progress text the explorer shows, once, in order, until disconnected. */
@@ -104,10 +107,10 @@ export async function readsTilesInBatches(context: CaseContext): Promise<void> {
       "Read 100 of 180 tiles",
       "Read 150 of 180 tiles",
     ]);
-  context.expect(listCardTitles(context).length).toBe(180);
+  context.expect(listRowLabels(context).length).toBe(180);
 }
 
-/** Tile of two collections. */
+/** Tile of two collections, and Tile of no collection. */
 export async function namesTheCollectionsOfEachTile(
   context: CaseContext,
 ): Promise<void> {
@@ -115,26 +118,21 @@ export async function namesTheCollectionsOfEachTile(
 
   const lines: string[] = [];
   for (const title of ["Kallocain", "Human Acts", "We", "notes.md"]) {
-    lines.push(findCard(context, title).querySelector("p")?.textContent ?? "");
+    lines.push(readCell(findRow(context, title), 1).textContent);
   }
   context
     .expect(lines)
-    .toEqual([
-      "In Laureates, Books",
-      "In Laureates",
-      "In Books",
-      "In no collection",
-    ]);
+    .toEqual(["Laureates, Books", "Laureates", "Books", "No collection"]);
 }
 
 export async function marksUserTiles(context: CaseContext): Promise<void> {
   await mountWithBooks(context);
 
   context
-    .expect(readHeaderTexts(findCard(context, "notes.md")))
+    .expect(readPlaceTexts(findRow(context, "notes.md")))
     .toEqual(["Remote", "Added by you"]);
   context
-    .expect(readHeaderTexts(findCard(context, "Kallocain")))
+    .expect(readPlaceTexts(findRow(context, "Kallocain")))
     .toEqual(["Remote"]);
 }
 
@@ -150,9 +148,9 @@ export async function opensViewerForSelectedTile(
     collections: [{ source: LAUREATES_LOCATION }],
   });
   context.answer("mods.open", null);
-  const card = findCard(context, "Kallocain");
+  const row = findRow(context, "Kallocain");
 
-  findViewButton(card).click();
+  findViewButton(row).click();
 
   const openRequest = await context.waitFor(
     findOpenRequest.bind(undefined, context),
@@ -167,8 +165,10 @@ export async function opensViewerForSelectedTile(
     params: { from: readCollectionSource(context, LAUREATES_LOCATION) },
   });
   context
-    .expect(findViewButton(card).getAttribute("aria-label"))
+    .expect(findViewButton(row).getAttribute("aria-label"))
     .toBe("View Kallocain");
+  context.expect(findViewButton(row).dataset.tesSize).toBe("icon");
+  context.expect(findViewButton(row).textContent).toBe("");
   context.expect(readStatusText(context)).toBe("");
 }
 
@@ -178,7 +178,7 @@ export async function opensLooseTileWithoutCollection(
   await mountWithBooks(context);
   context.answer("mods.open", null);
 
-  findViewButton(findCard(context, "notes.md")).click();
+  findViewButton(findRow(context, "notes.md")).click();
 
   const openRequest = await context.waitFor(
     findOpenRequest.bind(undefined, context),
@@ -192,7 +192,7 @@ export async function searchesMetadata(context: CaseContext): Promise<void> {
 
   typeSearch(context, "boye");
 
-  context.expect(listCardTitles(context)).toEqual(["Kallocain"]);
+  context.expect(listRowLabels(context)).toEqual(["Kallocain"]);
   context.expect(readCountText(context)).toBe("1 of 4 tiles");
 }
 
@@ -202,7 +202,7 @@ export async function searchesBody(context: CaseContext): Promise<void> {
 
   typeSearch(context, "table of hours");
 
-  context.expect(listCardTitles(context)).toEqual(["We"]);
+  context.expect(listRowLabels(context)).toEqual(["We"]);
 }
 
 /** Tiles of no collection, and of one collection. */
@@ -210,24 +210,24 @@ export async function filtersByCollection(context: CaseContext): Promise<void> {
   await mountWithBooks(context);
 
   chooseOption(context, "Collection", "No collection");
-  context.expect(listCardTitles(context)).toEqual(["notes.md"]);
+  context.expect(listRowLabels(context)).toEqual(["notes.md"]);
 
   chooseOption(context, "Collection", "Laureates");
-  context.expect(listCardTitles(context)).toEqual(["Kallocain", "Human Acts"]);
+  context.expect(listRowLabels(context)).toEqual(["Kallocain", "Human Acts"]);
 }
 
 export async function filtersByPlace(context: CaseContext): Promise<void> {
   await mountWithBooks(context);
 
   chooseOption(context, "Place", "Browser");
-  context.expect(listCardTitles(context)).toEqual([]);
+  context.expect(listRowLabels(context)).toEqual([]);
   context
     .expect(findElement(context, '[data-tes-part="empty"]').textContent)
     .toBe("No tile matches the search and filters.");
   context.expect(readCountText(context)).toBe("0 of 4 tiles");
 
   chooseOption(context, "Place", "Remote");
-  context.expect(listCardTitles(context).length).toBe(4);
+  context.expect(listRowLabels(context).length).toBe(4);
 }
 
 /** Field and search together. */
@@ -239,7 +239,7 @@ export async function filtersByFieldAndSearch(
   chooseOption(context, "Field", "cover");
   typeSearch(context, "kang");
 
-  context.expect(listCardTitles(context)).toEqual(["Human Acts"]);
+  context.expect(listRowLabels(context)).toEqual(["Human Acts"]);
 }
 
 export async function importsWhenAsked(context: CaseContext): Promise<void> {
@@ -274,7 +274,7 @@ export async function drawsCardBackground(context: CaseContext): Promise<void> {
     collections: [{ source: BOOKS_LOCATION }],
   });
 
-  const card = findElement(context, "li > article");
+  const card = findElement(context, 'section[aria-label="Tiles"] > article');
   context
     .expect(getComputedStyle(card).backgroundColor)
     .toBe(readTokenAs("--tes-card", "color"));

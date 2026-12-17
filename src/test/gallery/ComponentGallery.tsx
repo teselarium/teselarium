@@ -1,3 +1,4 @@
+import { Eye } from "lucide-react";
 import type { ReactElement } from "react";
 import { Alert, AlertDescription } from "../../main/Alert.tsx";
 import { Badge } from "../../main/Badge.tsx";
@@ -67,7 +68,18 @@ export function ComponentGallery(): ReactElement {
       <h1 className="text-page-title font-semibold tracking-tight">
         Component gallery
       </h1>
-      <div className="flex flex-wrap gap-2">{buttons}</div>
+      <div className="flex flex-wrap gap-2">
+        {buttons}
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="View"
+          data-gallery-item="button-icon"
+        >
+          <Eye aria-hidden="true" />
+        </Button>
+      </div>
       <Card data-gallery-item="card">
         <CardContent>Card</CardContent>
       </Card>

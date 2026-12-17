@@ -567,6 +567,17 @@
     text-underline-offset: 0.25em;
   }
 
+  /*
+   * An icon button, shadcn's `size="icon"`: a square as tall as a plain
+   * button, its one icon centered. It keeps its variant's look; its name is
+   * its `aria-label`.
+   */
+  button[data-tes-size="icon"] {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+  }
+
   /* A field for code, such as a YAML file's text: the monospace font. */
   textarea[data-tes-variant="code"] {
     font-family: var(--tes-font-mono);
