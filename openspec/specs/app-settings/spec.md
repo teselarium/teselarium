@@ -11,7 +11,7 @@ The Settings section SHALL show, at `#/settings`, an Appearance group holding th
 
 #### Scenario: Vanilla settings page
 - **WHEN** the vanilla app is opened at `#/settings`
-- **THEN** the page shows the Theme control, and switches labeled Tiles, Mods, Mosaics and Guides, all on
+- **THEN** the page shows the Theme control, and switches labeled Tiles, Collections, Mods, Mosaics and Guides, all on
 - **AND** Home, Settings and About are listed as always shown, without a switch
 - **AND** no section says `Coming soon`
 - **AND** the Catalog group, after the Sidebar group, shows a switch labeled `List the default mosaics of mods`, off
@@ -37,7 +37,11 @@ Switching an optional section off SHALL remove its item from the sidebar at once
 
 #### Scenario: Hide Tiles
 - **WHEN** the user switches Tiles off
-- **THEN** the sidebar has no Tiles item, and `#/run?mod=collection_explorer` still runs the collection explorer
+- **THEN** the sidebar has no Tiles item, and `#/run?mod=tile_explorer` still runs the tile explorer
+
+#### Scenario: Hide Collections
+- **WHEN** the user switches Collections off
+- **THEN** the sidebar has no Collections item, and `#/run?mod=collection_explorer` still runs the collection explorer
 
 #### Scenario: Show it again
 - **WHEN** the user switches Guides off and then on again
