@@ -253,7 +253,7 @@ export default async function mount(engine, context) {
 
 ## Inspecting collections
 
-A mod can read what a tile collection holds without being opened with it: `collections.inspect` reads the collection file alone and answers its `source`, `name`, `description`, `tiles` (the address of each tile it lists) and `issues` (its entry issues), with no tile requested (see [Inspecting collections](modules/lib/core/engine/README.md#inspecting-collections) in the engine's README). It needs an `open` permission for the collection's site, or for `"*"`, as inspecting a mod does:
+A mod can read what a tile collection holds without being opened with it: `collections.inspect` reads the collection file alone and answers its `source`, `title`, `description`, `tiles` (the address of each tile it lists) and `issues` (its entry issues), with no tile requested (see [Inspecting collections](modules/lib/core/engine/README.md#inspecting-collections) in the engine's README). It needs an `open` permission for the collection's site, or for `"*"`, as inspecting a mod does:
 
 ```yaml
   permissions:
@@ -270,6 +270,30 @@ showCollection(inspection.title, inspection.description, inspection.tiles);
 ```
 
 The location is resolved against the app's address, and a folder means the `collection.yaml` in it, so `./samples/tiles/literature_nobel_laureates` names the same collection. A collection that cannot be loaded answers `-32001` with the load error's message, and one whose site the mod's `open` does not cover answers `-32002`, before anything is requested.
+
+## Inspecting tiles
+
+A mod can read tiles it was not opened with, such as the tiles a collection lists: `tiles.inspect` takes `tiles`, a list of 1 to 50 tile locations, and answers `{ tiles }`, one entry per location in the same order, each with the tile's `source`, `label`, `metadata`, `body` and `error` (see [Inspecting tiles](modules/lib/core/engine/README.md#inspecting-tiles) in the engine's README). `label` is the tile's `title` when it is a non-empty string, and otherwise the decoded file name of its source, so a list can show every tile by a name. `metadata` has its relative paths resolved, as in the tiles a mod receives, and `body` is the markdown as written, not rendered. Nothing is validated against a tile type.
+
+It needs an `open` permission for each tile's site, or for `"*"`, as inspecting a collection does. A tile stored in this browser needs none.
+
+```js
+const index = await engine.request("collections.inspect", {
+  collection: "./samples/tiles/literature_nobel_laureates/collection.yaml",
+});
+const { tiles } = await engine.request("tiles.inspect", {
+  tiles: index.tiles.slice(0, 50),
+});
+for (const tile of tiles) {
+  if (tile.error === null) {
+    showTile(tile.label, tile.metadata);
+  } else {
+    showProblem(tile.source, tile.error);
+  }
+}
+```
+
+Ask for at most 50 tiles at a time: the engine reads them 6 at a time, so a list can show the first ones while it asks for the next. A tile that cannot be read has its `error`, the load error's message, and `null` for `label`, `metadata` and `body`; the others are still read. More than 50 locations, or a location that is not a non-empty string, answers `-32602`, and a tile whose site the mod's `open` does not cover answers `-32002`, before anything is requested. Added in mod API `0.4.3`.
 
 ## Opening a mosaic
 

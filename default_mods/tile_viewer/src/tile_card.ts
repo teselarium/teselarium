@@ -1,7 +1,7 @@
 import type { ModTile } from "../../mod_api.d.ts";
 import { buildMetadataSection } from "./metadata_section.ts";
 import { buildTileBody } from "./tile_body.ts";
-import { readTileHeading } from "./tile_heading.ts";
+import { readTileLabel } from "../../ui/tile_label.ts";
 
 /**
  * The tile as one card: an `<article>` with its heading and its source in
@@ -12,7 +12,7 @@ import { readTileHeading } from "./tile_heading.ts";
 export function buildTileCard(tile: ModTile): HTMLElement {
   const card = document.createElement("article");
   const heading = document.createElement("h1");
-  heading.textContent = readTileHeading(tile);
+  heading.textContent = readTileLabel(tile);
   const source = document.createElement("small");
   source.textContent = tile.source;
   card.append(

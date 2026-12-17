@@ -1,0 +1,6 @@
+# A fixture collection for the explorer's tests (test/explorer_cases.ts): its first tile has no file.
+collection:
+  title: "Broken tiles"
+  tiles:
+    - path: "./tiles/missing.md"
+    - path: "./tiles/we.md"

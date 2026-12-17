@@ -1,10 +1,13 @@
 import type { ModEngine, ModOpenParams, ModTile } from "../../mod_api.d.ts";
+import { buildErrorAlert } from "../../ui/alerts.ts";
 import { describeError } from "./error_messages.ts";
 
 /**
  * What the viewer shows and opens with: the engine, the mods its config
  * names, its tile, its collection, the tiles that collection lists once it
- * is inspected, and the region for errors of opening another view.
+ * is inspected, the region for errors of opening another view, the
+ * messages of the user catalog requests, and the place of "Where it comes
+ * from".
  */
 export interface ViewerView {
   engine: ModEngine;
@@ -19,6 +22,13 @@ export interface ViewerView {
   /** The tiles of `collection`, empty until it is inspected or when it cannot be. */
   collectionTiles: string[];
   errors: HTMLElement;
+  messages: HTMLElement;
+  userEntry: HTMLElement;
+}
+
+/** Shows a refused user catalog request in the messages, as an alert. */
+export function showEntryError(view: ViewerView, error: unknown): void {
+  view.messages.replaceChildren(buildErrorAlert(describeError(error)));
 }
 
 function showOpenError(view: ViewerView, error: unknown): void {

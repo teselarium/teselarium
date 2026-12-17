@@ -1,8 +1,4 @@
-import {
-  BROWSER_FILE_PROTOCOL,
-  FileFetchError,
-  MarkdownParseError,
-} from "../files/index.ts";
+import { BROWSER_FILE_PROTOCOL } from "../files/index.ts";
 import type { FileFetchOptions } from "../files/index.ts";
 import type { CollectionFormat } from "./collection_format.ts";
 import {
@@ -12,7 +8,8 @@ import {
 } from "./collection_plan.ts";
 import type { PlannedSlot } from "./collection_plan.ts";
 import type { TileIssue } from "./tile_issues.ts";
-import { loadTile } from "./tile_loader.ts";
+import { loadTileBatch } from "./tile_batch.ts";
+import type { TileLoadResult } from "./tile_batch.ts";
 import type { Tile } from "./tile_loader.ts";
 
 /** A loaded tile collection. Tiles and issues follow the order of the entries. */
@@ -26,23 +23,8 @@ export interface TileCollection {
   issues: TileIssue[];
 }
 
-/** Over HTTP/1.1, browsers open at most 6 connections per host. */
-const MAX_PARALLEL_TILE_LOADS = 6;
-
 /** One tile entry of the collection: a planned slot, or a loaded tile. */
 type CollectionSlot = PlannedSlot | { kind: "tile"; tile: Tile };
-
-interface TileLoad {
-  slotIndex: number;
-  href: string;
-}
-
-/** Shared by the load workers of one collection. It never leaves `loadTileCollection`. */
-interface TileLoadQueue {
-  loads: TileLoad[];
-  next: number;
-  results: CollectionSlot[];
-}
 
 /**
  * Picked files are only given to the tiles of a collection that is itself
@@ -63,42 +45,18 @@ function buildTileOptions(
   return tileOptions;
 }
 
-/** Loads one tile. Only fetch and markdown failures become issues; anything else is a bug. */
-async function loadCollectionTile(
-  href: string,
-  tileOptions: FileFetchOptions,
-): Promise<CollectionSlot> {
-  try {
-    const tile = await loadTile(href, tileOptions);
-    const tileSlot: CollectionSlot = { kind: "tile", tile };
+/** A loaded tile as its slot, or a tile that failed as an error issue. */
+function buildLoadedSlot(result: TileLoadResult): CollectionSlot {
+  if (result.kind === "tile") {
+    const tileSlot: CollectionSlot = { kind: "tile", tile: result.tile };
     return tileSlot;
-  } catch (error) {
-    if (
-      error instanceof FileFetchError ||
-      error instanceof MarkdownParseError
-    ) {
-      return buildIssueSlot("error", error.source, error.message);
-    }
-    throw error;
   }
+  return buildIssueSlot("error", result.source, result.message);
 }
 
-/**
- * Takes the next waiting load until none is left. The cursor only moves
- * between awaits, so no load is taken twice.
- */
-async function runTileLoadWorker(
-  loadQueue: TileLoadQueue,
-  tileOptions: FileFetchOptions,
-): Promise<void> {
-  while (loadQueue.next < loadQueue.loads.length) {
-    const tileLoad = loadQueue.loads[loadQueue.next];
-    loadQueue.next += 1;
-    loadQueue.results[tileLoad.slotIndex] = await loadCollectionTile(
-      tileLoad.href,
-      tileOptions,
-    );
-  }
+interface TileLoad {
+  slotIndex: number;
+  href: string;
 }
 
 function listTileLoads(slots: PlannedSlot[]): TileLoad[] {
@@ -111,23 +69,22 @@ function listTileLoads(slots: PlannedSlot[]): TileLoad[] {
   return tileLoads;
 }
 
-/** Loads the planned tiles with at most `MAX_PARALLEL_TILE_LOADS` in progress. */
+/** Loads the planned tiles, at most `MAX_PARALLEL_TILE_LOADS` at a time, each in its slot. */
 async function loadPlannedTiles(
   slots: PlannedSlot[],
   tileOptions: FileFetchOptions,
 ): Promise<CollectionSlot[]> {
-  const loadQueue: TileLoadQueue = {
-    loads: listTileLoads(slots),
-    next: 0,
-    results: [...slots],
-  };
-  const workerCount = Math.min(MAX_PARALLEL_TILE_LOADS, loadQueue.loads.length);
-  const workers: Promise<void>[] = [];
-  for (let worker = 0; worker < workerCount; worker += 1) {
-    workers.push(runTileLoadWorker(loadQueue, tileOptions));
+  const tileLoads = listTileLoads(slots);
+  const hrefs: string[] = [];
+  for (const tileLoad of tileLoads) {
+    hrefs.push(tileLoad.href);
   }
-  await Promise.all(workers);
-  return loadQueue.results;
+  const loadResults = await loadTileBatch(hrefs, tileOptions);
+  const results: CollectionSlot[] = [...slots];
+  for (const [loadIndex, tileLoad] of tileLoads.entries()) {
+    results[tileLoad.slotIndex] = buildLoadedSlot(loadResults[loadIndex]);
+  }
+  return results;
 }
 
 function assembleTileCollection(

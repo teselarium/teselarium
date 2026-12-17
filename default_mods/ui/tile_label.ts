@@ -1,10 +1,14 @@
-// Pure: a tile in, its heading out. The heading is the tile's `title` when
-// it is a non-empty string, and otherwise the file name of its source,
-// decoded. The same few lines of decoding as the collection viewer's labels:
-// each default mod is one bundle (design.md of add-collection-explorer,
-// decision 6).
+// Pure: a tile in, its label out. The rule is "Labels of inspected tiles"
+// of the mod API, which the engine's `tiles.inspect` mirrors; both are
+// checked against the cases of `tile_label_cases.ts`.
 
-import type { ModTile } from "../../mod_api.d.ts";
+import type { ModYamlMapping } from "../mod_api.d.ts";
+
+/** What the label of a tile is read from: its address and its metadata. */
+export interface LabeledTile {
+  source: string;
+  metadata: ModYamlMapping;
+}
 
 /** The last non-empty path segment of an address, still encoded, or the address without one. */
 function readFileName(address: string): string {
@@ -28,8 +32,8 @@ function decodeSegment(segment: string): string {
   }
 }
 
-/** The tile's heading: its `title`, or the decoded file name of its source. */
-export function readTileHeading(tile: ModTile): string {
+/** The tile's label: its `title` when it is a non-empty string, or the decoded file name of its source. */
+export function readTileLabel(tile: LabeledTile): string {
   const title = tile.metadata.title;
   if (typeof title === "string" && title !== "") {
     return title;

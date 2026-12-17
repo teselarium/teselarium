@@ -275,7 +275,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
     renderApp(await startTestApp("#/settings"));
 
     expect(screen.getByLabelText("Theme")).toBeInTheDocument();
-    for (const name of ["Tiles", "Mods", "Mosaics", "Guides"]) {
+    for (const name of ["Tiles", "Collections", "Mods", "Mosaics", "Guides"]) {
       expect(screen.getByRole("switch", { name })).toBeChecked();
     }
     for (const name of ["Home", "Settings", "About"]) {
@@ -511,7 +511,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
     expandGroup("Probe");
 
-    expect(within(sectionRows()).getAllByRole("listitem")).toHaveLength(7);
+    expect(within(sectionRows()).getAllByRole("listitem")).toHaveLength(8);
     expect(
       within(
         screen.getByRole("list", { name: "Decisions of Probe" }),
@@ -825,6 +825,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
     expect(names).toEqual([
       "Home",
       "Tiles",
+      "Collections",
       "Mods",
       "Mosaics",
       "Guides",
@@ -871,6 +872,19 @@ describe("SettingsPage", function describeSettingsPage(): void {
 
     expect(screen.getByRole("switch", { name: "Tiles" })).not.toBeChecked();
     expect(readSidebarNames()).not.toContain("Tiles");
+    expect(readSidebarNames()).toContain("Collections");
+  });
+
+  it("Hide Collections", async function hidesCollections(): Promise<void> {
+    renderApp(await startTestApp("#/settings"));
+
+    fireEvent.click(screen.getByRole("switch", { name: "Collections" }));
+
+    expect(
+      screen.getByRole("switch", { name: "Collections" }),
+    ).not.toBeChecked();
+    expect(readSidebarNames()).not.toContain("Collections");
+    expect(readSidebarNames()).toContain("Tiles");
   });
 
   it("Show it again", async function showsGuidesAgain(): Promise<void> {
@@ -882,6 +896,7 @@ describe("SettingsPage", function describeSettingsPage(): void {
     expect(readSidebarNames()).toEqual([
       "Home",
       "Tiles",
+      "Collections",
       "Mods",
       "Mosaics",
       "Guides",

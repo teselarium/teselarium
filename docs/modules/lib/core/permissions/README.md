@@ -43,10 +43,10 @@ The host `"*"` reads as "any site".
 
 ### The `open` check
 
-`open` is not part of the content policy: it covers the mods, collections and mosaics a mod may reach through the engine. The engine checks it before `mods.inspect`, `mods.open`, `mods.check`, `collections.inspect`, `mosaics.inspect` and `mosaics.open` request any file. A mod may inspect or open a mod, inspect a collection, or inspect or open a mosaic, when it has a **granted** `open` permission whose host is `"*"` or the origin of the target mod file, collection file or mosaic file. For a mosaic, only the mosaic file's origin is checked, not that of the mod it names (see [Inspecting and opening mosaics](../engine/README.md#inspecting-and-opening-mosaics)). Otherwise the request is refused with code `-32002` and one of these messages, worded for the request's subject:
+`open` is not part of the content policy: it covers the mods, collections, mosaics and tiles a mod may reach through the engine. The engine checks it before `mods.inspect`, `mods.open`, `mods.check`, `collections.inspect`, `tiles.inspect`, `mosaics.inspect` and `mosaics.open` request any file. A mod may inspect or open a mod, inspect a collection or a tile, or inspect or open a mosaic, when it has a **granted** `open` permission whose host is `"*"` or the origin of the target mod file, collection file, tile file or mosaic file. A tile stored in the browser needs no permission (see [Inspecting tiles](../engine/README.md#inspecting-tiles)). For a mosaic, only the mosaic file's origin is checked, not that of the mod it names (see [Inspecting and opening mosaics](../engine/README.md#inspecting-and-opening-mosaics)). Otherwise the request is refused with code `-32002` and one of these messages, worded for the request's subject:
 
-- Not declared: `Opening mods from https://mods.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`, `Inspecting collections from https://tiles.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`, or `Opening mosaics from https://mosaics.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`
-- Declared but not granted: `Opening mods from https://mods.example.net: the mod declares it in permissions.open, but the permission was not granted.`, or `Inspecting collections from https://tiles.example.net: the mod declares it in permissions.open, but the permission was not granted.`
+- Not declared: `Opening mods from https://mods.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`, `Inspecting collections from https://tiles.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`, `Inspecting tiles from https://tiles.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`, or `Opening mosaics from https://mosaics.example.net is not allowed. Add it to permissions.open in mod_conf.yaml.`
+- Declared but not granted: `Opening mods from https://mods.example.net: the mod declares it in permissions.open, but the permission was not granted.`, `Inspecting tiles from https://tiles.example.net: the mod declares it in permissions.open, but the permission was not granted.`, or `Inspecting collections from https://tiles.example.net: the mod declares it in permissions.open, but the permission was not granted.`
 
 `collections.inspect` and `mosaics.inspect` never show the site consent dialog: a foreign mod gets it only when the user allowed its `open` permission before it started.
 
@@ -63,7 +63,7 @@ Implemented in `src/lib/core/permissions/`. Other modules import only from the p
 - `describePermissionLine(permission)`: the category's verb and the host, such as `show content from https://upload.wikimedia.org`.
 - `describeDeniedPermission(permission)`: the warning text for a declared permission that was not granted.
 - `describeDeniedMosaicPermission(permission, mosaicSource)`: the warning text for a mosaic's line that was not granted.
-- `checkOpenGrant(grants, targetSource, subject?)`: `null` when the mod may reach the mod or collection file at `targetSource`, otherwise the denial message. `subject` (`OpenSubject`) is `"mods"` (the default), `"collections"` or `"mosaics"`, and words the message.
+- `checkOpenGrant(grants, targetSource, subject?)`: `null` when the mod may reach the mod, collection, mosaic or tile file at `targetSource`, otherwise the denial message. `subject` (`OpenSubject`) is `"mods"` (the default), `"collections"`, `"mosaics"` or `"tiles"`, and words the message.
 - Types: `ModGrants`, `OpenSubject`, `SiteDecision`.
 
 Example:

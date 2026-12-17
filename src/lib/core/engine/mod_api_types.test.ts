@@ -11,6 +11,7 @@ import type {
   MosaicDraftEdits as DeclaredMosaicDraftEdits,
   MosaicDraftValidation as DeclaredMosaicDraftValidation,
   MosaicOpenParams as DeclaredMosaicOpenParams,
+  TileInspection as DeclaredTileInspection,
   UserCatalogKind as DeclaredUserCatalogKind,
 } from "../../../../default_mods/mod_api.d.ts";
 import type { UserCatalogKind } from "../../user_catalog/index.ts";
@@ -23,6 +24,7 @@ import type { ModInspection } from "./mod_inspection.ts";
 import type { ModContext, RunLink } from "./mod_launch.ts";
 import type { LayoutChangedParams } from "./mod_session.ts";
 import type { MosaicInspection } from "./mosaics_methods.ts";
+import type { TileInspection } from "./tiles_methods.ts";
 
 // A compile-time guard: `tsc -b` fails when the engine's types no longer fit
 // the declarations the default mods are typed with (default_mods/mod_api.d.ts),
@@ -56,6 +58,11 @@ describe("default_mods/mod_api.d.ts", function describeModApiTypes(): void {
 
   it("declares a collection inspection the engine's index fits", function checksCollectionInspection(): void {
     expectTypeOf<TileCollectionIndex>().toExtend<DeclaredCollectionInspection>();
+  });
+
+  it("declares a tile inspection the engine's fits, and the engine's fits it", function checksTileInspection(): void {
+    expectTypeOf<TileInspection>().toExtend<DeclaredTileInspection>();
+    expectTypeOf<DeclaredTileInspection>().toExtend<TileInspection>();
   });
 
   it("declares the mods.open params the engine reads: the link's fields but mosaic and sites, and replace", function checksModOpenParams(): void {

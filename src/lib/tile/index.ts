@@ -11,6 +11,8 @@ export {
 } from "./tile_errors.ts";
 export type { IssueLevel, TileIssue } from "./tile_issues.ts";
 export { isRelativeTilePath } from "./relative_paths.ts";
+export { loadTileBatch, MAX_PARALLEL_TILE_LOADS } from "./tile_batch.ts";
+export type { TileLoadResult } from "./tile_batch.ts";
 export { loadTile } from "./tile_loader.ts";
 export type { Tile } from "./tile_loader.ts";
 export { buildTileValidator, validateTile } from "./tile_validator.ts";

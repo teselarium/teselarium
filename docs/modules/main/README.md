@@ -9,10 +9,11 @@ The main module is the app's own interface around the stage: the sidebar and its
 | [=] Teselarium | | stage bar                                     |
 |  Home          | +-----------------------------------------------+
 |  Tiles         | +-----------------------------------------------+
-|  Mods          | | Main area: the visible mod's frame, under the |
-|  Mosaics       | | stage bar; or, on the canvas with no panel,   |
-|  Guides        | | the page of the current entry (Home, Guides,  |
-|  ------------  | | Settings, About...)                           |
+|  Collections   | | Main area: the visible mod's frame, under the |
+|  Mods          | | stage bar; or, on the canvas with no panel,   |
+|  Mosaics       | | the page of the current entry (Home, Guides,  |
+|  Guides        | | Settings, About...)                           |
+|  ------------  | |                                               |
 |  Settings      | |                                               |
 |  About         | |                                               |
 |  GitHub        | |                                               |
@@ -105,7 +106,7 @@ The shell's geometry is a set of custom properties on `.app-layout` (and on the 
 
 ### Catalog icons
 
-The Tiles, Mods and Mosaics items show the icon of their catalog kind, the same icon the stage bar's capsules and lists show (`catalog_icons.ts`): lucide's `Shapes` for collections; for mods, lucide's `square-arrow-right-enter` turned towards the bottom right on a dashed square; for mosaics, a soft tile holding four shapes on a grid. The mod and mosaic icons are drawn on lucide's 24×24 grid with `createLucideIcon`, so they are `LucideIcon`s. The collection and mod icons are lines in the text color. The mosaic's tile is outlined in the text color at 25% and filled with it at 10%, and its shapes are filled by `.mosaic-shape` in `app.css`: the theme's primary, secondary, destructive and warning colors, 20% more saturated (relative color syntax, with the plain token colors as fallback), so deep in light and pastel in dark. In dark, on the accent (the sidebar's current item, a list's highlighted row, a menu's focused entry), the shapes are darkened in OKLCH so they keep their contrast.
+The Tiles, Collections, Mods and Mosaics items show the icon of their catalog kind (`catalog_icons.ts`), for collections, mods and mosaics the same icon the stage bar's capsules and lists show: for tiles, a single tile, a rounded square holding two lines of text, the second shorter (`TILE_ICON`); lucide's `Shapes` for collections; for mods, lucide's `square-arrow-right-enter` turned towards the bottom right on a dashed square; for mosaics, a soft tile holding four shapes on a grid. The tile, mod and mosaic icons are drawn on lucide's 24×24 grid with `createLucideIcon`, so they are `LucideIcon`s. The tile, collection and mod icons are lines in the text color, in both color schemes. The mosaic's tile is outlined in the text color at 25% and filled with it at 10%, and its shapes are filled by `.mosaic-shape` in `app.css`: the theme's primary, secondary, destructive and warning colors, 20% more saturated (relative color syntax, with the plain token colors as fallback), so deep in light and pastel in dark. In dark, on the accent (the sidebar's current item, a list's highlighted row, a menu's focused entry), the shapes are darkened in OKLCH so they keep their contrast.
 
 ## Section navigation
 
@@ -113,10 +114,10 @@ The sidebar works like a tab bar (see the [stage](../lib/core/stage/README.md#se
 
 - Activating a section shows what was last seen in it, in the state it was left in, when the user comes from another section.
 - Activating the section the user is already in shows its start: the index page, or the section's own mod.
-- A mod section keeps one root sandbox: repeated visits to Mods show the same mod explorer, repeated visits to Tiles the same collection explorer, and repeated visits to Mosaics the same mosaic explorer.
+- A mod section keeps one root sandbox: repeated visits to Mods show the same mod explorer, repeated visits to Tiles the same tile explorer, repeated visits to Collections the same collection explorer, and repeated visits to Mosaics the same mosaic explorer.
 - The section of what is shown is the current item (`aria-current="page"`). A mod that a section's mod opened stays in that section, also after a reload.
 
-Each item is a link with the section's start address (`#/`, `#/run?mod=collection_explorer`, `#/run?mod=mod_explorer`, `#/run?mod=mosaic_explorer`, `#/guides`), so middle-click and "open in new tab" work too.
+Each item is a link with the section's start address (`#/`, `#/run?mod=tile_explorer`, `#/run?mod=collection_explorer`, `#/run?mod=mod_explorer`, `#/run?mod=mosaic_explorer`, `#/guides`), so middle-click and "open in new tab" work too.
 
 ## The section registry
 
@@ -139,14 +140,15 @@ The vanilla registry:
 | `id` | `label` | `target` | `group` | `optional` | `comingSoon` |
 |---|---|---|---|---|---|
 | `home` | Home | `{ page: true }` | `main` | no | no |
-| `tiles` | Tiles | `{ mod: { mod: "collection_explorer", collection: null, params: {} } }` | `main` | yes | no |
+| `tiles` | Tiles | `{ mod: { mod: "tile_explorer", collection: null, params: {} } }` | `main` | yes | no |
+| `collections` | Collections | `{ mod: { mod: "collection_explorer", collection: null, params: {} } }` | `main` | yes | no |
 | `mods` | Mods | `{ mod: { mod: "mod_explorer", collection: null, params: {} } }` | `main` | yes | no |
 | `mosaics` | Mosaics | `{ mod: { mod: "mosaic_explorer", collection: null, params: {} } }` | `main` | yes | no |
 | `guides` | Guides | `{ page: true }` | `main` | yes | no |
 | `settings` | Settings | `{ page: true }` | `footer` | no | no |
 | `about` | About | `{ page: true }` | `footer` | no | no |
 
-Tiles opens the [collection explorer](../tiles/explorer/README.md), Mods the [mod explorer](../mods/explorer/README.md) and Mosaics the [mosaic explorer](../mosaics/explorer/README.md). The vanilla registry has no coming-soon section.
+Tiles opens the [tile explorer](../tiles/explorer/README.md#tile-explorer), Collections the [collection explorer](../tiles/explorer/README.md#collection-explorer), Mods the [mod explorer](../mods/explorer/README.md) and Mosaics the [mosaic explorer](../mosaics/explorer/README.md). The vanilla registry has no coming-soon section.
 
 ### Fields
 
@@ -155,7 +157,7 @@ Tiles opens the [collection explorer](../tiles/explorer/README.md), Mods the [mo
 | `id` | The section's id. It names its page folder (`pages/<id>/`), its address (`#/<id>`), its stored switch and its stored membership in the history. |
 | `label` | The item's name: its text, its accessible name and its tooltip in the rail. |
 | `icon` | `{ lucide: Icon }`, a [lucide](https://lucide.dev/icons) icon component, or `{ image: "./icons/example.svg" }`, an image relative to the app. An image is drawn in the item's text color, following the color scheme (a CSS mask, so use a monochrome image); `{ image, tint: false }` draws it with its own colors. Icons are decorative: the label names the item. |
-| `target` | `{ page: true }`: the section shows the markdown pages in `pages/<id>/` (the `settings` section shows the Settings page instead). `{ mod: { mod, collection, tile, params } }`: the section runs a mod link, the same value a mod passes to `mods.open`, for example `{ mod: "collection_explorer", collection: null, params: {} }` for Tiles. `tile` is optional: a target written without it has no tile, and equals a typed run link without `tile`. |
+| `target` | `{ page: true }`: the section shows the markdown pages in `pages/<id>/` (the `settings` section shows the Settings page instead). `{ mod: { mod, collection, tile, params } }`: the section runs a mod link, the same value a mod passes to `mods.open`, for example `{ mod: "tile_explorer", collection: null, params: {} }` for Tiles. `tile` is optional: a target written without it has no tile, and equals a typed run link without `tile`. |
 | `group` | `main` (top of the sidebar) or `footer` (right after the `main` group, after a divider). Items keep the registry's order within their group. |
 | `optional` | Whether the user can hide the item on the Settings page. Hiding only removes the item: links still work (see [Settings](settings/README.md)). |
 | `comingSoon` | Shown as a disabled item that says "Coming soon" and does not navigate, for an instantiation's section that is not ready yet. For example, an instantiation could add a section with the id `example_section` and the label Example Section, marked as coming soon. Its target is not used, and its address shows Home, until it becomes available. No vanilla section is coming soon. |
@@ -181,7 +183,7 @@ The Home mod runs in a sandbox like any other mod, at the address `#/`, and has 
 
 ### Sections of switched-off mods
 
-A section whose target is a default mod that the instantiation switched off (`switchedOff` in `src/main/default_mods.ts`) is not part of the app: it is in neither the sidebar nor the Settings page, and its link opens the switched-off error like any link to that mod. Switching off `mod_explorer` removes Mods, switching off `collection_explorer` removes Tiles, and switching off `mosaic_explorer` removes Mosaics. Switching off `collection_viewer` keeps Tiles: the collection explorer then shows an error that names `collection_viewer` when a collection is selected. Likewise, switching off `mosaic_viewer` keeps Mosaics, and the mosaic explorer's "View" shows an error that names `mosaic_viewer`.
+A section whose target is a default mod that the instantiation switched off (`switchedOff` in `src/main/default_mods.ts`) is not part of the app: it is in neither the sidebar nor the Settings page, and its link opens the switched-off error like any link to that mod. Switching off `mod_explorer` removes Mods, switching off `tile_explorer` removes Tiles, switching off `collection_explorer` removes Collections, and switching off `mosaic_explorer` removes Mosaics. Switching off `collection_viewer` keeps Collections, and switching off `tile_viewer` keeps Tiles: the collection explorer then shows an error that names `collection_viewer` when a collection is selected. Likewise, switching off `mosaic_viewer` keeps Mosaics, and the mosaic explorer's "View" shows an error that names `mosaic_viewer`.
 
 ### Changing the sections when cloning
 
@@ -212,7 +214,7 @@ The sidebar's external links are data too: the `EXTERNAL_LINKS` array in `src/ma
 
 ## The instance catalog
 
-The catalog lists the things the app can open: mods, collections and mosaics, each a catalog entry of a catalog kind. The Mods, Tiles and Mosaics explorers list it, the stage bar's lists offer it, and any mod can read it with `catalog.list` (see the [engine module](../lib/core/engine/README.md#reading-the-catalog)). It is made of two parts today, the instance catalog and the default mosaics, and a later change adds the user catalog.
+The catalog lists the things the app can open: mods, collections and mosaics, each a catalog entry of a catalog kind. The Mods, Tiles, Collections and Mosaics explorers list it, the stage bar's lists offer it, and any mod can read it with `catalog.list` (see the [engine module](../lib/core/engine/README.md#reading-the-catalog)). It is made of two parts today, the instance catalog and the default mosaics, and a later change adds the user catalog.
 
 The naming rule: "catalog" alone always means the whole. Each part is qualified (*instance catalog*, *user catalog*) or has its own name (*default mosaics*). In mod tests, the *live catalog* is the whole catalog as the app answers it, as opposed to one a case scripts.
 

@@ -410,7 +410,7 @@ test.describe("Combination capsules", function describeCapsules(): void {
     await waitForProbe(await findModFrame(page, TILES_TITLE));
     const pairs: [Locator, string][] = [
       [bar.getByRole("button", { name: /^Mod: / }), "Mods"],
-      [bar.getByRole("button", { name: /^Collection: / }), "Tiles"],
+      [bar.getByRole("button", { name: /^Collection: / }), "Collections"],
       [bar.getByRole("button", { name: /^Mosaic: / }), "Mosaics"],
     ];
 

@@ -109,6 +109,7 @@ describe("Sidebar", function describeSidebar(): void {
     expect(readItemNames(lists[0])).toEqual([
       "Home",
       "Tiles",
+      "Collections",
       "Mods",
       "Mosaics",
       "Guides",
@@ -178,6 +179,10 @@ describe("Sidebar", function describeSidebar(): void {
 
     expect(findItem("Home")).toHaveAttribute("href", "#/");
     expect(findItem("Tiles")).toHaveAttribute(
+      "href",
+      "#/run?mod=tile_explorer",
+    );
+    expect(findItem("Collections")).toHaveAttribute(
       "href",
       "#/run?mod=collection_explorer",
     );

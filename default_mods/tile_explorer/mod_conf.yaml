@@ -1,0 +1,13 @@
+mod:
+  title: "Tiles"
+  version: "0.1.0"
+  api: "^0.4.3"
+  description: "Lists every tile of the catalog, with the collections that list it, finds tiles by what they say, and opens them in the tile viewer."
+  entrypoint: "./main.js"
+  test_path: "./test.js"
+  config:
+    viewer: "tile_viewer"
+  permissions:
+    open:
+      - host: "*"
+        reason: "Reads the tiles of the app's collections and opens the one you pick"

@@ -81,6 +81,7 @@ Method names are looked up as own properties of the engine's handler tables, so 
 | `userCatalog.history` | `{ kind, entry }`, the kind `"mosaic"` and the address of a stored user mosaic | `true` once the user restored a version, `false` otherwise. Added in mod API `0.1.19`; `{ kind, entry }` since `0.4.0`. |
 | `userCatalog.exportFolder` | `{ folder }`, the name of an imported folder | `true` once the user saved the folder's `.zip`, `false` otherwise. Added in mod API `0.1.19`. |
 | `ui.notify` | `{ message, level?, source? }` | `null`, once the message is in the mod's stage bar (see [Telling the user something](#telling-the-user-something)). Added in mod API `0.1.8`. |
+| `tiles.inspect` | `{ tiles }`, a list of 1 to 50 tile locations | `{ tiles }`: each tile's `source`, `label`, `metadata` and `body`, or its `error`, in the requested order, without mounting a mod (see [Inspecting tiles](#inspecting-tiles)). Added in mod API `0.4.3`. |
 | `tiles.renderBody` | `{ source }`, the `source` of one of the mod's tiles | `{ html }`: the tile's body rendered to safe HTML (see [Tile bodies](#tile-bodies)). Added in mod API `0.1.5`; formulas as MathML, highlighted code and emoji since `0.1.7`. |
 | `players.open` | `{ url }`, a player address of the mod's tiles | `true` once the player was shown and closed, `false` if the user cancelled (see [Players](#players)). Added in mod API `0.1.5`. |
 | `libs.load` | `{ name, version }`, a library the app ships and its major version, such as `{ name: "mermaid", version: "12" }`, or `{ name, version? }`, a library the mod declares in its mod file, such as `{ name: "leaflet" }` | `{ name, version }`, with the full version installed, once the library is ready in the mod's frame; for a declared library, `{ name, version, files }`, with the declared version or `null` and the data files' texts by path (see [Libraries](#libraries)). Added in mod API `0.1.6`, declared libraries in `0.1.10`. |
@@ -113,7 +114,7 @@ The second argument of `mount(engine, context)`. Plain data:
 | `mod` | `source`, `title`, `version`, `description`. `name` was removed in mod API `0.1.14`. |
 | `mosaic` | `source`, `title`, `description` of the mosaic the mod was opened from (see the [mosaic module](../../mosaic/README.md)), or `null` for a mod opened from a mod link. It never holds the mosaic's `config`, `aliases` or `permissions`: the mod receives their effect in `config`, `tiles` and `permissions`. Added in mod API `0.1.13`. |
 | `collection` | `source`, `title`, `description` of the collection the mod's tiles were loaded from, or `null` for a mod opened with a tile or without a collection. A collection without a `description` gives `""`. A mod opened from a mosaic gets the mosaic's collection. It does not change when the tiles are reloaded, so `tiles.changed` does not carry it. Added in mod API `0.1.17`. |
-| `api` | `version`: the app's mod API version as a string, `"0.4.1"` (see [Mod API version](#mod-api-version)). Every mod gets it, whether it declares an `api` range or not. |
+| `api` | `version`: the app's mod API version as a string, `"0.4.3"` (see [Mod API version](#mod-api-version)). Every mod gets it, whether it declares an `api` range or not. |
 | `config` | The mod's `config`. For a mod opened from a mosaic, the mod's config merged with the mosaic's: mappings are merged key by key, and any other mosaic value, `null` included, replaces the mod's (see [Config merge](../../mosaic/README.md#config-merge)). `mods.inspect` still gives the mod's own config. |
 | `params` | The link's parameters other than `mod`, `collection`, `tile` and `mosaic`, as a mapping of strings. |
 | `tiles` | The tiles of the link's collection, or its one tile, that match the mod's tile type. Metadata strings starting with `./` or `../` arrive resolved against the tile's `source` (see [Tiles](#tiles)). Each tile has `media`, the stored media it refers to, whose `blob:` URLs its metadata names (see [Stored media](#stored-media)). |
@@ -285,6 +286,37 @@ const inspection = await engine.request("collections.inspect", {
 // inspection.title === "Nobel Prize in Literature laureates"
 // inspection.tiles[0] === "https://example.org/samples/tiles/literature_nobel_laureates/2010__mario_vargas_llosa.md"
 // inspection.issues is []
+```
+
+### Inspecting tiles
+
+`tiles.inspect { tiles }`, where `tiles` is a list of 1 to 50 tile locations, reads each tile file and answers what it says, without mounting a mod or validating the tiles against a tile type. A mod uses it to list, search or pick tiles that it was not opened with, such as the tile explorer, which asks for 50 at a time while its list fills.
+
+Before any file is requested, the engine checks:
+
+1. The params: `tiles` must be a list of 1 to 50 non-empty strings (`-32602`, such as `tiles.inspect: "tiles" must be a list of 1 to 50 tile locations`, `tiles.inspect: "tiles" holds at most 50 locations, and it holds 51` or `tiles.inspect: "tiles" must hold non-empty strings, and item 2 is not one`). Each location is resolved against the app's address, and one that cannot be resolved is `-32602` too.
+2. The `open` permission, for each tile that is not stored in the browser: the requesting mod needs a **granted** `open` permission for `"*"` or the tile's origin. Otherwise `-32002`, with `Inspecting tiles from <origin> is not allowed. Add it to permissions.open in mod_conf.yaml.`, or `Inspecting tiles from <origin>: the mod declares it in permissions.open, but the permission was not granted.`, as for collections. A stored tile (`teselarium-browser:`) needs no permission. The request never shows a dialog.
+
+Then the engine reads the tiles, at most 6 at a time, as loading a collection does, and answers `{ tiles }`, one entry per location, in the same order, as plain data:
+
+- `source`: the tile's resolved address;
+- `label`: the metadata's `title` when it is a non-empty string, and otherwise the decoded file name of its source, as the tile viewer's heading (`.../caf%C3%A9.md` is `café.md`). The default mods compute the same label in `default_mods/ui/tile_label.ts`, and a shared case table, `default_mods/ui/tile_label_cases.ts`, checks both sides;
+- `metadata`: the frontmatter, with strings starting with `./` or `../` resolved against the tile's `source`, as for the tiles given to mods (see [Tiles](#tiles)). Stored media keep their `teselarium-browser:` addresses: no frame receives the files;
+- `body`: the markdown body as written, not rendered;
+- `error`: `null`.
+
+A tile that cannot be fetched or parsed does not fail the request: its entry has `error`, the load error's message, which names the address (such as `Cannot load file "https://example.org/tiles/missing.md": HTTP 404 Not Found`), and `label`, `metadata` and `body` `null`. The other tiles are still read. Picked local files are never read.
+
+```js
+const { tiles } = await engine.request("tiles.inspect", {
+  tiles: [
+    "https://example.org/books/kallocain.md",
+    "https://example.org/books/fahrenheit_451.md",
+  ],
+});
+// tiles[0].label === "Kallocain"
+// tiles[1].label === "fahrenheit_451.md", a tile without a title
+// tiles[1].error === null
 ```
 
 ### Inspecting and opening mosaics
@@ -792,7 +824,7 @@ A mod that wants to pass a location in a parameter passes an absolute one, such 
 
 ### Mod API version
 
-The mod API has a version of its own, separate from the app's version in `package.json`. It covers what a mod relies on: the engine's methods and events, the mount context, the mod file format (see the [mod module](../../mod/README.md)) and the test API, what a mod's test file gets (see the [guide to writing mod tests](../../../../mod_plugin_spec.md#mod-tests)). It is `MOD_API_VERSION` in `src/lib/core/engine/mod_api_version.ts`, `0.3.0` today. Mods read it as `context.api.version`, declare the range they were written for as `api` in their mod file, and the stage asks the user before starting a mod whose range does not match (see the [stage module](../stage/README.md#questions-before-a-mod-starts)).
+The mod API has a version of its own, separate from the app's version in `package.json`. It covers what a mod relies on: the engine's methods and events, the mount context, the mod file format (see the [mod module](../../mod/README.md)) and the test API, what a mod's test file gets (see the [guide to writing mod tests](../../../../mod_plugin_spec.md#mod-tests)). It is `MOD_API_VERSION` in `src/lib/core/engine/mod_api_version.ts`, `0.4.3` today. Mods read it as `context.api.version`, declare the range they were written for as `api` in their mod file, and the stage asks the user before starting a mod whose range does not match (see the [stage module](../stage/README.md#questions-before-a-mod-starts)).
 
 When it changes, while it is `0.x`:
 
@@ -830,6 +862,7 @@ Version notes:
 - `0.4.0` made the user catalog hold tile collections and tiles besides mosaics. What breaks: the `userCatalog.*` requests that name an entry take `{ kind, entry }` in place of `{ mosaic }`: `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` need both, `userCatalog.add` takes both as optional, and `userCatalog.save` takes `{ kind, content, entry?, copiedFrom? }`. `kind` is `"mosaic"`, `"collection"` or `"tile"`, and `userCatalog.history` and `userCatalog.save` take `"mosaic"` only. An unknown param, such as the former `mosaic`, fails with `-32602`, so a mod that sends `{ mosaic }` breaks. What was added: `catalog.list` answers `tiles`, the user's tiles, and its `collections` end with the user's collections; every mod, collection and tile entry has a `provenance`, `null` unless the user listed it; and the test API's scripted catalog takes `tiles` and a `provenance` on any entry. The surface names are the same as in `0.3.0`, so the surface guard's `0.4.0` entry repeats it, as `0.2.0`'s note explains. It is a minor bump because mods that send `{ mosaic }` break. The shipped, sample and test mods moved to `^0.4.0` in the same change, and no mod exists outside this repository.
 - `0.4.1` delivered stored media to mod frames: each tile a mod receives has `media`, a list of `{ url, source, type }` for the stored images, videos and audio files it refers to, and a stored tile's metadata and rendered body name the frame's `blob:` URLs where they named `teselarium-browser:` addresses that no mod could load (see [Stored media](#stored-media)). These are additions that existing mods keep working with, so it is a patch. The surface names are the same as in `0.4.0`, since the surface guard records no tile keys, so its `0.4.1` entry repeats it.
 - `0.4.2` added stored mods: `engine.assetUrl(path)`, the engine object's first function that is neither a request nor an event, which answers at once, from what the frame holds, the URL of an asset next to the mod (see [Asset URLs](#asset-urls)); the user's mods at the end of `catalog.list`'s `mods`; and the kind `"mod"` of `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.add`. These are additions that existing mods keep working with, so it is a patch: a mod that loads its assets from `context.mod.source` keeps working from a site, and the mod guide moves it to `engine.assetUrl`, which also works once the mod is stored. The surface names are the same as in `0.4.1`, since the surface guard records neither the engine object's functions nor the kinds a request takes, so its `0.4.2` entry repeats it.
+- `0.4.3` added the method `tiles.inspect`, which reads up to 50 tiles by address and answers their label, metadata and body, or their error, without mounting a mod (see [Inspecting tiles](#inspecting-tiles)), and the `open` permission's denial message for tiles. It is an addition that existing mods keep working with, so it is a patch. The surface guard's `0.4.3` entry adds `tiles.inspect` to the methods.
 
 An OpenSpec proposal that changes the mod API's specs (`mod-engine-api`, `mod-loading`'s mod file format, `mod-api-version`, `mod-theme`'s context and events, `mod-app-actions`) states its bump, as `docs/code_conventions.md`, "OpenSpec changes", asks.
 
@@ -918,7 +951,7 @@ const inspection = await inspectMod(
 
 Implemented in `mod_api_version.ts`. The mod library only checks that a mod's `api` is a valid range; the engine matches it, so the library never knows which app runs it.
 
-- `MOD_API_VERSION`: `"0.4.1"`, the app's mod API version.
+- `MOD_API_VERSION`: `"0.4.3"`, the app's mod API version.
 - `matchModApiRange(range)`: `null` when `range` is `null`, otherwise whether `MOD_API_VERSION` satisfies the range by npm's semver rules (`satisfies` from `semver`). A caret range on a `0.x` version allows only patch updates: `^0.1.0` matches `0.1.10` but not `0.2.0`.
 - `describeMissingApiRange()`: the message of the warning of a mod without `api`, naming `"api"` and `MOD_API_VERSION`.
 - `describeCancelledApiMismatch(range)`: the error of a sandbox whose mod the user did not run, naming the range and `MOD_API_VERSION`.

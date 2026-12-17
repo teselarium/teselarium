@@ -1,48 +1,29 @@
-import type { CaseContext, ModTile } from "../../mod_api.d.ts";
+import type { CaseContext, ModYamlMapping } from "../../mod_api.d.ts";
+import { readTileLabel } from "../../ui/tile_label.ts";
+import { TILE_LABEL_CASES } from "../../ui/tile_label_cases.ts";
 import {
   isImageAddress,
   isTileAddress,
   isWebAddress,
 } from "../src/metadata_addresses.ts";
-import { readTileHeading } from "../src/tile_heading.ts";
 
 // The pure modules, called directly: a tile in, its heading out, and an
 // address in, what it is out.
 
-function buildTile(source: string, metadata: ModTile["metadata"]): ModTile {
-  const tile: ModTile = { source, metadata, body: "", types: [] };
-  return tile;
-}
+/** Heads each tile of the shared label cases, which the engine's `tiles.inspect` answers too. */
+export function headsWithTheSharedLabels(context: CaseContext): void {
+  const headings: string[] = [];
+  const labels: string[] = [];
+  for (const labelCase of TILE_LABEL_CASES) {
+    const metadata: ModYamlMapping = {};
+    if (labelCase.title !== undefined) {
+      metadata.title = labelCase.title;
+    }
+    headings.push(readTileLabel({ source: labelCase.source, metadata }));
+    labels.push(labelCase.label);
+  }
 
-export function headsWithTitle(context: CaseContext): void {
-  const tile = buildTile("https://example.org/books/kallocain.md", {
-    title: "Kallocain",
-  });
-
-  context.expect(readTileHeading(tile)).toBe("Kallocain");
-}
-
-export function headsWithFileName(context: CaseContext): void {
-  const tile = buildTile("https://example.org/notes/reading_list.md", {});
-
-  context.expect(readTileHeading(tile)).toBe("reading_list.md");
-}
-
-export function headsWithFileNameForOtherTitles(context: CaseContext): void {
-  const source = "https://example.org/notes/reading_list.md";
-
-  context
-    .expect(readTileHeading(buildTile(source, { title: "" })))
-    .toBe("reading_list.md");
-  context
-    .expect(readTileHeading(buildTile(source, { title: 1984 })))
-    .toBe("reading_list.md");
-}
-
-export function headsWithDecodedFileName(context: CaseContext): void {
-  const tile = buildTile("https://example.org/notes/caf%C3%A9.md", {});
-
-  context.expect(readTileHeading(tile)).toBe("café.md");
+  context.expect(headings).toEqual(labels);
 }
 
 export function tellsWebAddresses(context: CaseContext): void {

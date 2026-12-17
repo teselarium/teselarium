@@ -668,6 +668,20 @@ test.describe("Versions on the Settings page", function describeVersions(): void
 });
 
 test.describe("Switch a section off", function describeSwitchOff(): void {
+  test("Vanilla section switches", async function listsSwitches({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/settings");
+
+    for (const name of ["Tiles", "Collections", "Mods", "Mosaics", "Guides"]) {
+      await expect(sectionSwitch(page, name)).toBeChecked();
+    }
+    for (const name of ["Home", "Settings", "About"]) {
+      await expect(sectionSwitch(page, name)).toHaveCount(0);
+    }
+    await expect(page.getByText("Coming soon")).toHaveCount(0);
+  });
+
   test("Hide Guides", async function hidesGuides({ page }): Promise<void> {
     const frame = await openProbe(page);
     await markFrame(frame);
@@ -699,11 +713,27 @@ test.describe("Hidden sections keep working", function describeHidden(): void {
     await switchSectionTo(page, "Tiles", false);
     await expect(sectionItem(page, "Tiles")).toHaveCount(0);
 
-    await page.goto("/#/run?mod=collection_explorer");
+    await page.goto("/#/run?mod=tile_explorer");
     await page.reload();
 
     await expect(stageBar(page)).toContainText("Tiles");
     await expect(page.locator('iframe[title="Tiles"]')).toBeVisible();
+    await expect(currentItem(page)).toHaveCount(0);
+  });
+
+  test("Hide Collections", async function opensHiddenCollections({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/settings");
+    await switchSectionTo(page, "Collections", false);
+    await expect(sectionItem(page, "Collections")).toHaveCount(0);
+    await expect(sectionItem(page, "Tiles")).toHaveCount(1);
+
+    await page.goto("/#/run?mod=collection_explorer");
+    await page.reload();
+
+    await expect(stageBar(page)).toContainText("Collections");
+    await expect(page.locator('iframe[title="Collections"]')).toBeVisible();
     await expect(currentItem(page)).toHaveCount(0);
   });
 

@@ -187,6 +187,34 @@ export interface CollectionInspection {
 }
 
 /**
+ * One tile `tiles.inspect` read: its resolved address, its label (its
+ * `title` when it is a non-empty string, or the decoded file name of its
+ * source), its metadata with relative paths resolved as for the tiles given
+ * to mods, and its body as written. A tile that cannot be read has `error`,
+ * its message, and `label`, `metadata` and `body` `null`. Since mod API `0.4.3`.
+ */
+export type InspectedTile =
+  | {
+      source: string;
+      label: string;
+      metadata: ModYamlMapping;
+      body: string;
+      error: null;
+    }
+  | {
+      source: string;
+      label: null;
+      metadata: null;
+      body: null;
+      error: string;
+    };
+
+/** What `tiles.inspect` answers: one entry per requested location, in the same order. */
+export interface TileInspection {
+  tiles: InspectedTile[];
+}
+
+/**
  * What `mosaics.inspect` answers: a mosaic file's content, read without
  * requesting its mod, its collection or any tile.
  */
@@ -410,6 +438,8 @@ export interface ModApiMethods {
     params: { collection: string };
     result: CollectionInspection;
   };
+  /** 1 to 50 tile locations. */
+  "tiles.inspect": { params: { tiles: string[] }; result: TileInspection };
   "mosaics.inspect": { params: { mosaic: string }; result: MosaicInspection };
   "mosaics.open": { params: MosaicOpenParams; result: null };
   "mosaics.check": { params: { mosaic: string }; result: ModCheckReport };

@@ -369,17 +369,18 @@ function hasOpenPermission(
 }
 
 /** What a request reaches through the `open` permission. */
-export type OpenSubject = "mods" | "collections" | "mosaics";
+export type OpenSubject = "mods" | "collections" | "mosaics" | "tiles";
 
 /** How the denial messages name a request on each subject, before the origin. */
 const OPEN_SUBJECT_ACTIONS: Record<OpenSubject, string> = {
   mods: "Opening mods from",
   collections: "Inspecting collections from",
   mosaics: "Opening mosaics from",
+  tiles: "Inspecting tiles from",
 };
 
 /**
- * Checks that a mod may reach the mod, collection or mosaic file at `targetSource`
+ * Checks that a mod may reach the mod, collection, mosaic or tile file at `targetSource`
  * through the engine: it needs a granted `open` permission for `"*"` or the
  * target's origin. Returns `null` when it may, and otherwise the message of
  * the denial, worded for `subject`.

@@ -50,10 +50,7 @@ import {
   warnsUnreadFrom,
 } from "./place_cases.ts";
 import {
-  headsWithDecodedFileName,
-  headsWithFileName as headsPureWithFileName,
-  headsWithFileNameForOtherTitles,
-  headsWithTitle,
+  headsWithTheSharedLabels,
   tellsImageAddresses,
   tellsTileAddresses,
   tellsWebAddresses,
@@ -63,6 +60,13 @@ import {
   showsStoredCover,
   showsStoredSound,
 } from "./stored_media_cases.ts";
+import {
+  exportsStoredTile,
+  removesStoredTile,
+  showsNothingForInstanceTile,
+  showsRemoteUserTile,
+  showsStoredTile,
+} from "./user_entry_cases.ts";
 import {
   headsWithFileName,
   hidesFailedThumbnail,
@@ -78,16 +82,10 @@ import {
 } from "./viewer_cases.ts";
 
 export default function registerViewerTests(t: ModTestRegistration): void {
-  t.test("heads a tile with its title", headsWithTitle);
   t.test(
-    "heads a tile without a title with its file name",
-    headsPureWithFileName,
+    "heads a tile with its title or its decoded file name",
+    headsWithTheSharedLabels,
   );
-  t.test(
-    "heads with the file name when the title is empty or not text",
-    headsWithFileNameForOtherTitles,
-  );
-  t.test("heads with the decoded file name", headsWithDecodedFileName);
   t.test("tells web addresses", tellsWebAddresses);
   t.test("tells image addresses by their path", tellsImageAddresses);
   t.test("tells tile addresses by their path", tellsTileAddresses);
@@ -169,4 +167,12 @@ export default function registerViewerTests(t: ModTestRegistration): void {
   t.test("leaves the other links to the app", leavesOtherLinksToTheApp);
   t.test("keeps its own styles to layout", keepsOwnStylesToLayout);
   t.test("draws the tile as a card, with Next primary", drawsTheTileAsACard);
+  t.test("shows Export and Remove for a stored tile", showsStoredTile);
+  t.test("shows Remove only for a tile added by URL", showsRemoteUserTile);
+  t.test(
+    "shows no user entry section for an instance tile",
+    showsNothingForInstanceTile,
+  );
+  t.test("exports a stored tile", exportsStoredTile);
+  t.test("removes a stored tile, and hides its buttons", removesStoredTile);
 }

@@ -126,11 +126,13 @@ describe("tile module entry point", function describeEntryPoint(): void {
   it("exports the public API", function exportsPublicApi(): void {
     expect(Object.keys(tileModule).sort()).toEqual([
       "CollectionFormatError",
+      "MAX_PARALLEL_TILE_LOADS",
       "TileTypeError",
       "TileValidationError",
       "buildTileValidator",
       "isRelativeTilePath",
       "loadTile",
+      "loadTileBatch",
       "loadTileCollection",
       "readTileCollectionIndex",
       "resolveCollectionReference",

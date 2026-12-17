@@ -1,8 +1,46 @@
-# Collection Explorer and Collection Viewer
+# Tile Explorer, Collection Explorer and Collection Viewer
 
-The collection explorer is the Explore component for tiles, and the collection viewer its Viewer component. They ship as the default mods `collection_explorer` in `default_mods/collection_explorer/` and `collection_viewer` in `default_mods/collection_viewer/` (see the [default mods folder](../../../../default_mods/README.md)), and the vanilla app's Tiles section opens the explorer.
+The tile explorer and the collection explorer are the Explore components for tiles and for tile collections, and the collection viewer the Viewer component of collections; the [tile viewer](../viewer/README.md) is that of tiles. They ship as the default mods `tile_explorer` in `default_mods/tile_explorer/`, `collection_explorer` in `default_mods/collection_explorer/` and `collection_viewer` in `default_mods/collection_viewer/` (see the [default mods folder](../../../../default_mods/README.md)). The vanilla app's Tiles section opens the tile explorer, and its Collections section the collection explorer.
 
-Both are ordinary sandboxed mods. They use only the engine API: `catalog.list`, for the explorer to read the catalog and for the viewer to find its collection's entry, `collections.inspect` to read a collection's file without loading its tiles (see [Inspecting collections](../../lib/core/engine/README.md#inspecting-collections)), `mods.open`, for the explorer to open the collection viewer and for the viewer to open a tile in the [tile viewer](../viewer/README.md), and the `userCatalog.*` requests, for the user's own collections (see [The user catalog](../../lib/core/engine/README.md#the-user-catalog)). An instantiation can switch them off or replace them by putting another mod in their folder.
+All three are ordinary sandboxed mods. The tile explorer uses only the engine API: `catalog.list` to read the catalog, `collections.inspect` to read the collection indexes, `tiles.inspect` to read the tiles (see [Inspecting tiles](../../lib/core/engine/README.md#inspecting-tiles)), `mods.open` to open the tile viewer, and `userCatalog.import` and `userCatalog.add` for its toolbar; it follows `catalog.changed`. The collection explorer and viewer use only the engine API too: `catalog.list`, for the explorer to read the catalog and for the viewer to find its collection's entry, `collections.inspect` to read a collection's file without loading its tiles (see [Inspecting collections](../../lib/core/engine/README.md#inspecting-collections)), `mods.open`, for the explorer to open the collection viewer and for the viewer to open a tile in the [tile viewer](../viewer/README.md), and the `userCatalog.*` requests, for the user's own collections (see [The user catalog](../../lib/core/engine/README.md#the-user-catalog)). An instantiation can switch them off or replace them by putting another mod in their folder.
+
+## Tile explorer
+
+### What it does
+
+- It lists every tile of the [catalog](../../main/README.md#the-instance-catalog) once, by address. It reads the catalog with `catalog.list`, then the index of each catalog collection with `collections.inspect`, all at once, and lists first the tiles of each collection, in catalog order and then entry order, then the user's tiles (the catalog's `tiles`) that no collection lists. A tile that two collections list is listed once, in the place of the first. Which collections list a tile is read from the same indexes, never stored. A collection that cannot be inspected is shown as an alert, with its source and the error, above the list, and adds no tile.
+- It reads the tiles with `tiles.inspect`, 50 at a time, in list order, and shows each batch as soon as it is read, so a catalog with hundreds of tiles shows its first tiles at once. While tiles remain to read, a `role="status"` line under the list says how many are read, such as "Read 50 of 180 tiles"; it is empty once all are read. Until the first batch is shown, the list region ("Tiles") is busy (`aria-busy="true"`) and says "Loading tiles…".
+- Each read tile is a card: its label (what `tiles.inspect` answers, computed nowhere else) as its title, then the place badge, "Browser" (secondary) for a stored tile or "Remote" (outline), and "Added by you" under the title for a user's tile (`ui/catalog_marks.ts`, as in the other explorers), a line naming the catalog collections that list it, such as "In Laureates, Books", or "In no collection", and "View", whose accessible name is "View <label>". A tile that cannot be read is an alert with its address and the error message, such as a missing file and `404`.
+- "View" sends `mods.open` for the mod in its config's `viewer`, with the tile's address as `tile`, and, when a collection lists it, the first such collection's source as the `from` parameter, so the tile viewer shows its place there. The explorer stays open behind it. When the viewer cannot be opened, the error goes to the last `role="status"` region.
+- The tile finder (`ui/tile_finder.ts`, the default mods' shared part, which the collection editor reuses) sits above the cards: a `<search>` with a "Search" field and three native selects, "Collection" (All, each catalog collection that lists a read tile, and No collection), "Place" (All, Browser, Remote) and "Field" (Any, and each metadata field name of the read tiles, sorted), then an `<output>` that says how many tiles are shown out of how many are read, such as "1 of 12 tiles". The search shows the tiles whose label, metadata strings (in lists and nested mappings too) or body hold the typed text, ignoring letter case; a tile that cannot be read is found by its address. The filters and the search combine. The options follow the tiles as they are read, so a field appears once a tile that has it is read. When nothing matches, the list says "No tile matches the search and filters."; with no tile at all, "No tiles in the catalog.". The search and filters are pure functions, `ui/tile_search.ts`.
+- Above all of it, "Import…" and "Add by URL…" are the shared user catalog toolbar, as in the other explorers. A refusal goes to the last `role="status"` region.
+- When the catalog changes (`catalog.changed`), it lists and reads the new catalog's tiles in place of its list, without reloading its frame. The latest catalog wins.
+
+It gets its look from the theme and the shared parts: the card grid, the finder's layout, the badges and the alerts. The explorer has no CSS of its own. On a frame narrower than 30rem, such as a 360×740 phone's, the search field and the selects stack above the list, each the full width, the cards take the full width and long labels wrap, so nothing scrolls sideways; the selects and buttons are at least 32px tall. The badges keep a contrast of at least 4.5:1 and the search field and selects their focus ring in both color schemes.
+
+### Config
+
+`default_mods/tile_explorer/mod_conf.yaml`:
+
+```yaml
+mod:
+  title: "Tiles"
+  version: "0.1.0"
+  api: "^0.4.3"
+  description: "Lists every tile of the catalog, with the collections that list it, finds tiles by what they say, and opens them in the tile viewer."
+  entrypoint: "./main.js"
+  test_path: "./test.js"
+  config:
+    viewer: "tile_viewer"
+  permissions:
+    open:
+      - host: "*"
+        reason: "Reads the tiles of the app's collections and opens the one you pick"
+```
+
+- `viewer`: the mod reference opened by "View". `tile_viewer` is the default mod name of the tile viewer, and the default when the config names none.
+- `api: "^0.4.3"`: the first mod API with `tiles.inspect`.
+- `open` for `"*"`: the explorer inspects collections and tiles, and opens the viewer, from any site. Stored tiles need no permission. It is granted because the explorer is served from the app's origin.
 
 ## Collection explorer
 
@@ -23,7 +61,7 @@ It gets its look as the [mod explorer](../../mods/explorer/README.md) does, from
 
 ```yaml
 mod:
-  title: "Tiles"
+  title: "Collections"
   version: "0.1.0"
   api: "^0.4.0"
   description: "Lists tile collections and opens them in the collection viewer."
@@ -82,7 +120,9 @@ mod:
 
 ## Tests
 
-The tests of both mods ship with them, in `test/`, built into `test.js` and declared with `test_path`, so checking `collection_explorer` or `collection_viewer` in the mod viewer runs them (see [Tests](../../../../default_mods/README.md#tests) in the default mods folder). They mount the mod with the fixture collections of its `fixtures/` folder, which the explorer's cases give it by answering `catalog.list`, and check what it draws, the requests it sends and its look. The explorer's cases also check a user collection's badge and mark, and "Import…" and "Add by URL…", answering their requests; the viewer's cases answer `catalog.list` with the shown collection as a stored, a remote and an instance collection, and remove a stored one. The collection viewer's cases also select a tile, answering `mods.open` with `null` to check the request, or leaving it unanswered to check that the refusal (`-32002`) is shown. `e2e/default_mods.spec.ts` tests what a case cannot see: the sandbox, the stage, the links they open, a site that refuses the app, that the explorer requests no tile, that a tile selected in the viewer opens in the tile viewer with its place in the collection, that a collection imported from the explorer is listed without a reload, the badges and buttons on a 360×740 viewport with the badges' contrast in light and dark, and that removing a collection from the viewer keeps its tiles.
+The tile explorer's cases ship in `default_mods/tile_explorer/test/`, built into `test.js`. They answer `catalog.list` with the fixture collections and tiles of its `fixtures/` folder (two collections that share a tile, a collection with a missing tile, and a loose tile) before mounting, and check the list's order, a tile that cannot be read, the batches of a 180-tile catalog and their progress line, the cards' collections line and marks, the search, each filter, "Import…" and "View", answering `mods.open` with `null` to check the request. The search and filter functions and the finder's controls are unit tested in `default_mods/ui/tile_search.test.ts` and `default_mods/ui/tile_finder.test.ts`. `e2e/default_mods.spec.ts` runs the cases in the app, and checks what a case cannot see: tiles imported through "Import…" listed without a reload, the layout on a 360×740 viewport, and the badges' contrast and the search field's focus ring in light and dark.
+
+The tests of the collection explorer and viewer ship with them, in `test/`, built into `test.js` and declared with `test_path`, so checking `collection_explorer` or `collection_viewer` in the mod viewer runs them (see [Tests](../../../../default_mods/README.md#tests) in the default mods folder). They mount the mod with the fixture collections of its `fixtures/` folder, which the explorer's cases give it by answering `catalog.list`, and check what it draws, the requests it sends and its look. The explorer's cases also check a user collection's badge and mark, and "Import…" and "Add by URL…", answering their requests; the viewer's cases answer `catalog.list` with the shown collection as a stored, a remote and an instance collection, and remove a stored one. The collection viewer's cases also select a tile, answering `mods.open` with `null` to check the request, or leaving it unanswered to check that the refusal (`-32002`) is shown. `e2e/default_mods.spec.ts` tests what a case cannot see: the sandbox, the stage, the links they open, a site that refuses the app, that the explorer requests no tile, that a tile selected in the viewer opens in the tile viewer with its place in the collection, that a collection imported from the explorer is listed without a reload, the badges and buttons on a 360×740 viewport with the badges' contrast in light and dark, and that removing a collection from the viewer keeps its tiles.
 
 ## Links
 
@@ -90,11 +130,12 @@ For an app at `https://example.org/`:
 
 | Link | Shows |
 |---|---|
-| `https://example.org/#/run?mod=collection_explorer` | the explorer, in the Tiles section |
+| `https://example.org/#/run?mod=tile_explorer` | the tile explorer, in the Tiles section |
+| `https://example.org/#/run?mod=collection_explorer` | the collection explorer, in the Collections section |
 | `https://example.org/#/run?mod=collection_viewer&target=./samples/tiles/literature_nobel_laureates/collection.yaml` | the viewer, showing the sample collection of Nobel laureates |
 | `https://example.org/#/run?mod=collection_viewer&target=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2Fcollection.yaml` | the same collection, by its source (what the explorer opens) |
 | `https://example.org/#/run?mod=collection_viewer` | "No collection was given." |
 
-Selecting `Nobel Prize in Literature laureates` in the explorer opens `#/run?mod=collection_viewer&target=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2Fcollection.yaml`. A viewer the explorer opened stays in the Tiles section, also after a reload. A viewer link that is shared and opened on its own was opened by no section's mod, so it is in no section, and no sidebar item is current.
+Selecting `Nobel Prize in Literature laureates` in the explorer opens `#/run?mod=collection_viewer&target=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2Fcollection.yaml`. A viewer the explorer opened stays in the Collections section, also after a reload. A viewer link that is shared and opened on its own was opened by no section's mod, so it is in no section, and no sidebar item is current.
 
-Selecting the first tile, `2010__mario_vargas_llosa.md`, in that viewer opens `#/run?mod=tile_viewer&tile=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2F2010__mario_vargas_llosa.md&from=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2Fcollection.yaml`, which stays in the Tiles section too.
+Selecting the first tile, `2010__mario_vargas_llosa.md`, in that viewer opens `#/run?mod=tile_viewer&tile=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2F2010__mario_vargas_llosa.md&from=https%3A%2F%2Fexample.org%2Fsamples%2Ftiles%2Fliterature_nobel_laureates%2Fcollection.yaml`, which stays in the Collections section too.

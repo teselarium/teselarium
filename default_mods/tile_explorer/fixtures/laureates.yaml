@@ -1,0 +1,6 @@
+# A fixture collection for the explorer's tests (test/explorer_cases.ts). It shares its first tile with books.yaml.
+collection:
+  title: "Laureates"
+  tiles:
+    - path: "./tiles/kallocain.md"
+    - path: "./tiles/human_acts.md"

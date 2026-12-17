@@ -2,7 +2,8 @@ import { addPartStyle } from "./part_styles.ts";
 import type { PartStyle } from "./part_styles.ts";
 
 /** A form control a field holds. */
-export type FieldControl = HTMLInputElement | HTMLTextAreaElement;
+export type FieldControl =
+  HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 /** A field: its name, as text and nodes such as a badge, and its control. */
 export interface FieldOptions {
@@ -20,7 +21,7 @@ export const FIELD_STYLE: PartStyle = {
   css: `
     [data-tes-part="field"] { display: flex; flex-direction: column; gap: var(--tes-space-1); min-width: 0; }
     [data-tes-part="field"] > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tes-space-2); }
-    [data-tes-part="field"] > :is(input, textarea) { box-sizing: border-box; width: 100%; max-width: 100%; }
+    [data-tes-part="field"] > :is(input, select, textarea) { box-sizing: border-box; width: 100%; max-width: 100%; }
   `,
 };
 

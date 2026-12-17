@@ -12,6 +12,11 @@ import { VANILLA_SECTIONS } from "./vanilla_sections.ts";
 import { COMING_SOON_SECTIONS } from "../../test/registries/coming_soon_sections.ts";
 
 const EXPLORER_LINK = { mod: "mod_explorer", collection: null, params: {} };
+const TILE_EXPLORER_LINK = {
+  mod: "tile_explorer",
+  collection: null,
+  params: {},
+};
 const COLLECTION_EXPLORER_LINK = {
   mod: "collection_explorer",
   collection: null,
@@ -151,6 +156,7 @@ describe("availableSections", function describeAvailableSections(): void {
     expect(listIds(sections)).toEqual([
       "home",
       "tiles",
+      "collections",
       "mods",
       "mosaics",
       "guides",
@@ -170,7 +176,7 @@ describe("availableSections", function describeAvailableSections(): void {
     expect(sections).toHaveLength(VANILLA_SECTIONS.length - 1);
   });
 
-  it("Collection explorer switched off", function dropsTiles(): void {
+  it("Collection explorer switched off", function dropsCollections(): void {
     const sections = availableSections(
       VANILLA_SECTIONS,
       resolveDefaults(["collection_explorer"]),
@@ -179,6 +185,25 @@ describe("availableSections", function describeAvailableSections(): void {
 
     expect(listIds(sections)).toEqual([
       "home",
+      "tiles",
+      "mods",
+      "mosaics",
+      "guides",
+      "settings",
+      "about",
+    ]);
+  });
+
+  it("Tile explorer switched off", function dropsTiles(): void {
+    const sections = availableSections(
+      VANILLA_SECTIONS,
+      resolveDefaults(["tile_explorer"]),
+      APP_BASE_URL,
+    );
+
+    expect(listIds(sections)).toEqual([
+      "home",
+      "collections",
       "mods",
       "mosaics",
       "guides",
@@ -197,6 +222,7 @@ describe("availableSections", function describeAvailableSections(): void {
     expect(listIds(sections)).toEqual([
       "home",
       "tiles",
+      "collections",
       "mods",
       "guides",
       "settings",
@@ -214,10 +240,20 @@ describe("availableSections", function describeAvailableSections(): void {
     expect(listIds(sections)).toContain("mosaics");
   });
 
-  it("keeps Tiles when only the collection viewer is switched off", function keepsTiles(): void {
+  it("keeps Collections when only the collection viewer is switched off", function keepsCollections(): void {
     const sections = availableSections(
       VANILLA_SECTIONS,
       resolveDefaults(["collection_viewer"]),
+      APP_BASE_URL,
+    );
+
+    expect(listIds(sections)).toContain("collections");
+  });
+
+  it("keeps Tiles when only the tile viewer is switched off", function keepsTiles(): void {
+    const sections = availableSections(
+      VANILLA_SECTIONS,
+      resolveDefaults(["tile_viewer"]),
       APP_BASE_URL,
     );
 
@@ -254,7 +290,8 @@ describe("buildStageRouting", function describeBuildStageRouting(): void {
       pageSections: ["home", "guides", "settings", "about"],
       home: { kind: "page", section: "home" },
       sectionLinks: [
-        { section: "tiles", link: COLLECTION_EXPLORER_LINK },
+        { section: "tiles", link: TILE_EXPLORER_LINK },
+        { section: "collections", link: COLLECTION_EXPLORER_LINK },
         { section: "mods", link: EXPLORER_LINK },
         { section: "mosaics", link: MOSAIC_EXPLORER_LINK },
       ],

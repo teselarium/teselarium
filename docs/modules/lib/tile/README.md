@@ -103,9 +103,10 @@ Hosting note: tiles loaded from another origin are fetched by the browser with C
 Also exported from `src/lib/tile/index.ts`:
 
 - `resolveCollectionReference(reference, baseUrl)`: resolves a collection reference, the file or its folder, to the absolute URL of the collection file, against `baseUrl` or the page's document base URL when it is `undefined`. Raises `FileFetchError` when it cannot be resolved. The loader and the index reader call it first.
-- `loadTileCollection(location, options?)`: resolves the collection reference, fetches and parses the collection file, then loads every tile it lists, at most 6 at a time. Takes the same `FileFetchOptions` as `loadTile`. Returns a `TileCollection` (`source`, `title`, `description`, `tiles`, `issues`).
+- `loadTileBatch(hrefs, options)`: loads the tiles at `hrefs` with at most `MAX_PARALLEL_TILE_LOADS` (6) in progress, and answers one `TileLoadResult` per address, in the same order: `{ kind: "tile", tile }`, or `{ kind: "failed", source, message }` for a tile that cannot be fetched or parsed; the rest still load. The collection loader and the engine's `tiles.inspect` load their tiles with it.
+- `loadTileCollection(location, options?)`: resolves the collection reference, fetches and parses the collection file, then loads every tile it lists with `loadTileBatch`, at most 6 at a time. Takes the same `FileFetchOptions` as `loadTile`. Returns a `TileCollection` (`source`, `title`, `description`, `tiles`, `issues`).
 - Errors: `CollectionFormatError` (not the collection structure). It exposes the failing `source`. A collection file that cannot be fetched raises `FileFetchError`, and one that is not valid plain YAML raises `YamlParseError` (both from the files module).
-- Types: `TileCollection`, `TileIssue` (`level`, `source`, `message`), `IssueLevel` (`"warning"` or `"error"`).
+- Types: `TileCollection`, `TileLoadResult`, `TileIssue` (`level`, `source`, `message`), `IssueLevel` (`"warning"` or `"error"`).
 
 Example:
 

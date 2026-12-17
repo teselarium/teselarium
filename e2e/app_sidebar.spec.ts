@@ -45,7 +45,11 @@ import {
   serveExplorerOfTilesMod,
   serveTestCatalog,
 } from "./test_mods.ts";
-import { DARK_COLORS, LIGHT_COLORS } from "./theme_probes.ts";
+import {
+  canFrameScrollSideways,
+  DARK_COLORS,
+  LIGHT_COLORS,
+} from "./theme_probes.ts";
 
 const SIDEBAR_LAYOUT_KEY = "teselarium.sidebar";
 
@@ -185,12 +189,24 @@ function mosaicsIcon(page: Page): Locator {
 }
 
 /** Runs on a lucide icon: the color its lines are drawn in. */
+/** The vanilla sidebar's items, in order. */
+const VANILLA_ITEM_NAMES = [
+  "Home",
+  "Tiles",
+  "Collections",
+  "Mods",
+  "Mosaics",
+  "Guides",
+  "Settings",
+  "About",
+];
+
 function readStrokeColor(element: Element): string {
   return getComputedStyle(element).stroke;
 }
 
 test.describe("Vanilla sections", function describeVanilla(): void {
-  test("Tiles opens the collection explorer", async function opensTiles({
+  test("Tiles opens the tile explorer", async function opensTiles({
     page,
   }): Promise<void> {
     await page.goto("/");
@@ -199,8 +215,42 @@ test.describe("Vanilla sections", function describeVanilla(): void {
 
     await expect(stageBar(page)).toContainText("Tiles");
     await expect(page.locator('iframe[title="Tiles"]')).toBeVisible();
-    expect(new URL(page.url()).hash).toBe("#/run?mod=collection_explorer");
+    expect(new URL(page.url()).hash).toBe("#/run?mod=tile_explorer");
     await expect(currentItem(page)).toHaveText("Tiles");
+  });
+
+  test("Collections opens the collection explorer", async function opensCollections({
+    page,
+  }): Promise<void> {
+    await page.goto("/");
+
+    await openSection(page, "Collections");
+
+    await expect(stageBar(page)).toContainText("Collections");
+    await expect(page.locator('iframe[title="Collections"]')).toBeVisible();
+    expect(new URL(page.url()).hash).toBe("#/run?mod=collection_explorer");
+    await expect(currentItem(page)).toHaveText("Collections");
+  });
+
+  test("All items on a phone", async function showsItemsOnPhone({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await page.goto("/");
+
+    await sidebar(page).getByRole("button", { name: "Expand sidebar" }).click();
+
+    const drawer = page.getByRole("dialog");
+    for (const name of VANILLA_ITEM_NAMES) {
+      const item = drawer.getByRole("link", { name, exact: true });
+      await expect(item).toBeVisible();
+      await expect
+        .poll(function readIsShown(): Promise<boolean> {
+          return item.evaluate(isFullyShown);
+        })
+        .toBe(true);
+    }
+    expect(await page.evaluate(canFrameScrollSideways)).toBe(false);
   });
 
   test("Mosaics opens the mosaic explorer", async function opensMosaics({
@@ -261,22 +311,28 @@ test.describe("Vanilla sections", function describeVanilla(): void {
   }): Promise<void> {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
-    const item = sectionItem(page, "Mods");
-    const lightColor = await item.evaluate(readTextColor);
-    expect(await item.locator("svg").evaluate(readStrokeColor)).toBe(
-      lightColor,
-    );
+    const items = [sectionItem(page, "Mods"), sectionItem(page, "Tiles")];
+    const lightColors: string[] = [];
+    for (const item of items) {
+      const lightColor = await item.evaluate(readTextColor);
+      expect(await item.locator("svg").evaluate(readStrokeColor)).toBe(
+        lightColor,
+      );
+      lightColors.push(lightColor);
+    }
 
     await page.emulateMedia({ colorScheme: "dark" });
 
-    await expect
-      .poll(function readItemColor(): Promise<string> {
-        return item.evaluate(readTextColor);
-      })
-      .not.toBe(lightColor);
-    expect(await item.locator("svg").evaluate(readStrokeColor)).toBe(
-      await item.evaluate(readTextColor),
-    );
+    for (const [index, item] of items.entries()) {
+      await expect
+        .poll(function readItemColor(): Promise<string> {
+          return item.evaluate(readTextColor);
+        })
+        .not.toBe(lightColors[index]);
+      expect(await item.locator("svg").evaluate(readStrokeColor)).toBe(
+        await item.evaluate(readTextColor),
+      );
+    }
   });
 
   test("Mosaic icon follows the color scheme", async function colorsMosaicIcon({

@@ -662,6 +662,25 @@ const COLLECTION_EXPLORER_CASES = [
   "draws a failure with the destructive border",
 ];
 
+/** The cases of the tile explorer's test file (default_mods/tile_explorer/test/test.ts), in order. */
+const TILE_EXPLORER_CASES = [
+  "lists the tiles of each collection, then the loose ones, each once",
+  "lists a tile that cannot be read as an alert",
+  "reads the tiles 50 at a time, showing each batch",
+  "names the collections that list each tile",
+  "marks a user tile Added by you",
+  "opens the viewer for the selected tile, from its collection",
+  "opens a tile of no collection without a from",
+  "searches the metadata values",
+  "searches the bodies",
+  "filters by collection",
+  "filters by place",
+  "filters by field, with a search",
+  "imports with an answer",
+  "keeps its own styles to layout",
+  "draws each tile on the card background",
+];
+
 /** The cases of the collection viewer's test file (default_mods/collection_viewer/test/test.ts), in order. */
 const COLLECTION_VIEWER_CASES = [
   "labels tiles by file name",
@@ -776,10 +795,7 @@ const MOSAIC_VIEWER_CASES = [
 
 /** The cases of the tile viewer's test file (default_mods/tile_viewer/test/test.ts), in order. */
 const TILE_VIEWER_CASES = [
-  "heads a tile with its title",
-  "heads a tile without a title with its file name",
-  "heads with the file name when the title is empty or not text",
-  "heads with the decoded file name",
+  "heads a tile with its title or its decoded file name",
   "tells web addresses",
   "tells image addresses by their path",
   "tells tile addresses by their path",
@@ -831,6 +847,11 @@ const TILE_VIEWER_CASES = [
   "leaves the other links to the app",
   "keeps its own styles to layout",
   "draws the tile as a card, with Next primary",
+  "shows Export and Remove for a stored tile",
+  "shows Remove only for a tile added by URL",
+  "shows no user entry section for an instance tile",
+  "exports a stored tile",
+  "removes a stored tile, and hides its buttons",
 ];
 
 /** Answers like a site that ships no `samples/`. */
@@ -908,6 +929,14 @@ test.describe(
       await expectEveryCasePassed(report, COLLECTION_EXPLORER_CASES);
     });
 
+    test("Tile explorer passes its check", async function checksTileExplorer({
+      page,
+    }): Promise<void> {
+      const report = await checkDefaultMod(page, "tile_explorer");
+
+      await expectEveryCasePassed(report, TILE_EXPLORER_CASES);
+    });
+
     test("Collection viewer passes its check", async function checksCollectionViewer({
       page,
     }): Promise<void> {
@@ -967,6 +996,8 @@ test.describe(
         collectionExplorerReport,
         COLLECTION_EXPLORER_CASES,
       );
+      const tileExplorerReport = await checkDefaultMod(page, "tile_explorer");
+      await expectEveryCasePassed(tileExplorerReport, TILE_EXPLORER_CASES);
       const tileViewerReport = await checkDefaultMod(page, "tile_viewer");
       await expectEveryCasePassed(tileViewerReport, TILE_VIEWER_CASES);
       const mosaicExplorerReport = await checkDefaultMod(
@@ -1088,7 +1119,7 @@ async function serveLabelsCollection(route: Route): Promise<void> {
 const TEST_CATALOG_COLLECTION_TITLES = ["Routed collection", "Labelled tiles"];
 
 function collectionExplorerFrame(page: Page): FrameLocator {
-  return visibleSandbox(page).frameLocator('iframe[title="Tiles"]');
+  return visibleSandbox(page).frameLocator('iframe[title="Collections"]');
 }
 
 function collectionExplorerCards(page: Page): Locator {
@@ -1166,7 +1197,7 @@ test.describe(
     }): Promise<void> {
       await page.route(TILES_COLLECTION_GLOB, serveRoutedCollection);
       await page.goto("/");
-      await openSection(page, "Tiles");
+      await openSection(page, "Collections");
 
       await collectionExplorerFrame(page)
         .getByRole("button", { name: "View Routed collection" })
@@ -1182,7 +1213,7 @@ test.describe(
       expect(new URL(page.url()).hash).toBe(
         `#/run?mod=collection_viewer&target=${encodeURIComponent(source)}`,
       );
-      await expect(currentItem(page)).toHaveText("Tiles");
+      await expect(currentItem(page)).toHaveText("Collections");
     });
 
     test("Collection explorer lists collections as cards", async function drawsCollectionCards({
@@ -1195,7 +1226,7 @@ test.describe(
       await expect(cards.getByRole("heading")).toHaveText(
         TEST_CATALOG_COLLECTION_TITLES,
       );
-      const explorer = await findModFrame(page, "Tiles");
+      const explorer = await findModFrame(page, "Collections");
       const cardColor = await explorer.evaluate(readTokenAs, [
         "--tes-card",
         "color",
@@ -1219,7 +1250,7 @@ test.describe(
         new URL(TILES_COLLECTION_PATH, page.url()).href,
       );
       await expect(alert).toContainText("404");
-      const explorer = await findModFrame(page, "Tiles");
+      const explorer = await findModFrame(page, "Collections");
       await expect(alert).toHaveCSS(
         "border-top-color",
         await explorer.evaluate(readTokenAs, [
@@ -1245,7 +1276,7 @@ test.describe(
       await expect(explorer.getByRole("status")).toContainText(
         "collection_viewer",
       );
-      await expect(stageBar(page)).toContainText("Tiles");
+      await expect(stageBar(page)).toContainText("Collections");
       await expect(
         page.locator('iframe[title="Collection Viewer"]'),
       ).toHaveCount(0);
@@ -1528,7 +1559,7 @@ test.describe(
     }): Promise<void> {
       await page.route(TILES_COLLECTION_GLOB, serveRoutedTiles);
       await page.goto("/");
-      await openSection(page, "Tiles");
+      await openSection(page, "Collections");
       await collectionExplorerFrame(page)
         .getByRole("button", { name: `View ${ROUTED_TILES_NAME}` })
         .click();
@@ -1551,7 +1582,7 @@ test.describe(
           collectionSource,
         ),
       );
-      await expect(currentItem(page)).toHaveText("Tiles");
+      await expect(currentItem(page)).toHaveText("Collections");
     });
 
     test("Another collection chosen in the stage bar", async function switchesCollection({
@@ -1560,7 +1591,7 @@ test.describe(
       await page.route(TILES_COLLECTION_GLOB, serveRoutedTiles);
       await page.route(LABELS_COLLECTION_GLOB, serveRoutedBooks);
       await page.goto("/");
-      await openSection(page, "Tiles");
+      await openSection(page, "Collections");
       await collectionExplorerFrame(page)
         .getByRole("button", { name: `View ${ROUTED_TILES_NAME}` })
         .click();
@@ -3104,9 +3135,9 @@ test.describe("Collection explorer and viewer of user collections", function des
     page,
   }): Promise<void> {
     await page.goto("/#/");
-    await openSection(page, "Tiles");
+    await openSection(page, "Collections");
     await waitForCollectionList(page);
-    const explorer = await findModFrame(page, "Tiles");
+    const explorer = await findModFrame(page, "Collections");
     await markFrame(explorer);
 
     await collectionExplorerFrame(page)
@@ -3171,9 +3202,9 @@ test.describe("Collection explorer and viewer of user collections", function des
     );
     await seedUserCatalog(page, seed);
 
-    await openSection(page, "Tiles");
+    await openSection(page, "Collections");
     await waitForCollectionList(page);
-    const explorer = await findModFrame(page, "Tiles");
+    const explorer = await findModFrame(page, "Collections");
     expect(await explorer.evaluate(canFrameScrollSideways)).toBe(false);
     for (const name of ["Import…", "Add by URL…"]) {
       const box = await collectionExplorerFrame(page)
@@ -3195,7 +3226,7 @@ test.describe("Collection explorer and viewer of user collections", function des
     expect((badgeBox?.x ?? 0) + (badgeBox?.width ?? 0)).toBeLessThanOrEqual(
       (cardBox?.x ?? 0) + (cardBox?.width ?? 0),
     );
-    const badges = await readPlaceBadgeContrasts(page, "Tiles");
+    const badges = await readPlaceBadgeContrasts(page, "Collections");
     expect(badges).toContainEqual(
       expect.objectContaining({ text: "Browser", variant: "secondary" }),
     );
@@ -3203,11 +3234,11 @@ test.describe("Collection explorer and viewer of user collections", function des
       expect.objectContaining({ text: "Remote", variant: "outline" }),
     );
     await expect
-      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Collections"))
       .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect
-      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+      .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Collections"))
       .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
 
     await page.goto(
@@ -3646,7 +3677,7 @@ async function checkEveryDefaultMod(
   checkedCount++;
   await page.goto(COLLECTION_EXPLORER_RUN_LINK);
   await waitForCollectionList(page);
-  await checkFrame(await findModFrame(page, "Tiles"));
+  await checkFrame(await findModFrame(page, "Collections"));
   checkedCount++;
   await page.goto(buildCollectionViewerLink(VIEWER_FIXTURE_REFERENCE));
   await expect(
@@ -4368,3 +4399,188 @@ test.describe("Exporting and downloading mosaics", function describeExplorerExpo
     ).toBe(false);
   });
 });
+
+const TILE_EXPLORER_RUN_LINK = "/#/run?mod=tile_explorer";
+
+function tileExplorerFrame(page: Page): FrameLocator {
+  return visibleSandbox(page).frameLocator('iframe[title="Tiles"]');
+}
+
+function tileCard(page: Page, title: string): Locator {
+  return tileExplorerFrame(page)
+    .locator("li > article")
+    .filter({ has: page.getByRole("heading", { name: title }) });
+}
+
+/** Waits until the tile explorer has read every tile: its list is not busy and its progress line is empty. */
+async function waitForTileList(page: Page): Promise<void> {
+  const frame = tileExplorerFrame(page);
+  await expect(
+    frame.getByRole("region", { name: "Tiles" }),
+  ).not.toHaveAttribute("aria-busy");
+  await expect(
+    frame.locator('[data-tes-part="tile-finder"] + [role="status"]'),
+  ).toHaveText("");
+}
+
+/** A stored tile of no collection, whose title is `title`. */
+function buildStoredTileSeed(title: string): UserCatalogSeed {
+  const tile = buildStoredSeedEntry("notes/stored_tile.md", "tile");
+  const seed: UserCatalogSeed = {
+    entries: [tile],
+    files: { [tile.address]: `---\ntitle: "${title}"\n---\n\nKept here.\n` },
+  };
+  return seed;
+}
+
+/** A long tile title, which must wrap on a phone. */
+const LONG_TILE_TITLE =
+  "A stored tile with a rather long title that wraps on a phone: Kallocainmedicineofthestate";
+
+/** Runs in the tile explorer's frame: the width of the finder, its controls' fields and the first card. */
+function readFinderWidths(): {
+  finder: number;
+  fields: number[];
+  card: number;
+} {
+  const finder = document.querySelector('[data-tes-part="tile-finder"]');
+  const fields: number[] = [];
+  for (const field of document.querySelectorAll(
+    '[data-tes-part="tile-finder"] > search > [data-tes-part="field"]',
+  )) {
+    fields.push(field.getBoundingClientRect().width);
+  }
+  const widths = {
+    finder: finder?.getBoundingClientRect().width ?? 0,
+    fields,
+    card:
+      document.querySelector("li > article")?.getBoundingClientRect().width ??
+      0,
+  };
+  return widths;
+}
+
+/** Runs in the tile explorer's frame: the focused element's outline style and width. */
+function readFocusedOutline(): { style: string; width: string } {
+  const focused = document.activeElement ?? document.body;
+  const outline = {
+    style: getComputedStyle(focused).outlineStyle,
+    width: getComputedStyle(focused).outlineWidth,
+  };
+  return outline;
+}
+
+async function expectSearchFocusRing(page: Page): Promise<void> {
+  await tileExplorerFrame(page).getByLabel("Search").focus();
+  const frame = await findModFrame(page, "Tiles");
+  const outline = await frame.evaluate(readFocusedOutline);
+  expect(outline.style).toBe("solid");
+  expect(outline.width).toBe("3px");
+}
+
+test.describe(
+  "Tile explorer",
+  { tag: "@frames" },
+  function describeTileExplorer(): void {
+    test("Tile imported behind the tile explorer", async function importsLooseTiles({
+      page,
+    }): Promise<void> {
+      await page.goto(TILE_EXPLORER_RUN_LINK);
+      await waitForTileList(page);
+      const explorer = await findModFrame(page, "Tiles");
+      await markFrame(explorer);
+
+      await tileExplorerFrame(page)
+        .getByRole("button", { name: "Import…" })
+        .click();
+      const dialog = page.locator("dialog[open]");
+      await dialog.getByLabel("Files to import").setInputFiles([
+        {
+          name: "a.md",
+          mimeType: "text/markdown",
+          buffer: Buffer.from('---\ntitle: "Loose A"\n---\n\nA\n'),
+        },
+        {
+          name: "b.md",
+          mimeType: "text/markdown",
+          buffer: Buffer.from('---\ntitle: "Loose B"\n---\n\nB\n'),
+        },
+      ]);
+      await dialog.getByRole("button", { name: "Import" }).click();
+
+      for (const title of ["Loose A", "Loose B"]) {
+        const card = tileCard(page, title);
+        await expect(card.getByText("Browser", { exact: true })).toBeVisible();
+        await expect(card.getByText("Added by you")).toBeVisible();
+        await expect(card.getByText("In no collection")).toBeVisible();
+      }
+      expect(await isFrameMarked(explorer)).toBe(true);
+    });
+
+    test("Explorer on a phone", async function laysOutOnPhone({
+      page,
+    }): Promise<void> {
+      await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+      await page.goto("/#/");
+      await seedUserCatalog(page, buildStoredTileSeed(LONG_TILE_TITLE));
+
+      await page.goto(TILE_EXPLORER_RUN_LINK);
+      await waitForTileList(page);
+
+      const explorer = await findModFrame(page, "Tiles");
+      expect(await explorer.evaluate(canFrameScrollSideways)).toBe(false);
+      const widths = await explorer.evaluate(readFinderWidths);
+      expect(widths.fields).toHaveLength(4);
+      for (const width of [...widths.fields, widths.card]) {
+        expect(Math.abs(width - widths.finder)).toBeLessThanOrEqual(1);
+      }
+      const frame = tileExplorerFrame(page);
+      const controls = [
+        frame.getByLabel("Search"),
+        frame.getByLabel("Collection"),
+        frame.getByLabel("Place"),
+        frame.getByLabel("Field"),
+        frame.getByRole("button", { name: "Import…" }),
+        frame.getByRole("button", { name: "Add by URL…" }),
+        frame.getByRole("button", { name: `View ${LONG_TILE_TITLE}` }),
+      ];
+      for (const control of controls) {
+        const box = await control.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(32);
+      }
+      const heading = tileCard(page, LONG_TILE_TITLE).getByRole("heading");
+      expect(await heading.evaluate(countLines)).toBeGreaterThan(1);
+    });
+
+    test("Explorer in both schemes", async function checksColors({
+      page,
+    }): Promise<void> {
+      await page.emulateMedia({ colorScheme: "light" });
+      // The test catalog's collections, served, hold the "Remote" tiles.
+      await serveTestCatalog(page);
+      await page.goto("/#/");
+      await seedUserCatalog(page, buildStoredTileSeed("Stored tile"));
+
+      await page.goto(TILE_EXPLORER_RUN_LINK);
+      await waitForTileList(page);
+
+      const badges = await readPlaceBadgeContrasts(page, "Tiles");
+      expect(badges).toContainEqual(
+        expect.objectContaining({ text: "Browser", variant: "secondary" }),
+      );
+      expect(badges).toContainEqual(
+        expect.objectContaining({ text: "Remote", variant: "outline" }),
+      );
+      await expect
+        .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+        .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+      await expectSearchFocusRing(page);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await waitForFrameColorScheme(await findModFrame(page, "Tiles"), "dark");
+      await expect
+        .poll(readLowestPlaceBadgeContrast.bind(undefined, page, "Tiles"))
+        .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+      await expectSearchFocusRing(page);
+    });
+  },
+);

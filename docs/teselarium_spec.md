@@ -3,6 +3,7 @@
 ## Glossary
 
 - **Tile**: Markdown document containing a piece of information and metadata in its frontmatter.
+- **Label** (of a tile): The name a tile is shown by in lists: its `title` when it is a non-empty string, and otherwise the decoded file name of its source (`.../caf%C3%A9.md` is `café.md`).
 - **Tile Type**: Schema in yaml format that allow to valid a Tile as belonging to a certain type based on its metadata. It follows structural typing principles.
 - **Tile Collection**: List of tiles paths or urls in yaml format.
 - **Mosaic Design (Mod)**: Javascript plugin that allows to visualize and interact with a collection of tiles of a given tile type. 

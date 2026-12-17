@@ -25,6 +25,18 @@ const ModIcon: LucideIcon = createLucideIcon("teselarium-mod", [
 ]);
 
 /**
+ * A tile: a single rounded square, the size of lucide's `square`, holding two
+ * lines of text, the second shorter, as a page of a tile reads. Drawn on
+ * lucide's grid in lines, like the mod and collection icons, so it keeps
+ * lucide's stroke and the item's text color.
+ */
+const TileIcon: LucideIcon = createLucideIcon("teselarium-tile", [
+  ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "2", key: "tile" }],
+  ["path", { d: "M7 9h10", key: "first-line" }],
+  ["path", { d: "M7 14h6", key: "second-line" }],
+]);
+
+/**
  * A mosaic: a tile holding shapes arranged on a grid, the tiles of a
  * collection (see `Shapes`) put in place. The tile is outlined in the text
  * color at a quarter of its opacity and filled with it at a tenth, half a
@@ -97,6 +109,7 @@ const MosaicIcon: LucideIcon = createLucideIcon("teselarium-mosaic", [
  * The icon of each catalog kind, shared by the sidebar's vanilla sections and
  * the stage bar, so one concept has one icon across the app.
  */
+export const TILE_ICON: LucideIcon = TileIcon;
 export const MOD_ICON: LucideIcon = ModIcon;
 export const COLLECTION_ICON: LucideIcon = Shapes;
 export const MOSAIC_ICON: LucideIcon = MosaicIcon;

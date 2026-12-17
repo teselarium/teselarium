@@ -62,4 +62,4 @@ The filters are native `<select>` elements, styled by the base stylesheet, which
 
 ## Migration Plan
 
-Instantiations that copied the vanilla section registry get the new Tiles and Collections items when they update it. Remembered section switches keep their ids: the collection explorer's switch keeps its state under its id, and the new tile explorer section starts on.
+Instantiations that copied the vanilla section registry get the new Tiles and Collections items when they update it. Section ids follow the labels: the Tiles section keeps the id `tiles`, now for the tile explorer, and the Collections section takes the new id `collections`. Remembered switches are kept by id, so a Tiles switch the user turned off now hides the tile explorer, and the Collections section starts on.

@@ -12,6 +12,7 @@ import { addPartStyle, writeLayeredCss } from "./part_styles.ts";
 import type { PartStyle } from "./part_styles.ts";
 import * as permissionTable from "./permission_table.ts";
 import * as stackingTable from "./stacking_table.ts";
+import * as tileFinder from "./tile_finder.ts";
 import * as visuallyHidden from "./visually_hidden.ts";
 import { clearDocument, readPartStylesText } from "./test_document.ts";
 
@@ -28,6 +29,7 @@ const PART_MODULES: Record<string, unknown>[] = [
   pageHeader,
   permissionTable,
   stackingTable,
+  tileFinder,
   visuallyHidden,
 ];
 

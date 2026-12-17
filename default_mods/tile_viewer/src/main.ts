@@ -5,7 +5,8 @@
  * a collection. When that collection lists the tile, it also shows the
  * tile's place in it, with Previous and Next, which replace the viewer with
  * the neighbouring tile. Links to tiles, in the metadata or the body, open in
- * a new viewer.
+ * a new viewer. For a tile the user added, "Where it comes from" offers
+ * "Export" and "Remove" (only "Remove" for one added by URL).
  *
  * It keeps its single card: the theme's base stylesheet draws an `<article>`
  * as a card and a `<dl>` as a list of details, and its messages come from
@@ -18,6 +19,7 @@ import { readCollectionPlace } from "./collection_place.ts";
 import { buildMessageRegion, buildStatusMessage } from "../../ui/alerts.ts";
 import { renderMessagePage } from "../../ui/page_header.ts";
 import { watchTileLinks } from "./tile_links.ts";
+import { readUserTile, showUserTile } from "./user_tile_section.ts";
 import { addViewerStyle, renderTile } from "./viewer_page.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
@@ -84,11 +86,16 @@ export default async function mount(
     collection: readViewerCollection(context),
     collectionTiles: [],
     errors: buildMessageRegion(),
+    messages: document.createElement("div"),
+    userEntry: document.createElement("div"),
   };
   const card = renderTile(view);
+  card.after(view.messages, view.userEntry);
   watchTileLinks(view);
+  engine.on("catalog.changed", showUserTile.bind(undefined, view));
   const place = await readCollectionPlace(view);
   if (place !== null) {
     card.before(place);
   }
+  await readUserTile(view);
 }
