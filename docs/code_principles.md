@@ -60,6 +60,26 @@ Do not hardcode fixes, search instead for robust solutions that prevents the pro
   sideways scrolling: long words, long names and translations wrap or
   shrink. Touch targets are large enough for a finger.
 
+## APIs
+
+An API is a user interface for developers: it is simple, intuitive,
+ergonomic and consistent, so it is easy to learn and hard to misuse.
+
+- Name an operation after what its caller means to do, in the domain's
+  words, not after how it is done.
+- One name, one meaning: a word or a parameter means the same thing
+  everywhere in the API.
+- One way to do each thing. A parameter never switches an operation into
+  another mode: a different intent is a different operation, or a value
+  of one named parameter.
+- The same thing works the same way for everything the API handles: what
+  one kind of object offers, another offers the same way.
+- Results fit the next call: what one operation returns can be passed to
+  the next as it is.
+- Errors name the operation and the parameter, and say what was expected.
+- An API grows by adding. A change that breaks its callers is a
+  deliberate, versioned decision.
+
 ## Tests
 
 - Test each behavior once, at the lowest level that can prove it. Go up a
