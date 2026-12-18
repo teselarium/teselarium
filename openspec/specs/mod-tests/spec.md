@@ -90,7 +90,7 @@ Each case's function SHALL receive a context with `mount`, `root` (the frame's b
 - **THEN** `requests` lists the `storage.get` for that key with its result, and then the `storage.set` with that key and the written value
 
 ### Requirement: Scripted answers
-`answer(method, value)` SHALL queue the answer to the next request for `method`, which SHALL be `links.open`, `files.save`, `ui.confirm`, `players.open`, `userCatalog.import`, `userCatalog.update`, `userCatalog.add`, `userCatalog.export`, `userCatalog.remove`, `userCatalog.history` or `userCatalog.exportFolder` with a boolean value, `userCatalog.save` with a mosaic address or `null`, `mods.open` or `mosaics.open` with `null`, or `catalog.list` with a catalog (see "Scripted catalog"). The request SHALL resolve with the queued value without any dialog. A `mods.open` or `mosaics.open` answered this way SHALL NOT open anything, and a `userCatalog.*` request answered this way SHALL NOT change the user catalog. Requests without a queued answer SHALL be answered as in the mount check, and `mods.check` and `mosaics.check`, which cannot be answered, SHALL be answered with error code `-32002`. In cases, no request that needs the user SHALL be a finding, answered or not.
+`answer(method, value)` SHALL queue the answer to the next request for `method`, which SHALL be `links.open`, `files.save`, `ui.confirm`, `players.open`, `userCatalog.import`, `userCatalog.update`, `userCatalog.add`, `userCatalog.export`, `userCatalog.remove`, `userCatalog.history` or `userCatalog.exportFolder` with a boolean value, `userCatalog.save` with a mosaic or collection address or `null`, `mods.open` or `mosaics.open` with `null`, or `catalog.list` with a catalog (see "Scripted catalog"). The request SHALL resolve with the queued value without any dialog. A `mods.open` or `mosaics.open` answered this way SHALL NOT open anything, and a `userCatalog.*` request answered this way SHALL NOT change the user catalog. Requests without a queued answer SHALL be answered as in the mount check, and `mods.check` and `mosaics.check`, which cannot be answered, SHALL be answered with error code `-32002`. In cases, no request that needs the user SHALL be a finding, answered or not.
 
 #### Scenario: Confirm answered yes
 - **WHEN** a case calls `answer("ui.confirm", true)` and the mod then sends `ui.confirm`
@@ -130,7 +130,7 @@ Each case's function SHALL receive a context with `mount`, `root` (the frame's b
 
 #### Scenario: Wrong save answer
 - **WHEN** a case calls `answer("userCatalog.save", true)`
-- **THEN** the call throws an error that says the answer to `userCatalog.save` must be a mosaic address or `null`
+- **THEN** the call throws an error that says the answer to `userCatalog.save` must be an address or `null`
 
 ### Requirement: What a case records
 While a case runs, the check SHALL record as `test` findings what the mount check records as `mount` findings, with the same level and source and a message that also names the case: blocked requests and blocked browser dialogs as warnings, and each request answered with `-32600`, `-32601` or `-32602` as an error. A mount that throws or rejects SHALL NOT be a finding, since it rejects the case's `mount` call.
