@@ -4,6 +4,18 @@ The rules specific to this project. They apply [code_principles.md](code_princip
 
 Read the principles first: these conventions are never read alone. Read this file before writing an OpenSpec artifact or code. Agents read it once per session, and again only when its text is no longer in their context.
 
+## Project phase
+
+The app and the mod API are in early development (`0.x`). A design
+decision may break existing code, data or APIs when the result follows
+the principles and leaves the code base simpler and more consistent: an
+API that is easier to learn, one way to do a thing in place of two, a
+name that says what it means. Such a change still bumps the version as
+"Bump rule" in [releasing.md](releasing.md#bump-rule) says, updates in the same
+change everything this repository ships that depends on what it breaks,
+and states the break and why in its proposal. From `1.0.0` on, this
+section no longer applies.
+
 ## Code
 
 Don't use anonymous functions.
