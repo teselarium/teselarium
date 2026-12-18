@@ -16,6 +16,8 @@ export interface TileCollectionIndex {
   tiles: string[];
   /** The entry issues, found before any tile request. */
   issues: TileIssue[];
+  /** The collection file's text, as read, so a draft can start from it. */
+  content: string;
 }
 
 /**
@@ -45,6 +47,7 @@ export async function readTileCollectionIndex(
     description: collectionPlan.collectionFormat.description,
     tiles,
     issues,
+    content: collectionPlan.content,
   };
   return collectionIndex;
 }

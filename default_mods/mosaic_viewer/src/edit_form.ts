@@ -156,7 +156,7 @@ function readAliasRows(panel: HTMLElement): [string, string][] {
 
 function sendAliasesEdit(view: EditView): void {
   view.sendEdits({
-    aliases: buildAliasesEdit(readAliasRows(view.nodes.formPanel)),
+    aliases: buildAliasesEdit(readAliasRows(view.editor.nodes.tabs.formPanel)),
   });
 }
 
@@ -221,7 +221,9 @@ function readShowRows(panel: HTMLElement): ShowRowValues[] {
 }
 
 function sendShowEdit(view: EditView): void {
-  view.sendEdits({ show: buildShowEdit(readShowRows(view.nodes.formPanel)) });
+  view.sendEdits({
+    show: buildShowEdit(readShowRows(view.editor.nodes.tabs.formPanel)),
+  });
 }
 
 function removeShowRow(view: EditView, row: HTMLElement): void {
@@ -354,12 +356,12 @@ function buildConfigGroup(
 
 /** The "Form" tab's groups, from the draft's fields as the latest validation read them. */
 export function renderForm(view: EditView): void {
-  const validation = view.validation;
+  const validation = view.editor.validation;
   if (validation === null || validation.draft === null) {
     return;
   }
   const draft = validation.draft;
-  view.nodes.formPanel.replaceChildren(
+  view.editor.nodes.tabs.formPanel.replaceChildren(
     buildGeneralGroup(view, draft),
     buildAliasesGroup(view, draft, validation),
     buildSitesGroup(view, draft),

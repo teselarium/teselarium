@@ -45,18 +45,20 @@ function createFixedRoot(): string {
 
 describe("buildSaveFileName", function describeBuildSaveFileName(): void {
   it("names the file after the title", function namesAfterTitle(): void {
-    expect(buildSaveFileName("Laureates, my way")).toBe(
+    expect(buildSaveFileName("Laureates, my way", "mosaic")).toBe(
       "laureates_my_way.yaml",
     );
   });
 
   it("drops accents and keeps digits", function dropsAccents(): void {
-    expect(buildSaveFileName("Poèmes de 1913")).toBe("poemes_de_1913.yaml");
+    expect(buildSaveFileName("Poèmes de 1913", "mosaic")).toBe(
+      "poemes_de_1913.yaml",
+    );
   });
 
   it("falls back to mosaic.yaml", function fallsBack(): void {
-    expect(buildSaveFileName("詩")).toBe("mosaic.yaml");
-    expect(buildSaveFileName("  !! ")).toBe("mosaic.yaml");
+    expect(buildSaveFileName("詩", "mosaic")).toBe("mosaic.yaml");
+    expect(buildSaveFileName("  !! ", "mosaic")).toBe("mosaic.yaml");
   });
 });
 
@@ -65,6 +67,7 @@ describe("planSave", function describePlanSave(): void {
     const draft = writeDraft("Laureates, my way");
 
     const plan = planSave({
+      entryKind: "mosaic",
       draft,
       title: "Laureates, my way",
       entry: null,
@@ -111,6 +114,7 @@ describe("planSave", function describePlanSave(): void {
 
   it("saves a new mosaic from a combination without a copy address", function savesNew(): void {
     const plan = planSave({
+      entryKind: "mosaic",
       draft: writeDraft("Untitled mosaic"),
       title: "Untitled mosaic",
       entry: null,
@@ -131,6 +135,7 @@ describe("planSave", function describePlanSave(): void {
     const draft = writeDraft("Nobel map, mine");
 
     const plan = planSave({
+      entryKind: "mosaic",
       draft,
       title: "Nobel map, mine",
       entry: STORED_ENTRY,
@@ -166,6 +171,7 @@ describe("planSave", function describePlanSave(): void {
 
   it("is not changed since export once back to the synced text", function savesSyncedText(): void {
     const plan = planSave({
+      entryKind: "mosaic",
       draft: IMPORTED_TEXT,
       title: "Nobel map",
       entry: {
@@ -193,6 +199,7 @@ describe("planSave", function describePlanSave(): void {
 
   it("Restore the imported text", function restores(): void {
     const plan = planSave({
+      entryKind: "mosaic",
       draft: IMPORTED_TEXT,
       title: "Nobel map",
       entry: STORED_ENTRY,
@@ -218,6 +225,7 @@ describe("planSave", function describePlanSave(): void {
     versions.push(IMPORTED_VERSION);
 
     const plan = planSave({
+      entryKind: "mosaic",
       draft: writeDraft("Save 21"),
       title: "Save 21",
       entry: STORED_ENTRY,
@@ -230,5 +238,128 @@ describe("planSave", function describePlanSave(): void {
     expect(plan.changes.deleteVersions).toEqual([
       { address: STORED_ADDRESS, savedAt: "2026-11-21T10:01:00.000Z" },
     ]);
+  });
+});
+
+const COLLECTION_ADDRESS = "teselarium-browser:///r1/laureates/collection.yaml";
+const TILE_ADDRESS = "teselarium-browser:///r1/laureates/tiles/a.md";
+
+function writeCollection(title: string, paths: string[]): string {
+  const lines = ["collection:", `  title: "${title}"`, "tiles:"];
+  for (const path of paths) {
+    lines.push(`  - path: "${path}"`);
+  }
+  const text = `${lines.join("\n")}\n`;
+  return text;
+}
+
+const STORED_COLLECTION: UserCatalogEntry = {
+  kind: "collection",
+  address: COLLECTION_ADDRESS,
+  place: "browser",
+  root: "r1",
+  provenance: {
+    folder: "laureates",
+    path: "collection.yaml",
+    addedAt: IMPORT_TIME,
+    updatedAt: null,
+    changedSinceExport: false,
+    copiedFrom: null,
+  },
+  syncedAt: IMPORT_TIME,
+};
+
+describe("planSave for collections", function describeCollectionSaves(): void {
+  it("Saving a stored collection", function savesStoredCollection(): void {
+    const imported = writeCollection("Laureates", [
+      "./tiles/a.md",
+      "./tiles/b.md",
+    ]);
+    const draft = writeCollection("Laureates", ["./tiles/b.md"]);
+
+    const plan = planSave({
+      entryKind: "collection",
+      draft,
+      title: "Laureates",
+      entry: STORED_COLLECTION,
+      copiedFrom: null,
+      versions: [
+        {
+          address: COLLECTION_ADDRESS,
+          savedAt: IMPORT_TIME,
+          kind: "imported",
+          text: imported,
+        },
+      ],
+      now: SAVE_TIME,
+      kind: "saved",
+    });
+
+    expect(plan.address).toBe(COLLECTION_ADDRESS);
+    expect(plan.changes.putFiles).toEqual([
+      { address: COLLECTION_ADDRESS, text: draft },
+    ]);
+    expect(plan.changes.putEntries).toEqual([
+      {
+        ...STORED_COLLECTION,
+        provenance: {
+          ...STORED_COLLECTION.provenance,
+          updatedAt: SAVE_TIME.toISOString(),
+          changedSinceExport: true,
+        },
+      },
+    ]);
+    expect(plan.changes.putVersions[0]).toEqual({
+      address: COLLECTION_ADDRESS,
+      savedAt: SAVE_TIME.toISOString(),
+      kind: "saved",
+      text: draft,
+    });
+    expect(plan.changes.deleteAddresses).toEqual([]);
+    const writtenAddresses: string[] = [];
+    for (const file of plan.changes.putFiles) {
+      writtenAddresses.push(file.address);
+    }
+    expect(writtenAddresses).not.toContain(TILE_ADDRESS);
+  });
+
+  it("Saving a new collection", function savesNewCollection(): void {
+    const draft = writeCollection("Favourite laureates", []);
+
+    const plan = planSave({
+      entryKind: "collection",
+      draft,
+      title: "Favourite laureates",
+      entry: null,
+      copiedFrom: COLLECTION_ADDRESS,
+      versions: [],
+      now: SAVE_TIME,
+      kind: "saved",
+      createRoot: createFixedRoot,
+    });
+
+    const address = "teselarium-browser:///new-root/favourite_laureates.yaml";
+    expect(plan.address).toBe(address);
+    expect(plan.changes.putEntries).toEqual([
+      {
+        kind: "collection",
+        address,
+        place: "browser",
+        root: "new-root",
+        provenance: {
+          folder: null,
+          path: "favourite_laureates.yaml",
+          addedAt: SAVE_TIME.toISOString(),
+          updatedAt: null,
+          changedSinceExport: true,
+          copiedFrom: COLLECTION_ADDRESS,
+        },
+        syncedAt: null,
+      },
+    ]);
+  });
+
+  it("falls back to collection.yaml", function fallsBackForCollections(): void {
+    expect(buildSaveFileName("詩", "collection")).toBe("collection.yaml");
   });
 });

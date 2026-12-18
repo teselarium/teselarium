@@ -89,3 +89,24 @@ export function parseYaml(file: FetchedFile): ParsedYaml {
   const parsedYaml: ParsedYaml = { source: file.source, content };
   return parsedYaml;
 }
+
+/** A YAML syntax error's reason, without the snippet, and its 1-based line. */
+export interface YamlErrorLine {
+  reason: string;
+  line: number;
+}
+
+/**
+ * The reason and line of a `YamlParseError` from js-yaml's mark, or `null`
+ * when it has none, such as a top level that is not a mapping.
+ */
+export function readYamlErrorLine(error: YamlParseError): YamlErrorLine | null {
+  const cause = error.cause as
+    { reason?: unknown; mark?: { line?: unknown } } | undefined;
+  const line = cause?.mark?.line;
+  if (typeof line !== "number" || typeof cause?.reason !== "string") {
+    return null;
+  }
+  const errorLine: YamlErrorLine = { reason: cause.reason, line: line + 1 };
+  return errorLine;
+}

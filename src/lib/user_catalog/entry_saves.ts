@@ -4,7 +4,10 @@ import type {
   StoredVersion,
   StoredVersionKind,
 } from "../core/storage/index.ts";
-import type { UserCatalogEntry } from "./user_catalog_entries.ts";
+import type {
+  UserCatalogEntry,
+  UserCatalogKind,
+} from "./user_catalog_entries.ts";
 import {
   buildVersion,
   isChangedSinceExport,
@@ -12,29 +15,37 @@ import {
   readSyncedText,
 } from "./versions.ts";
 
-/** The file name of a new mosaic whose title leaves no letter or digit. */
-const FALLBACK_FILE_NAME = "mosaic.yaml";
+/** The kinds of entry the app saves from a draft. */
+export type SavedEntryKind = Extract<UserCatalogKind, "mosaic" | "collection">;
+
+/** The file name of a new entry of each kind whose title leaves no letter or digit. */
+const FALLBACK_FILE_NAMES: Record<SavedEntryKind, string> = {
+  mosaic: "mosaic.yaml",
+  collection: "collection.yaml",
+};
 
 /** What a save or a restore writes. */
 export interface SaveRequest {
+  /** The kind of the saved entry. */
+  entryKind: SavedEntryKind;
   /** The draft's text, which the save confirmation validated. */
   draft: string;
-  /** The draft's title, which names a new mosaic's file. */
+  /** The draft's title, which names a new entry's file. */
   title: string;
-  /** The stored entry it replaces, or `null` for a new mosaic. */
+  /** The stored entry it replaces, or `null` for a new entry. */
   entry: UserCatalogEntry | null;
-  /** For a new mosaic, the address of the mosaic it is a copy of, or `null`. */
+  /** For a new entry, the address of the entry it is a copy of, or `null`. */
   copiedFrom: string | null;
-  /** The entry's versions, newest first. Empty for a new mosaic. */
+  /** The entry's versions, newest first. Empty for a new entry. */
   versions: readonly StoredVersion[];
   now: Date;
   /** `"saved"`, or `"restored"` for a version restored from the history. */
   kind: Extract<StoredVersionKind, "saved" | "restored">;
-  /** Makes a new mosaic's root. Defaults to `crypto.randomUUID()`. */
+  /** Makes a new entry's root. Defaults to `crypto.randomUUID()`. */
   createRoot?: () => string;
 }
 
-/** The changes of a save, and the address of the saved mosaic. */
+/** The changes of a save, and the address of the saved entry. */
 export interface SavePlan {
   address: string;
   changes: Required<BrowserDatabaseChanges<UserCatalogEntry>>;
@@ -45,18 +56,22 @@ function createRandomRoot(): string {
 }
 
 /**
- * The file name of a new mosaic: its title in lower case, accents dropped,
+ * The file name of a new entry: its title in lower case, accents dropped,
  * each run of other characters an underscore, then `.yaml`, or
- * `mosaic.yaml` when no letter or digit is left.
+ * `mosaic.yaml` or `collection.yaml`, after its kind, when no letter or
+ * digit is left.
  */
-export function buildSaveFileName(title: string): string {
+export function buildSaveFileName(
+  title: string,
+  entryKind: SavedEntryKind,
+): string {
   const plainTitle = title
     .normalize("NFD")
     .replace(/\p{Mark}/gu, "")
     .toLowerCase();
   const name = plainTitle.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   if (name === "") {
-    return FALLBACK_FILE_NAME;
+    return FALLBACK_FILE_NAMES[entryKind];
   }
   const fileName = `${name}.yaml`;
   return fileName;
@@ -69,7 +84,7 @@ function buildNewEntry(
   time: string,
 ): UserCatalogEntry {
   const entry: UserCatalogEntry = {
-    kind: "mosaic",
+    kind: request.entryKind,
     address: buildBrowserFileAddress(root, path),
     place: "browser",
     root,
@@ -111,17 +126,17 @@ function readSavedEntry(request: SaveRequest, time: string): UserCatalogEntry {
   return buildNewEntry(
     request,
     createRoot(),
-    buildSaveFileName(request.title),
+    buildSaveFileName(request.title, request.entryKind),
     time,
   );
 }
 
 /**
- * The changes of a save or a restore: a stored mosaic's file replaced at the
- * same address, or a new mosaic stored as a single file of its own root,
- * named after its title; a version with the draft's text; the update time;
- * and the history pruned. A new mosaic is changed since export until it is
- * exported.
+ * The changes of a save or a restore of a mosaic or a collection: a stored
+ * entry's file replaced at the same address, or a new entry stored as a
+ * single file of its own root, named after its title; a version with the
+ * draft's text; the update time; and the history pruned. A new entry is
+ * changed since export until it is exported.
  */
 export function planSave(request: SaveRequest): SavePlan {
   const time = request.now.toISOString();

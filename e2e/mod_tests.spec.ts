@@ -656,8 +656,7 @@ test.describe(
       expect(findCase(report, "answers a save with true")).toEqual({
         name: "answers a save with true",
         status: "fail",
-        message:
-          "the answer to userCatalog.save must be a mosaic address or null",
+        message: "the answer to userCatalog.save must be an address or null",
       });
     });
 

@@ -74,14 +74,16 @@ export interface CatalogRemoveAction {
   address: string;
 }
 
-/** `userCatalog.save`: the save confirmation of a draft. Answered with the saved mosaic's address, or `false`. */
+/** `userCatalog.save`: the save confirmation of a draft. Answered with the saved entry's address, or `false`. */
 export interface CatalogSaveAction {
   kind: "catalogSave";
+  /** What the draft is: a mosaic or a collection. */
+  entryKind: "mosaic" | "collection";
   /** The draft's text. */
   content: string;
-  /** The stored entry it replaces, or `null` for a new mosaic. */
+  /** The stored entry it replaces, or `null` for a new entry. */
   address: string | null;
-  /** For a new mosaic, the address it is a copy of, or `null`. */
+  /** For a new entry, the address it is a copy of, or `null`. */
   copiedFrom: string | null;
 }
 

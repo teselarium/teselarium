@@ -33,6 +33,7 @@ import {
   showsBrokenYaml,
   showsHints,
   startsCopyFromLink,
+  startsCopyWithDraftRequest,
   startsNewMosaic,
   titlesNewMosaicAfterMod,
 } from "./edit_cases.ts";
@@ -120,6 +121,7 @@ export default function registerViewerTests(t: ModTestRegistration): void {
   );
   t.test("edits a copy of the viewed mosaic", editsCopyOfMosaic);
   t.test("starts a copy from its link", startsCopyFromLink);
+  t.test("Copy started with mosaics.draft", startsCopyWithDraftRequest);
   t.test(
     "refuses to edit a mosaic not stored in this browser",
     refusesEditOfRemoteMosaic,

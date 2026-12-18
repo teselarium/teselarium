@@ -17,7 +17,7 @@ import type {
   ModEngine,
   MosaicInspection,
 } from "../../mod_api.d.ts";
-import { buildDraftKey, dropDraft } from "./draft_store.ts";
+import { buildDraftKey, dropDraft } from "../../ui/kept_draft.ts";
 import {
   isStoredMosaic,
   ONLY_STORED_MESSAGE,

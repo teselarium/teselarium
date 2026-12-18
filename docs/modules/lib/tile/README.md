@@ -126,7 +126,7 @@ const collection = await loadTileCollection("./book_collection.yaml", {
 
 Also exported from `src/lib/tile/index.ts`:
 
-- `readTileCollectionIndex(location, options?)`: resolves the collection reference as `loadTileCollection` does, fetches and parses the collection file and plans its entries, without requesting any tile. Takes the same `FileFetchOptions` as `loadTile`. Returns a `TileCollectionIndex` (`source`, `title`, `description`, `tiles`, `issues`), where `tiles` is a list of addresses (strings), not of tile objects. The result is plain data.
+- `readTileCollectionIndex(location, options?)`: resolves the collection reference as `loadTileCollection` does, fetches and parses the collection file and plans its entries, without requesting any tile. Takes the same `FileFetchOptions` as `loadTile`. Returns a `TileCollectionIndex` (`source`, `title`, `description`, `tiles`, `issues`, `content`), where `tiles` is a list of addresses (strings), not of tile objects, and `content` the collection file's text as read. The result is plain data.
 - It reads only the collection file: it never requests a tile, and so never reports a tile that cannot be fetched or parsed.
 - Errors: the same as `loadTileCollection` for the collection file itself, `FileFetchError`, `YamlParseError` or `CollectionFormatError`, each with the collection's `source`.
 - Types: `TileCollectionIndex`.
@@ -150,6 +150,26 @@ const folderIndex = await readTileCollectionIndex(
   { baseUrl: "https://example.org/" },
 );
 // folderIndex.source === "https://example.org/samples/tiles/literature_nobel_laureates/collection.yaml"
+```
+
+### Collection drafts
+
+A collection draft is the full text of a collection file, with the address it will be saved at, or `null` for a new collection. Implemented in `collection_draft.ts` and `collection_document.ts`, on the YAML document core of the [files module](../files/README.md#yaml-document-core), as the [mosaic module](../mosaic/README.md#mosaic-document) does for mosaics. Also exported from `src/lib/tile/index.ts`:
+
+- `validateCollectionDraft(content, address)`: a `CollectionDraftValidation`, `{ errors, warnings, draft }`, without requesting any tile. A YAML error is one error at its line (`YAML: <reason>`); a format error, such as a missing title, is one error without a line; each entry issue of the index is an error or a warning at its entry's line, and in a new draft a relative `path` is an error that asks for an absolute `url`. `draft` is `CollectionDraftFields`, `{ title, description, tiles }`, the fields as written, with one `CollectionDraftTile`, `{ entry, source, error }`, per entry of the `tiles` list; it is `null` for a text that cannot be read: a YAML error, or no `collection` mapping. A draft without an address is read at `COLLECTION_DRAFT_ADDRESS`, `teselarium-draft:///collection.yaml`.
+- `applyCollectionEdits(content, address, edits)`: the form's edits, `CollectionEdits` (`title`, `description`, `null` to remove it, and `tiles`, the full list in the new order, each an address or `{ entry }`, the 1-based position of an entry that does not resolve). It keeps the other keys, their order, the comments, the untouched values' quoting, and each kept entry's node, its comments included: an entry is kept when `tiles` names its address, the first one not yet kept for a repeated tile, or its position. The comment the `yaml` package keeps on the list above its first item moves with that entry. A new tile is written by `writeTileReference`. Raises `CollectionEditError` for an unknown edit, a draft that does not parse, or edits after which the loader would refuse the text for a reason they introduced.
+- `readCollectionEdits(value)`: reads edits as a request gives them. Raises `CollectionEditError` naming the key, e.g. `"edits.colour" is not a draft edit`.
+- `writeTileReference(tile, address)`: `{ path }`, relative to the collection, for a tile stored at the same root, in the collection's folder or below it, so the folder still opens once exported; `{ url }` with the absolute address for every other tile, a stored tile of another root included, and for every tile of a new collection.
+- `makeCollectionCopyDraft(content, original)`: the draft of a copy of the collection at `original`, with each relative `path` rewritten as a `url` with the address it resolves to, the entry's node and comments kept.
+- `NEW_COLLECTION_DRAFT`: the first text of a new collection, titled "Untitled collection", with an empty `tiles` list.
+- Errors: `CollectionEditError`, whose `reason` says which edit is wrong or why the text cannot be read. Its message is `Cannot edit collection draft: <reason>`.
+- Types: `CollectionDraftValidation`, `CollectionDraftFields`, `CollectionDraftTile`, `CollectionDraftEntry`, `CollectionDraftProblem`, `CollectionEdits`, `CollectionTileItem`.
+
+```ts
+const edited = applyCollectionEdits(content, "teselarium-browser:///r1/laureates/collection.yaml", {
+  tiles: [...listed, "teselarium-browser:///r1/laureates/tiles/c.md"],
+});
+// edited ends with `    - path: "./tiles/c.md"`
 ```
 
 ### Tile validator

@@ -10,6 +10,7 @@ export const ACTION_BAR_STYLE: PartStyle = {
   part: "action-bar",
   css: `
     [data-tes-part="action-bar"] { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tes-space-2) var(--tes-space-4); margin-top: var(--tes-space-4); padding: var(--tes-space-3) 0; border-top-width: 1px; border-top-style: solid; border-top-color: var(--tes-border); background-color: var(--tes-background); }
+    [data-tes-part="action-bar"] > form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--tes-space-2); }
   `,
 };
 

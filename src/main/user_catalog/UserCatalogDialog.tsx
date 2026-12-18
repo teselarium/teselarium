@@ -10,6 +10,7 @@ import { ExportMosaicDialog } from "./ExportMosaicDialog.tsx";
 import { HistoryDialog } from "./HistoryDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { RemoveMosaicDialog } from "./RemoveMosaicDialog.tsx";
+import { SaveCollectionDialog } from "./SaveCollectionDialog.tsx";
 import { SaveMosaicDialog } from "./SaveMosaicDialog.tsx";
 import { UpdateDialog } from "./UpdateDialog.tsx";
 import type { UserCatalogStore } from "./user_catalog_store.ts";
@@ -81,6 +82,21 @@ export function UserCatalogDialog({
         shownId={id}
         mod={mod}
         address={action.address}
+        userCatalog={userCatalog}
+        onAnswer={onAnswer}
+      />
+    );
+  }
+  if (action.kind === "catalogSave" && action.entryKind === "collection") {
+    return (
+      <SaveCollectionDialog
+        key={id}
+        shownId={id}
+        mod={mod}
+        content={action.content}
+        address={action.address}
+        copiedFrom={action.copiedFrom}
+        kind="saved"
         userCatalog={userCatalog}
         onAnswer={onAnswer}
       />

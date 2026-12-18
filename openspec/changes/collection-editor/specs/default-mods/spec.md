@@ -1,9 +1,26 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: Mosaic viewer modes from the link
+The mosaic viewer SHALL start in edit mode from its `mode` parameter: `edit` for the stored `target`, `copy` for a copy of `target`, and `new` for a new draft from `draft_mod`, `draft_collection` and `draft_sites` (see `stage-bar`, "Edit button links"). It SHALL start each draft with `mosaics.draft` in that mode, and set a new draft's title, mod, collection and `show` lines through `mosaics.edit`. A `mode` it cannot use, such as `edit` for a remote mosaic, SHALL show an alert that says why, and the mosaic in view mode.
+
+#### Scenario: New from a combination
+- **WHEN** the viewer opens with `mode=new` and `draft_mod` and `draft_collection` set
+- **THEN** it is in edit mode with a draft titled `<mod> + <collection>` with the titles of that mod and collection, which names that mod and collection
+
+#### Scenario: Edit mode for a remote mosaic
+- **WHEN** the viewer opens with `mode=edit` and a mosaic the instance catalog lists as `target`
+- **THEN** it shows an alert that says only mosaics stored in this browser can be edited, offers "Edit a copy", and shows the mosaic
+
+#### Scenario: Copy started with mosaics.draft
+- **WHEN** a case mounts the viewer with `mode` `copy` and a fixture mosaic as `target`
+- **THEN** the case's `requests` holds a `mosaics.draft` with mode `copy` and that `mosaic`, and the form names the mod by its absolute address
+
 ## ADDED Requirements
 
 ### Requirement: Collection viewer edits collections
-The collection viewer SHALL show an "Edit" button for a stored collection, and an "Edit a copy" button for any other. Each SHALL open edit mode in place, for that collection or for a copy of it whose tile paths are made absolute (see `collection-editing`).
+The collection viewer SHALL show an "Edit" button for a stored collection, and an "Edit a copy" button for any other. Each SHALL open edit mode in place, for that collection or for a copy of it whose tile paths are made absolute (see `collection-editing`), with the draft `collections.draft` answers in mode `edit` or `copy`.
 
 #### Scenario: Edit a copy of an instance collection
 - **WHEN** the viewer shows a collection the instance catalog lists, with relative tile paths, and the user presses "Edit a copy"
@@ -81,7 +98,7 @@ The tile explorer's table SHALL have a selection column first, with a checkbox p
 - **THEN** the action bar says that 2 tiles are selected
 
 ### Requirement: New collection from selected tiles
-"New collection…" SHALL ask for a title in a field of the explorer, then build a new draft with that title and the selected tiles, in list order, through `collections.edit`, and send `userCatalog.save` with it, the kind `collection` and no `entry`. A saved address SHALL clear the selection and open the collection viewer for it.
+"New collection…" SHALL ask for a title in a field of the explorer, then start a draft with `collections.draft` in mode `new`, set that title and the selected tiles, in list order, through `collections.edit`, and send `userCatalog.save` with it, the kind `collection` and no `entry`. A saved address SHALL clear the selection and open the collection viewer for it.
 
 #### Scenario: Collection from three tiles
 - **WHEN** the user selects three tiles, presses "New collection…", types "Favourite laureates" and confirms, and presses "Save" in the save confirmation

@@ -89,6 +89,7 @@ describe("readTileCollectionIndex", function describeReadTileCollectionIndex(): 
       );
 
       expect(Object.keys(collectionIndex).sort()).toEqual([
+        "content",
         "description",
         "issues",
         "source",

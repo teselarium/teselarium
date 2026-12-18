@@ -1,6 +1,16 @@
-import { isMap, isScalar, isSeq, parseDocument, YAMLMap } from "yaml";
+import { isMap, isScalar, isSeq, YAMLMap } from "yaml";
 import type { Document, Node as YamlNode, YAMLSeq } from "yaml";
-import { isYamlMapping, parseYaml, YamlParseError } from "../files/index.ts";
+import {
+  createQuotedNode,
+  insertKeyInOrder,
+  isYamlMapping,
+  parseYaml,
+  readYamlDocument,
+  removePath,
+  setQuotedText,
+  writeYamlDocument,
+  YamlParseError,
+} from "../files/index.ts";
 import type { YamlMapping } from "../files/index.ts";
 import { isDefaultModName } from "../mod/index.ts";
 import type { MosaicAliases } from "./mosaic_aliases.ts";
@@ -75,10 +85,8 @@ const EDIT_KEYS = [
 
 const SHOW_PATH = ["mosaic", "permissions", "show"];
 
-const NEW_DRAFT_TEXT = 'mosaic:\n  title: "Untitled mosaic"\n';
-
-/** Output options that keep a parsed mosaic file as it was written. */
-const TEXT_OPTIONS = { lineWidth: 0, flowCollectionPadding: false };
+/** The first text of a new mosaic draft. */
+export const NEW_MOSAIC_DRAFT = 'mosaic:\n  title: "Untitled mosaic"\n';
 
 function readTextEdit(
   edits: { [key: string]: unknown },
@@ -208,7 +216,8 @@ function readLoaderProblem(content: string): string | null {
 /** Parses a draft with the loader's YAML rules and the `yaml` document API. Raises `MosaicEditError`. */
 function readDraftDocument(content: string): Document {
   try {
-    parseYaml({ source: DRAFT_ADDRESS, content });
+    const document = readYamlDocument({ source: DRAFT_ADDRESS, content });
+    return document;
   } catch (error) {
     if (!(error instanceof YamlParseError)) {
       throw error;
@@ -217,13 +226,6 @@ function readDraftDocument(content: string): Document {
       cause: error,
     });
   }
-  const document = parseDocument(content);
-  if (document.errors.length > 0) {
-    throw new MosaicEditError(
-      `the draft cannot be read: ${document.errors[0].message}`,
-    );
-  }
-  return document;
 }
 
 function readMosaicNode(document: Document): YAMLMap {
@@ -236,86 +238,14 @@ function readMosaicNode(document: Document): YAMLMap {
   return mosaic;
 }
 
-/** Writes every string scalar of a new node in double quotes, as mosaic files are written. */
-function quoteStrings(node: unknown): void {
-  if (isScalar(node)) {
-    if (typeof node.value === "string") {
-      node.type = "QUOTE_DOUBLE";
-    }
-    return;
-  }
-  if (isMap(node)) {
-    for (const pair of node.items) {
-      quoteStrings(pair.value);
-    }
-    return;
-  }
-  if (isSeq(node)) {
-    for (const item of node.items) {
-      quoteStrings(item);
-    }
-  }
-}
-
-function createQuotedNode(
-  document: Document,
-  value: unknown,
-  flow: boolean,
-): YamlNode {
-  const node = document.createNode(value, { flow });
-  quoteStrings(node);
-  return node;
-}
-
-function readKeyRank(key: unknown): number {
-  const name = isScalar(key) ? key.value : key;
-  const rank = MOSAIC_KEY_ORDER.indexOf(String(name));
-  if (rank === -1) {
-    return MOSAIC_KEY_ORDER.length;
-  }
-  return rank;
-}
-
-/** Adds a key to the `mosaic` mapping before the first key that comes after it in the mosaic's order. */
+/** Adds a key to the `mosaic` mapping at its place in the mosaic's order. */
 function insertMosaicKey(
   document: Document,
   mosaic: YAMLMap,
   key: string,
   node: YamlNode,
 ): void {
-  const rank = readKeyRank(key);
-  const pair = document.createPair(key, node);
-  for (const [index, item] of mosaic.items.entries()) {
-    if (readKeyRank(item.key) > rank) {
-      mosaic.items.splice(index, 0, pair);
-      return;
-    }
-  }
-  mosaic.items.push(pair);
-}
-
-/** Sets a string key of the `mosaic` mapping, keeping the quoting of a value it replaces. */
-function setMosaicText(
-  document: Document,
-  mosaic: YAMLMap,
-  key: string,
-  value: string | null,
-): void {
-  if (value === null) {
-    mosaic.delete(key);
-    return;
-  }
-  const current = mosaic.get(key, true);
-  if (isScalar(current)) {
-    current.value = value;
-    return;
-  }
-  const node = createQuotedNode(document, value, false);
-  if (mosaic.has(key)) {
-    mosaic.set(key, node);
-    return;
-  }
-  insertMosaicKey(document, mosaic, key, node);
+  insertKeyInOrder(document, mosaic, key, node, MOSAIC_KEY_ORDER);
 }
 
 function haveSameNames(node: unknown, names: string[]): boolean {
@@ -385,7 +315,7 @@ function isSameShowLine(node: unknown, line: MosaicShowLine): boolean {
 }
 
 function removeShowLines(document: Document, mosaic: YAMLMap): void {
-  document.deleteIn(SHOW_PATH);
+  removePath(document, SHOW_PATH);
   const permissions = mosaic.get("permissions", true);
   if (isMap(permissions) && permissions.items.length === 0) {
     mosaic.delete("permissions");
@@ -433,7 +363,7 @@ function applyEditsToDocument(document: Document, edits: MosaicEdits): void {
   for (const key of textKeys) {
     const value = edits[key];
     if (value !== undefined) {
-      setMosaicText(document, mosaic, key, value);
+      setQuotedText(document, ["mosaic", key], value, MOSAIC_KEY_ORDER);
     }
   }
   if (edits.aliases !== undefined) {
@@ -456,7 +386,7 @@ export function applyMosaicEdits(content: string, edits: MosaicEdits): string {
   const checkedEdits = readMosaicEdits(edits);
   const document = readDraftDocument(content);
   applyEditsToDocument(document, checkedEdits);
-  const editedContent = document.toString(TEXT_OPTIONS);
+  const editedContent = writeYamlDocument(document);
   const problem = readLoaderProblem(editedContent);
   if (problem !== null && problem !== readLoaderProblem(content)) {
     throw new MosaicEditError(`the edits make the mosaic invalid: ${problem}`);
@@ -594,6 +524,6 @@ export function buildNewDraft(
   if (show.length > 0) {
     edits.show = show;
   }
-  const draft = applyMosaicEdits(NEW_DRAFT_TEXT, edits);
+  const draft = applyMosaicEdits(NEW_MOSAIC_DRAFT, edits);
   return draft;
 }

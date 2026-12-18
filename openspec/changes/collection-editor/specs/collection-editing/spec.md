@@ -25,14 +25,14 @@ Validating a collection draft SHALL report, without asking the user or requestin
 - **THEN** validating it reports one error at line 3
 
 ### Requirement: Fields of a collection draft
-Validating a collection draft SHALL also report the fields it holds as written: its title and description as text, and its tiles, each with its entry as written and the address it resolves to, in entry order. A value that is missing or has the wrong type SHALL be reported as none, and the fields of a draft that cannot be read SHALL be none at all.
+Validating a collection draft SHALL also report the fields it holds as written: its title and description as text, and its tiles, one per entry, in entry order, each with its entry as written, the address it resolves to, and its error, if any. A value that is missing or has the wrong type SHALL be reported as none, and the fields of a draft that cannot be read SHALL be none at all.
 
 #### Scenario: Fields after a YAML edit
 - **WHEN** the user removes a tile entry in the YAML tab and the draft is validated
 - **THEN** the validation reports the remaining tiles, and the form lists them
 
 ### Requirement: Collection form edits keep the YAML
-Applying the form's edits to a collection draft SHALL change only the keys they set (`title`, `description`, `tiles`), and SHALL keep the other keys, their order, the comments, the quoting of the untouched values, and each kept tile entry as written, comments included. Removing the description SHALL remove its key. A draft that does not parse SHALL be refused, with the parse error.
+Applying the form's edits to a collection draft SHALL change only the keys they set (`title`, `description`, `tiles`), and SHALL keep the other keys, their order, the comments, the quoting of the untouched values, and each kept tile entry as written, comments included. A tile entry is kept when the new tiles name its address, or its position for an entry that does not resolve. Removing the description SHALL remove its key. A draft that does not parse SHALL be refused, with the parse error.
 
 #### Scenario: Tile moved up
 - **WHEN** the draft has a comment above its third tile entry, and the user moves that tile up

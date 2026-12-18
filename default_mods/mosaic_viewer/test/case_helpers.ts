@@ -22,6 +22,8 @@ export const FIXTURE_REFERENCES = {
 export const FIXTURE_PATHS = {
   shownMosaic: "/default_mods/mosaic_viewer/fixtures/shown_mosaic.yaml",
   fixtureMod: "/default_mods/mosaic_viewer/fixtures/fixture_mod/mod_conf.yaml",
+  /** The fixture mod's folder, as a copy's draft names it. */
+  fixtureModFolder: "/default_mods/mosaic_viewer/fixtures/fixture_mod",
   fixtureCollection:
     "/default_mods/mosaic_viewer/fixtures/fixture_collection.yaml",
   missingCollection:

@@ -23,6 +23,13 @@ import {
   searchesBody,
   searchesMetadata,
 } from "./explorer_cases.ts";
+import {
+  keepsSelectionAcrossSearches,
+  makesCollectionFromThreeTiles,
+  offersStoredCollections,
+  saysNoStoredCollection,
+  selectsAllShown,
+} from "./selection_cases.ts";
 
 export default function registerExplorerTests(t: ModTestRegistration): void {
   t.test(
@@ -58,4 +65,9 @@ export default function registerExplorerTests(t: ModTestRegistration): void {
   t.test("imports with an answer", importsWhenAsked);
   t.test("keeps its own styles to layout", keepsOwnStylesToLayout);
   t.test("draws the table on the card background", drawsCardBackground);
+  t.test("Selection across searches", keepsSelectionAcrossSearches);
+  t.test("selects every shown tile from the header", selectsAllShown);
+  t.test("Collection from three tiles", makesCollectionFromThreeTiles);
+  t.test("offers the stored collections to add to", offersStoredCollections);
+  t.test("No stored collection", saysNoStoredCollection);
 }

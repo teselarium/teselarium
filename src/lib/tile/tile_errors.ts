@@ -33,3 +33,18 @@ export class TileValidationError extends Error {
     this.source = source;
   }
 }
+
+/**
+ * The form's edits cannot be applied to a collection draft. `reason` names
+ * the edit key that is wrong, or says why the draft or the result cannot be
+ * read.
+ */
+export class CollectionEditError extends Error {
+  readonly reason: string;
+
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`Cannot edit collection draft: ${reason}`, options);
+    this.name = "CollectionEditError";
+    this.reason = reason;
+  }
+}

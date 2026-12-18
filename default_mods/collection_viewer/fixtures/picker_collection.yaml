@@ -1,0 +1,8 @@
+# A fixture collection for the viewer's edit cases (test/edit_cases.ts): the catalog the picker of "Add tiles…" lists.
+collection:
+  title: "Picker collection"
+  tiles:
+    - path: "./tiles/2024__han_kang.md"
+    - path: "./tiles/kangchenjunga.md"
+    - path: "./tiles/kangaroo_island.md"
+    - path: "./tiles/2016__bob_dylan.md"

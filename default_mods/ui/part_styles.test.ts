@@ -5,14 +5,19 @@ import * as alerts from "./alerts.ts";
 import * as cardGrid from "./card_grid.ts";
 import * as cardSection from "./card_section.ts";
 import * as dataList from "./data_list.ts";
+import * as editTabs from "./edit_tabs.ts";
 import * as emptyState from "./empty_state.ts";
 import * as field from "./field.ts";
+import * as keptDraft from "./kept_draft.ts";
 import * as pageHeader from "./page_header.ts";
 import { addPartStyle, writeLayeredCss } from "./part_styles.ts";
 import type { PartStyle } from "./part_styles.ts";
 import * as permissionTable from "./permission_table.ts";
+import * as saveBar from "./save_bar.ts";
+import * as sourceTab from "./source_tab.ts";
 import * as stackingTable from "./stacking_table.ts";
 import * as tileFinder from "./tile_finder.ts";
+import * as tileTable from "./tile_table.ts";
 import * as visuallyHidden from "./visually_hidden.ts";
 import { clearDocument, readPartStylesText } from "./test_document.ts";
 
@@ -24,12 +29,17 @@ const PART_MODULES: Record<string, unknown>[] = [
   cardGrid,
   cardSection,
   dataList,
+  editTabs,
   emptyState,
   field,
+  keptDraft,
   pageHeader,
   permissionTable,
+  saveBar,
+  sourceTab,
   stackingTable,
   tileFinder,
+  tileTable,
   visuallyHidden,
 ];
 

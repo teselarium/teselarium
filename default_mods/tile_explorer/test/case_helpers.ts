@@ -95,7 +95,16 @@ function listTileRows(context: CaseContext): HTMLElement[] {
   return [...rows];
 }
 
-/** The cell of a row in the column at `index`: 0 Tile, 1 Collections, 2 Place, 3 Actions. */
+/** The index of each column of the tile table: the selection column comes first. */
+export const COLUMNS = {
+  selection: 0,
+  tile: 1,
+  collections: 2,
+  place: 3,
+  actions: 4,
+};
+
+/** The cell of a row in the column at `index`, one of `COLUMNS`. */
 export function readCell(row: HTMLElement, index: number): HTMLElement {
   const cell = row.children[index];
   if (!(cell instanceof HTMLElement)) {
@@ -108,7 +117,7 @@ export function readCell(row: HTMLElement, index: number): HTMLElement {
 export function listRowLabels(context: CaseContext): string[] {
   const labels: string[] = [];
   for (const row of listTileRows(context)) {
-    const tileCell = readCell(row, 0);
+    const tileCell = readCell(row, COLUMNS.tile);
     if (tileCell.querySelector('[role="alert"]') === null) {
       labels.push(tileCell.textContent);
     }
@@ -119,7 +128,7 @@ export function listRowLabels(context: CaseContext): string[] {
 /** The row of the read tile whose label is `label`. */
 export function findRow(context: CaseContext, label: string): HTMLElement {
   for (const row of listTileRows(context)) {
-    if (readCell(row, 0).textContent === label) {
+    if (readCell(row, COLUMNS.tile).textContent === label) {
       return row;
     }
   }
@@ -129,7 +138,7 @@ export function findRow(context: CaseContext, label: string): HTMLElement {
 /** The texts of a row's Place cell: its badge and its mark. */
 export function readPlaceTexts(row: HTMLElement): string[] {
   const texts: string[] = [];
-  for (const item of readCell(row, 2).children) {
+  for (const item of readCell(row, COLUMNS.place).children) {
     texts.push(item.textContent);
   }
   return texts;
@@ -197,7 +206,7 @@ export function findButtonByText(
 
 /** The "View" icon button of a row, in its Actions cell. */
 export function findViewButton(row: HTMLElement): HTMLButtonElement {
-  const button = readCell(row, 3).querySelector("button");
+  const button = readCell(row, COLUMNS.actions).querySelector("button");
   if (button === null) {
     throw new Error("The tile row has no View button.");
   }

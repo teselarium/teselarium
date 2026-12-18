@@ -1,4 +1,4 @@
-import { createElement, Play, Upload } from "lucide";
+import { ArrowDown, ArrowUp, createElement, Play, Upload } from "lucide";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildActionButton,
@@ -118,7 +118,7 @@ describe("buildActionButton", function describeBuildActionButton(): void {
 describe("buildIconButton", function describeBuildIconButton(): void {
   it("shows only the action's icon, named by its accessible name", function buildsIconButton(): void {
     const button = buildIconButton({
-      action: "View",
+      icon: "view",
       accessibleName: "View Kallocain",
       handleClick: ignoreClick,
     });
@@ -136,7 +136,7 @@ describe("buildIconButton", function describeBuildIconButton(): void {
 
   it("keeps its variant", function keepsVariant(): void {
     const button = buildIconButton({
-      action: "Edit",
+      icon: "edit",
       accessibleName: "Edit Kallocain",
       handleClick: ignoreClick,
       variant: "ghost",
@@ -148,7 +148,7 @@ describe("buildIconButton", function describeBuildIconButton(): void {
   it("calls its handler on click", function callsHandler(): void {
     const clicks: string[] = [];
     const button = buildIconButton({
-      action: "View",
+      icon: "view",
       accessibleName: "View Kallocain",
       handleClick: recordClick.bind(undefined, clicks),
     });
@@ -158,14 +158,28 @@ describe("buildIconButton", function describeBuildIconButton(): void {
     expect(clicks).toEqual(["click"]);
   });
 
-  it("refuses an action without an icon, naming it", function refusesUnknownAction(): void {
-    expect(function buildUnknown(): void {
-      buildIconButton({
-        action: "Share",
-        accessibleName: "Share Kallocain",
-        handleClick: ignoreClick,
-      });
-    }).toThrow('names the action "Share", which has no icon');
+  it("Move <label> up and Move <label> down", function buildsMoveButtons(): void {
+    const up = buildIconButton({
+      icon: "arrow-up",
+      accessibleName: "Move Kallocain up",
+      handleClick: ignoreClick,
+      variant: "outline",
+    });
+    const down = buildIconButton({
+      icon: "arrow-down",
+      accessibleName: "Move Kallocain down",
+      handleClick: ignoreClick,
+      variant: "outline",
+    });
+    const expectedUp = createElement(ArrowUp, { "aria-hidden": "true" });
+    const expectedDown = createElement(ArrowDown, { "aria-hidden": "true" });
+
+    expect(up.outerHTML).toBe(
+      `<button type="button" data-tes-size="icon" aria-label="Move Kallocain up" data-tes-variant="outline">${expectedUp.outerHTML}</button>`,
+    );
+    expect(down.outerHTML).toBe(
+      `<button type="button" data-tes-size="icon" aria-label="Move Kallocain down" data-tes-variant="outline">${expectedDown.outerHTML}</button>`,
+    );
   });
 });
 

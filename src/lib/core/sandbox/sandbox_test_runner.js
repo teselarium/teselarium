@@ -465,7 +465,7 @@ function checkAnswer(method, value) {
     throw new Error(`the answer to ${method} must be a boolean`);
   }
   if (ANSWER_KINDS[method] === "address" && !isAddressOrNull(value)) {
-    throw new Error(`the answer to ${method} must be a mosaic address or null`);
+    throw new Error(`the answer to ${method} must be an address or null`);
   }
   return value;
 }

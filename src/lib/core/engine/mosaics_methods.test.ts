@@ -714,3 +714,127 @@ describe("mosaics.edit", function describeMosaicsEdit(): void {
     expect(error.message).toBe('mosaics.edit: "edits" must be a mapping');
   });
 });
+
+describe("mosaics.draft", function describeMosaicsDraft(): void {
+  const STORED_MOSAIC_SOURCE = "teselarium-browser:///r1/maps/nobel_map.yaml";
+
+  function startDraft(
+    context: ModMethodContext,
+    params: object,
+  ): Promise<unknown> {
+    return callMosaicMethod("mosaics.draft", context, params);
+  }
+
+  async function readStoredMosaic(address: string): Promise<string | null> {
+    if (address !== STORED_MOSAIC_SOURCE) {
+      return null;
+    }
+    return `mosaic:\n  title: "Mine"\n  mod: "${BOOK_LIST_MOD_SOURCE}"\n`;
+  }
+
+  async function readNoStoredBlob(): Promise<null> {
+    return null;
+  }
+
+  it("Copy of a mosaic", async function startsCopy(): Promise<void> {
+    serveTestMosaic(MAP_MOSAIC_SOURCE, MAP_MOSAIC_LINES);
+    const { context } = buildSpiedContext([APP_ORIGIN]);
+
+    const start = (await startDraft(context, {
+      mode: "copy",
+      mosaic: MAP_MOSAIC_REFERENCE,
+    })) as { content: string; entry: unknown; copiedFrom: unknown };
+
+    expect(start.content).toContain(
+      `mod: "${FIXTURES_BASE_URL}mods/book_list"`,
+    );
+    expect(start.content).toContain(`collection: "${BOOKS_COLLECTION_SOURCE}"`);
+    expect(start.content).toContain("  show_covers: false");
+    expect(start.entry).toBeNull();
+    expect(start.copiedFrom).toBe(MAP_MOSAIC_SOURCE);
+  });
+
+  it("New mosaic draft", async function startsNew(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([]);
+
+    const start = await startDraft(context, { mode: "new" });
+
+    expect(start).toEqual({
+      content: 'mosaic:\n  title: "Untitled mosaic"\n',
+      entry: null,
+      copiedFrom: null,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("starts the edit of a stored mosaic from its text", async function startsEdit(): Promise<void> {
+    const { context } = buildSpiedContext(["*"]);
+    context.fetchOptions = {
+      ...context.fetchOptions,
+      browserFiles: { readText: readStoredMosaic, readBlob: readNoStoredBlob },
+    };
+
+    const start = await startDraft(context, {
+      mode: "edit",
+      mosaic: STORED_MOSAIC_SOURCE,
+    });
+
+    expect(start).toEqual({
+      content: await readStoredMosaic(STORED_MOSAIC_SOURCE),
+      entry: STORED_MOSAIC_SOURCE,
+      copiedFrom: null,
+    });
+  });
+
+  it("refuses edit for a mosaic not stored in this browser", async function refusesRemoteEdit(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext(["*"]);
+
+    const error = await catchMethodError(
+      startDraft.bind(undefined, context, {
+        mode: "edit",
+        mosaic: MAP_MOSAIC_REFERENCE,
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toMatch(
+      /^mosaics\.draft: only mosaics stored in this browser can be edited/,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a copy without the open permission", async function refusesWithoutGrant(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([]);
+
+    const error = await catchMethodError(
+      startDraft.bind(undefined, context, {
+        mode: "copy",
+        mosaic: FOREIGN_MOSAIC_SOURCE,
+      }),
+    );
+
+    expect(error.code).toBe(PERMISSION_DENIED);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a wrong mode, and a mosaic with mode new", async function refusesParams(): Promise<void> {
+    const { context } = buildSpiedContext(["*"]);
+
+    const modeError = await catchMethodError(
+      startDraft.bind(undefined, context, { mode: "open" }),
+    );
+    const newError = await catchMethodError(
+      startDraft.bind(undefined, context, {
+        mode: "new",
+        mosaic: MAP_MOSAIC_REFERENCE,
+      }),
+    );
+
+    expect(modeError.message).toBe(
+      'mosaics.draft: "mode" must be "edit", "copy" or "new"',
+    );
+    expect(newError.message).toBe(
+      'mosaics.draft: "mosaic" is not taken in mode "new"',
+    );
+  });
+});

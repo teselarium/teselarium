@@ -56,6 +56,7 @@ interface CatalogMosaic {
 
 interface CatalogAnswer {
   mosaics: CatalogMosaic[];
+  collections: CatalogMosaic[];
 }
 
 /** A mosaic file of the probe mod, on the app's origin, so it opens without asking. */
@@ -617,6 +618,138 @@ test.describe("User catalog dialogs on a phone", function describePhone(): void 
       .getByRole("button", { name: "Add" })
       .boundingBox();
     expect(addBox?.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE);
+  });
+});
+
+/** The number of loose tiles the laureates folder brings besides the one its collection lists. */
+const LOOSE_TILE_COUNT = 20;
+
+/** A folder with a collection listing `tiles/t1.md`, and that tile and twenty more, each with a long title. */
+function buildLaureatesFolder(): FolderFiles {
+  const folder: FolderFiles = {
+    "laureates/collection.yaml":
+      'collection:\n  title: "Laureates"\n  tiles:\n    - path: "./tiles/t1.md"\n',
+  };
+  for (let index = 1; index <= LOOSE_TILE_COUNT + 1; index += 1) {
+    folder[`laureates/tiles/t${index}.md`] =
+      `---\ntitle: "Laureate number ${index}, whose name is rather long for a phone"\n---\n`;
+  }
+  return folder;
+}
+
+/** The draft of the laureates collection that drops `t1.md` and lists the twenty others. */
+function writeTwentyAddedDraft(): string {
+  const lines = ["collection:", '  title: "Laureates"', "  tiles:"];
+  for (let index = 2; index <= LOOSE_TILE_COUNT + 1; index += 1) {
+    lines.push(`    - path: "./tiles/t${index}.md"`);
+  }
+  const text = `${lines.join("\n")}\n`;
+  return text;
+}
+
+/** Imports the laureates folder and answers the stored collection's address. */
+async function importLaureates(page: Page, frame: Frame): Promise<string> {
+  await importFolder(page, frame, buildLaureatesFolder());
+  const answer = await frame.evaluate(requestFromProbe, ["catalog.list", {}]);
+  const catalog = answer.result as CatalogAnswer;
+  for (const collection of catalog.collections) {
+    if (collection.listedBy === "user") {
+      return collection.source;
+    }
+  }
+  throw new Error("Expected the laureates collection in the user catalog");
+}
+
+async function askCollectionSave(
+  page: Page,
+  frame: Frame,
+  entry: string,
+): Promise<Locator> {
+  await ask(frame, "userCatalog.save", {
+    kind: "collection",
+    content: writeTwentyAddedDraft(),
+    entry,
+  });
+  const dialog = catalogDialog(page);
+  await expect(
+    dialog.getByRole("heading", { name: "Save collection" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("list", { name: "Changes" }).locator("[data-tile-change]"),
+  ).toHaveCount(LOOSE_TILE_COUNT + 1);
+  return dialog;
+}
+
+test.describe("Collection editing dialogs", function describeCollectionDialogs(): void {
+  test("Many tiles added on a phone", async function laysOutCollectionSave({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const frame = await openProbe(page);
+    const address = await importLaureates(page, frame);
+
+    const dialog = await askCollectionSave(page, frame, address);
+
+    const layout = await page.evaluate(
+      readListDialogLayout,
+      "[data-save-changes]",
+    );
+    expect(layout.dialogWidth).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+    expect(layout.scrollsSideways).toBe(false);
+    expect(layout.listScrolls).toBe(true);
+    expect(layout.smallestTarget).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE);
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeInViewport();
+    await expect(
+      dialog.getByRole("button", { name: "Cancel" }),
+    ).toBeInViewport();
+  });
+
+  test("Collection history on a phone", async function laysOutCollectionHistory({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const frame = await openProbe(page);
+    const address = await importLaureates(page, frame);
+    const dialog = await askCollectionSave(page, frame, address);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await readAnswer(frame)).toEqual({ result: address });
+
+    await ask(frame, "userCatalog.history", {
+      kind: "collection",
+      entry: address,
+    });
+
+    await expect(
+      dialog.getByRole("heading", { name: "History of Laureates" }),
+    ).toBeVisible();
+    const list = dialog.getByRole("list", { name: "Versions" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    const layout = await page.evaluate(
+      readListDialogLayout,
+      "[data-history-list]",
+    );
+    expect(layout.dialogWidth).toBeLessThanOrEqual(SMALL_PHONE_VIEWPORT.width);
+    expect(layout.scrollsSideways).toBe(false);
+    expect(layout.smallestTarget).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE);
+    await expect(
+      dialog.getByRole("button", { name: "Close" }),
+    ).toBeInViewport();
+  });
+
+  test("Badges in both schemes", async function checksTileBadges({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    const frame = await openProbe(page);
+    const address = await importLaureates(page, frame);
+    await askCollectionSave(page, frame, address);
+
+    const selector = "[data-tile-change] [data-slot=badge]";
+    const variants = { Added: "success", Removed: "outline" };
+    await expectDialogBadges(page, selector, variants);
+    await switchToDarkScheme(page);
+    await expectDialogBadges(page, selector, variants);
   });
 });
 

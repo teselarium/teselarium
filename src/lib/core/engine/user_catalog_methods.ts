@@ -22,8 +22,11 @@ import type { ModMethodContext, ModMethodTable } from "./mod_methods.ts";
 import { resolveRequestedMod } from "./mods_methods.ts";
 import { resolveRequestedMosaic } from "./mosaics_methods.ts";
 
-/** The kinds a method takes until `collection-editor`: saves and histories are of mosaics only. */
-const MOSAIC_ONLY: readonly UserCatalogKind[] = ["mosaic"];
+/** The kinds of entry the app saves from a draft, and shows the history of. */
+const DRAFT_KINDS: readonly ("mosaic" | "collection")[] = [
+  "mosaic",
+  "collection",
+];
 
 /** The params of a request that names an entry. */
 const ENTRY_PARAMS: readonly string[] = ["kind", "entry"];
@@ -65,11 +68,11 @@ function checkParamNames(
 }
 
 /** Reads the required `kind`: an entry kind that the method takes. Raises `INVALID_PARAMS`. */
-function readEntryKind(
+function readEntryKind<Kind extends UserCatalogKind>(
   params: YamlMapping,
-  takes: readonly UserCatalogKind[],
+  takes: readonly Kind[],
   method: string,
-): UserCatalogKind {
+): Kind {
   const kind = params.kind;
   if (!isEntryKind(kind)) {
     throwInvalidParams(
@@ -77,13 +80,13 @@ function readEntryKind(
       `"kind" must be one of ${describeKinds(USER_CATALOG_KINDS)}`,
     );
   }
-  if (!takes.includes(kind)) {
+  if (!takes.includes(kind as Kind)) {
     throwInvalidParams(
       method,
       `it takes the kind ${describeKinds(takes)}, not "${kind}"`,
     );
   }
-  return kind;
+  return kind as Kind;
 }
 
 /**
@@ -335,8 +338,8 @@ const SAVE_PARAMS: readonly string[] = [
 /**
  * `userCatalog.save { kind, content, entry?, copiedFrom? }`: the save
  * confirmation of a draft, for a stored entry or a new one. It takes the
- * kind `mosaic`. Answers the saved entry's address, or `null` when nothing
- * was saved.
+ * kinds `mosaic` and `collection`. Answers the saved entry's address, or
+ * `null` when nothing was saved.
  */
 async function saveEntry(
   context: ModMethodContext,
@@ -344,25 +347,26 @@ async function saveEntry(
 ): Promise<string | null> {
   const method = "userCatalog.save";
   checkParamNames(params, SAVE_PARAMS, method);
-  const kind = readEntryKind(params, MOSAIC_ONLY, method);
+  const kind = readEntryKind(params, DRAFT_KINDS, method);
   const content = readRequiredText(params, "content", method);
   const address = readSavedEntry(context, params, kind, method);
   const copiedFrom = readOptionalText(params, "copiedFrom", method);
   return askUserForAddress(context, method, {
     kind: "catalogSave",
+    entryKind: kind,
     content,
     address,
     copiedFrom,
   });
 }
 
-/** `userCatalog.history { kind, entry }`: the history dialog of a stored mosaic. Answers `true` once a version was restored. */
+/** `userCatalog.history { kind, entry }`: the history dialog of a stored mosaic or collection. Answers `true` once a version was restored. */
 async function showHistory(
   context: ModMethodContext,
   params: YamlMapping,
 ): Promise<boolean> {
   const method = "userCatalog.history";
-  const requested = readRequestedEntry(context, params, MOSAIC_ONLY, method);
+  const requested = readRequestedEntry(context, params, DRAFT_KINDS, method);
   checkStoredEntry(context, requested, method);
   return askCatalogAction(context, method, {
     kind: "catalogHistory",

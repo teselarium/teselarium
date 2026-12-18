@@ -30,9 +30,23 @@ export type {
   ParsedMarkdown,
 } from "./markdown_parser.ts";
 export {
+  createQuotedNode,
+  insertKeyInOrder,
+  readYamlDocument,
+  removePath,
+  setQuotedText,
+  writeYamlDocument,
+} from "./yaml_document.ts";
+export {
   describeYamlValue,
   isYamlMapping,
   listYamlStrings,
   parseYaml,
+  readYamlErrorLine,
 } from "./yaml_parser.ts";
-export type { ParsedYaml, YamlMapping, YamlValue } from "./yaml_parser.ts";
+export type {
+  ParsedYaml,
+  YamlErrorLine,
+  YamlMapping,
+  YamlValue,
+} from "./yaml_parser.ts";

@@ -125,19 +125,27 @@ describe("loadTile", function describeLoadTile(): void {
 describe("tile module entry point", function describeEntryPoint(): void {
   it("exports the public API", function exportsPublicApi(): void {
     expect(Object.keys(tileModule).sort()).toEqual([
+      "COLLECTION_DRAFT_ADDRESS",
+      "CollectionEditError",
       "CollectionFormatError",
       "MAX_PARALLEL_TILE_LOADS",
+      "NEW_COLLECTION_DRAFT",
       "TileTypeError",
       "TileValidationError",
+      "applyCollectionEdits",
       "buildTileValidator",
       "isRelativeTilePath",
       "loadTile",
       "loadTileBatch",
       "loadTileCollection",
+      "makeCollectionCopyDraft",
+      "readCollectionEdits",
       "readTileCollectionIndex",
       "resolveCollectionReference",
+      "validateCollectionDraft",
       "validateTile",
       "validateTileCollection",
+      "writeTileReference",
     ]);
   });
 });

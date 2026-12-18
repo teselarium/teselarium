@@ -58,11 +58,11 @@
 - **THEN** the result has no errors, and no file is requested
 
 ### Requirement: Collection validation result
-`collections.validate` SHALL answer `{ errors, warnings, draft }`: `errors` and `warnings` lists of `{ message, line }`, with `line` a 1-based number or `null`; and `draft`, `{ title, description, tiles }`, with `title` and `description` text or `null` and `tiles` a list of `{ entry, source }`, where `entry` is `{ path }` or `{ url }` as written and `source` the resolved address or `null`. `draft` SHALL be `null` when the text cannot be read.
+`collections.validate` SHALL answer `{ errors, warnings, draft }`: `errors` and `warnings` lists of `{ message, line }`, with `line` a 1-based number or `null`; and `draft`, `{ title, description, tiles }`, with `title` and `description` text or `null` and `tiles` a list of `{ entry, source, error }`, one per entry of the `tiles` list, in entry order, where `entry` is `{ path }` or `{ url }` as written, or `null` for an entry that has neither as its one string location, `source` the resolved address or `null`, and `error` the message of the entry's error, or `null`. `draft` SHALL be `null` when the text cannot be read.
 
 #### Scenario: Draft fields
 - **WHEN** a mod validates a draft titled "Laureates" that lists `path: "./a.md"`, saved at `teselarium-browser:///r1/laureates/collection.yaml`
-- **THEN** the result's `draft` has `title` `Laureates`, and one tile with `entry` `{ "path": "./a.md" }` and `source` `teselarium-browser:///r1/laureates/a.md`
+- **THEN** the result's `draft` has `title` `Laureates`, and one tile with `entry` `{ "path": "./a.md" }`, `source` `teselarium-browser:///r1/laureates/a.md` and `error` `null`
 
 ### Requirement: Edit a collection draft
 `collections.edit` with `{ content, collection?, edits }` SHALL apply `edits` to `content` as `collection-editing`'s "Collection form edits keep the YAML" and "Tile references written by the editor" say, with `collection` the address it will be saved at, and answer `{ content }`, the new text. It SHALL need no permission and request no file. A draft that does not parse SHALL fail with `-32602` and the parse error.
@@ -72,8 +72,46 @@
 - **THEN** the result's `content` lists B's entry, then A's, then C's, each as written
 
 ### Requirement: Collection draft edits
-`edits` SHALL be a mapping whose optional keys are `title` (a string), `description` (a string, or `null` to remove it) and `tiles` (the full list of tile addresses, in the new order). Any other key or value SHALL fail with `-32602`, naming `collections.edit` and the key.
+`edits` SHALL be a mapping whose optional keys are `title` (a string), `description` (a string, or `null` to remove it) and `tiles` (the full list of the collection's tiles, in the new order). Any other key or value SHALL fail with `-32602`, naming `collections.edit` and the key.
 
 #### Scenario: Unknown edit
 - **WHEN** a mod sends `collections.edit` with `{ "edits": { "colour": "red" } }`
 - **THEN** the response has an error with code `-32602` whose message names `collections.edit` and `edits.colour`
+
+### Requirement: Tiles of a collection edit
+Each item of `edits.tiles` SHALL be a tile address, or `{ entry }`, the 1-based position of an entry of `content`'s `tiles` list that does not resolve. An entry named by its position SHALL be kept as written, and an entry that does not resolve and is not named SHALL be removed.
+
+#### Scenario: Entry that does not resolve kept in place
+- **WHEN** a mod sends `collections.edit` for a new draft listing A, then `path: "./b.md"`, then C, with `{ "edits": { "tiles": [C, { "entry": 2 }, A] } }`
+- **THEN** the result's `content` lists C's entry, then `path: "./b.md"` as written, then A's entry
+
+### Requirement: Start a collection draft
+`collections.draft` with `{ mode, collection? }` SHALL answer `{ content, entry, copiedFrom }`: the first text of a collection draft, and the `entry` and `copiedFrom` its `userCatalog.save` takes, each an address or `null`. It SHALL request no tile, and SHALL read a collection file only with the `open` grant `collections.inspect` needs. A missing or wrong param SHALL fail with `-32602`, naming `collections.draft` and the param.
+
+#### Scenario: New collection draft
+- **WHEN** a mod sends `collections.draft` with `{ "mode": "new" }`
+- **THEN** the result's `content` is a collection titled "Untitled collection" with an empty `tiles` list, and its `entry` and `copiedFrom` are `null`
+
+### Requirement: Collection draft modes
+In `collections.draft`, `mode` `edit` SHALL answer the text of the stored collection `collection` as read, with `entry` its address. `copy` SHALL answer the text of a copy of `collection` (see `collection-editing`, "Collection copies have absolute references"), with `copiedFrom` its address. `new` SHALL take no `collection`. `edit` for a collection not stored in this browser SHALL fail with `-32602`, saying that only stored collections can be edited.
+
+#### Scenario: Copy of a collection
+- **WHEN** a mod with `open` granted for the app's origin sends `collections.draft` with `{ "mode": "copy", "collection": "./fixtures/tiles/books_collection.yaml" }`
+- **THEN** the result's `content` lists each tile as an absolute `url`, its `entry` is `null` and its `copiedFrom` is `https://example.org/fixtures/tiles/books_collection.yaml`
+- **AND** no tile file is requested
+
+#### Scenario: Edit of a remote collection
+- **WHEN** a mod sends `collections.draft` with `{ "mode": "edit", "collection": "./fixtures/tiles/books_collection.yaml" }`
+- **THEN** the response has an error with code `-32602` whose message names `collections.draft` and says that only collections stored in this browser can be edited
+
+### Requirement: Start a mosaic draft
+`mosaics.draft` with `{ mode, mosaic? }` SHALL answer `{ content, entry, copiedFrom }` as `collections.draft` does, for mosaics: `edit` the text of the stored mosaic `mosaic`, with `entry` its address; `copy` the text of a copy of `mosaic` (see `mosaic-editing`, "Copies have absolute references"), with `copiedFrom` its address; and `new` a mosaic titled "Untitled mosaic", without `mosaic`. It SHALL read a mosaic file only with the `open` grant `mosaics.inspect` needs, and open nothing. A missing or wrong param, or `edit` for a mosaic not stored in this browser, SHALL fail with `-32602`, naming `mosaics.draft` and the param.
+
+#### Scenario: Copy of a mosaic
+- **WHEN** a mod with `open` granted for the app's origin sends `mosaics.draft` with `{ "mode": "copy", "mosaic": <a fixture mosaic with a relative mod> }`
+- **THEN** the result's `content` names the mod by its absolute address, its `entry` is `null` and its `copiedFrom` is the fixture mosaic's source
+
+#### Scenario: New mosaic draft
+- **WHEN** a mod sends `mosaics.draft` with `{ "mode": "new" }`
+- **THEN** the result's `content` is a mosaic titled "Untitled mosaic", and its `entry` and `copiedFrom` are `null`
+

@@ -29,15 +29,15 @@ Implemented in `src/lib/user_catalog/`. Other modules import only from the publi
 
 ### Versions
 
-Each stored mosaic keeps the texts it had, as the [browser database](../core/storage/README.md#versions-and-their-pruning)'s versions: `{ address, savedAt, kind, text }`, where `kind` is `"imported"` (its import, or a "Keep both"), `"updated"` (an update from a file, or "Take the file"), `"saved"` (a save in the app) or `"restored"` (a version restored from the history). Every plan of this module that changes a stored file's text puts one version with the new text, at the write's time, so the newest version is always the current text and a replaced text is still the version before it.
+Each stored mosaic, collection and tile keeps the texts it had, as the [browser database](../core/storage/README.md#versions-and-their-pruning)'s versions: `{ address, savedAt, kind, text }`, where `kind` is `"imported"` (its import, or a "Keep both"), `"updated"` (an update from a file, or "Take the file"), `"saved"` (a save in the app) or `"restored"` (a version restored from the history). Every plan of this module that changes a stored file's text puts one version with the new text, at the write's time, so the newest version is always the current text and a replaced text is still the version before it.
 
-- `pruneVersions(versions, syncedAt)`: the keys of the versions to delete so that a mosaic keeps its 20 newest versions (`MAX_KEPT_VERSIONS`) and, always, the one at `syncedAt`. A mosaic imported and then saved 21 times keeps 21 versions: the 20 newest saves and the imported one. Each plan prunes the versions it adds to, in the same change.
+- `pruneVersions(versions, syncedAt)`: the keys of the versions to delete so that an entry keeps its 20 newest versions (`MAX_KEPT_VERSIONS`) and, always, the one at `syncedAt`. A mosaic imported and then saved 21 times keeps 21 versions: the 20 newest saves and the imported one. Each plan prunes the versions it adds to, in the same change.
 - `readSyncedText(versions, syncedAt)`: the text of the synced version, or `null` when there is none.
 - `buildVersion(address, savedAt, kind, text)`: the version a write puts.
 
 ### Sync state
 
-A stored entry is *changed since export* when its text differs from the text it was last imported, updated from a file or exported with: the text of its `syncedAt` version. A mosaic saved in the app and never exported has no such text, so it is changed since export. `isChangedSinceExport(text, syncedText)` says which, and each plan stores the answer in the provenance as it writes:
+A stored entry is *changed since export* when its text differs from the text it was last imported, updated from a file or exported with: the text of its `syncedAt` version. An entry saved in the app and never exported has no such text, so it is changed since export. `isChangedSinceExport(text, syncedText)` says which, and each plan stores the answer in the provenance as it writes:
 
 - an import, an update from a file, "Take the file" and "Keep both" sync the entry with their new version, so it is not changed;
 - a save or a restore keeps `syncedAt`, and compares the saved text with the synced text, so saving the synced text again makes the entry unchanged;
@@ -155,10 +155,10 @@ The images, videos and audio files a tile refers to (the media kinds of the [fil
 
 ### Saves and restores
 
-`planSave(request)` plans the save confirmation's write (see the [main module](../../main/README.md#the-user-catalog)) from a `SaveRequest`: the `draft`'s text, its `title`, the stored `entry` it replaces or `null` for a new mosaic, the `copiedFrom` address of a copy, the entry's `versions`, `now`, the version's `kind` (`"saved"`, or `"restored"` for a version restored from the history) and an optional `createRoot`. It answers a `SavePlan`, `{ address, changes }`:
+`planSave(request)` plans the save confirmation's write of a mosaic or a collection (see the [main module](../../main/README.md#the-user-catalog)) from a `SaveRequest`, in `src/lib/user_catalog/entry_saves.ts`: the `entryKind` (`SavedEntryKind`, `"mosaic"` or `"collection"`), the `draft`'s text, its `title`, the stored `entry` it replaces or `null` for a new entry, the `copiedFrom` address of a copy, the entry's `versions`, `now`, the version's `kind` (`"saved"`, or `"restored"` for a version restored from the history) and an optional `createRoot`. It answers a `SavePlan`, `{ address, changes }`:
 
-- a stored mosaic's file is replaced at the same address, `updatedAt` is `now`, and `changedSinceExport` compares the draft with the synced text;
-- a new mosaic becomes a stored entry of its own root, as a single file named after its title by `buildSaveFileName(title)`: lower case, accents dropped, each run of other characters an underscore, then `.yaml`, so "Laureates, my way" gives `laureates_my_way.yaml`, and `mosaic.yaml` when no letter or digit is left. Its provenance has no folder, that path, `addedAt` `now`, `changedSinceExport` `true` and `copiedFrom`, and its `syncedAt` is `null`;
+- a stored entry's file is replaced at the same address, `updatedAt` is `now`, and `changedSinceExport` compares the draft with the synced text. A collection's save writes its file only: the tiles it lists do not change;
+- a new entry becomes a stored entry of `entryKind`, of its own root, as a single file named after its title by `buildSaveFileName(title, entryKind)`: lower case, accents dropped, each run of other characters an underscore, then `.yaml`, so "Laureates, my way" gives `laureates_my_way.yaml`, and `mosaic.yaml` or `collection.yaml` when no letter or digit is left. Its provenance has no folder, that path, `addedAt` `now`, `changedSinceExport` `true` and `copiedFrom`, and its `syncedAt` is `null`;
 - in both cases, one version of the draft's kind, and the history pruned.
 
 ### Removal and membership

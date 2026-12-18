@@ -1,7 +1,11 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
   Catalog as DeclaredCatalog,
+  CollectionDraftEdits as DeclaredCollectionDraftEdits,
+  CollectionDraftValidation as DeclaredCollectionDraftValidation,
   CollectionInspection as DeclaredCollectionInspection,
+  DraftMode as DeclaredDraftMode,
+  DraftStart as DeclaredDraftStart,
   ModCheckReport as DeclaredModCheckReport,
   ModContext as DeclaredModContext,
   ModInspection as DeclaredModInspection,
@@ -17,7 +21,12 @@ import type {
 import type { UserCatalogKind } from "../../user_catalog/index.ts";
 import type { MosaicEdits } from "../../mosaic/index.ts";
 import type { DraftValidation } from "./mosaic_draft.ts";
-import type { TileCollectionIndex } from "../../tile/index.ts";
+import type {
+  CollectionDraftValidation,
+  CollectionEdits,
+  TileCollectionIndex,
+} from "../../tile/index.ts";
+import type { DraftMode, DraftStart } from "./entry_drafts.ts";
 import type { Catalog } from "./catalog.ts";
 import type { ModCheckReport } from "./mod_check_report.ts";
 import type { ModInspection } from "./mod_inspection.ts";
@@ -58,6 +67,13 @@ describe("default_mods/mod_api.d.ts", function describeModApiTypes(): void {
 
   it("declares a collection inspection the engine's index fits", function checksCollectionInspection(): void {
     expectTypeOf<TileCollectionIndex>().toExtend<DeclaredCollectionInspection>();
+  });
+
+  it("declares the drafts' start, validation and edits as the engine has them", function checksCollectionDrafts(): void {
+    expectTypeOf<DraftStart>().toEqualTypeOf<DeclaredDraftStart>();
+    expectTypeOf<DraftMode>().toEqualTypeOf<DeclaredDraftMode>();
+    expectTypeOf<CollectionDraftValidation>().toExtend<DeclaredCollectionDraftValidation>();
+    expectTypeOf<DeclaredCollectionDraftEdits>().toExtend<CollectionEdits>();
   });
 
   it("declares a tile inspection the engine's fits, and the engine's fits it", function checksTileInspection(): void {

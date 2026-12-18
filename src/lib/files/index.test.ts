@@ -10,9 +10,11 @@ describe("files module", function describeFilesModule(): void {
       "MarkdownParseError",
       "YamlParseError",
       "buildBrowserFileAddress",
+      "createQuotedNode",
       "describeYamlValue",
       "fetchFile",
       "indexLocalFiles",
+      "insertKeyInOrder",
       "isBrowserFileAddress",
       "isYamlMapping",
       "listYamlStrings",
@@ -21,8 +23,13 @@ describe("files module", function describeFilesModule(): void {
       "readDocumentBaseUrl",
       "readMediaType",
       "readModAssetType",
+      "readYamlDocument",
+      "readYamlErrorLine",
+      "removePath",
       "resolveFileReference",
       "resolveLocation",
+      "setQuotedText",
+      "writeYamlDocument",
     ]);
   });
 });

@@ -3,7 +3,10 @@ import type { BrowserFileReader, LocalFiles } from "../../lib/files/index.ts";
 import type { StoredMedia } from "../../lib/core/storage/index.ts";
 import { loadModFile } from "../../lib/mod/index.ts";
 import type { ModFile, ModLoadOptions } from "../../lib/mod/index.ts";
-import { validateMosaicDraft } from "../../lib/core/engine/index.ts";
+import {
+  readTileLabel,
+  validateMosaicDraft,
+} from "../../lib/core/engine/index.ts";
 import type {
   DraftLoadCache,
   DraftValidation,
@@ -16,7 +19,11 @@ import {
   resolveMosaicReference,
 } from "../../lib/mosaic/index.ts";
 import type { LoadedMosaic } from "../../lib/mosaic/index.ts";
-import { loadTile, readTileCollectionIndex } from "../../lib/tile/index.ts";
+import {
+  loadTile,
+  loadTileBatch,
+  readTileCollectionIndex,
+} from "../../lib/tile/index.ts";
 import type { Tile, TileCollectionIndex } from "../../lib/tile/index.ts";
 import {
   isTileFileName,
@@ -414,4 +421,26 @@ export async function loadEntryTitle(
   const tile = await loadTile(entry.address, options);
   const title = tile.metadata.title;
   return typeof title === "string" && title !== "" ? title : null;
+}
+
+/**
+ * The label of each tile at `addresses`, by address, as the mods see it
+ * (see `readTileLabel`), read through the stage's fetch options and the
+ * stored files, 6 at a time. A tile that cannot be read goes by its file
+ * name.
+ */
+export async function readUserTileLabels(
+  store: UserCatalogStore,
+  addresses: readonly string[],
+): Promise<Map<string, string>> {
+  const results = await loadTileBatch(addresses, readMosaicOptions(store));
+  const labels = new Map<string, string>();
+  for (const [index, result] of results.entries()) {
+    const tile =
+      result.kind === "tile"
+        ? result.tile
+        : { source: addresses[index], metadata: {} };
+    labels.set(addresses[index], readTileLabel(tile));
+  }
+  return labels;
 }

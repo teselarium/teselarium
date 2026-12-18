@@ -253,7 +253,7 @@ export default async function mount(engine, context) {
 
 ## Inspecting collections
 
-A mod can read what a tile collection holds without being opened with it: `collections.inspect` reads the collection file alone and answers its `source`, `title`, `description`, `tiles` (the address of each tile it lists) and `issues` (its entry issues), with no tile requested (see [Inspecting collections](modules/lib/core/engine/README.md#inspecting-collections) in the engine's README). It needs an `open` permission for the collection's site, or for `"*"`, as inspecting a mod does:
+A mod can read what a tile collection holds without being opened with it: `collections.inspect` reads the collection file alone and answers its `source`, `title`, `description`, `tiles` (the address of each tile it lists), `issues` (its entry issues) and `content` (the file's text, since mod API `0.4.4`), with no tile requested (see [Inspecting collections](modules/lib/core/engine/README.md#inspecting-collections) in the engine's README). It needs an `open` permission for the collection's site, or for `"*"`, as inspecting a mod does:
 
 ```yaml
   permissions:
@@ -323,6 +323,28 @@ export default function mount(engine, context) {
   heading.textContent = context.mosaic?.title ?? context.mod.title;
   document.body.append(heading);
 }
+```
+
+## Editing a draft
+
+A mod edits a collection or a mosaic as the default viewers do: it keeps a draft, the file's text, sends it to the app to be read and changed, and asks the app to save it. The app reads and writes the YAML, keeping its comments, and shows the save confirmation, so a mod never writes the user catalog itself (see [Starting a draft](modules/lib/core/engine/README.md#starting-a-draft) and [Collection drafts](modules/lib/core/engine/README.md#collection-drafts) in the engine's README). Added in mod API `0.4.4`.
+
+- `collections.draft` and `mosaics.draft` start the draft, with `mode` `"edit"` for a stored entry, `"copy"` for a copy of any entry, its references made absolute, or `"new"`. They answer `{ content, entry, copiedFrom }`. Reading an entry needs the `open` permission `<kind>.inspect` needs, and `"edit"` of an entry not stored in this browser answers `-32602`.
+- `collections.validate` answers the draft's `errors`, `warnings` and `draft` fields: its `title`, `description` and `tiles`, each tile with its `entry` as written, its `source` and its `error`. It requests no tile. `mosaics.validate` is its mosaic counterpart.
+- `collections.edit` applies `edits`: `title`, `description`, and `tiles`, the full list in the new order, each a tile's address or `{ entry }`, the position of an entry that does not resolve. Kept entries stay as written, and a new tile is written as a relative `path` when it is stored beside the collection, and as a `url` otherwise.
+- `userCatalog.save` with `{ kind, content, entry, copiedFrom }` shows the save confirmation, and answers the saved address, or `null`.
+
+```js
+const draft = await engine.request("collections.draft", { mode: "new" });
+const { content } = await engine.request("collections.edit", {
+  content: draft.content,
+  edits: { title: "Favourite laureates", tiles: selectedAddresses },
+});
+const saved = await engine.request("userCatalog.save", {
+  kind: "collection",
+  content,
+});
+// saved is the new collection's teselarium-browser: address, or null
 ```
 
 ## Opening a tile
@@ -606,7 +628,7 @@ Each case runs in a fresh hidden frame, with the content policy and permissions 
 
 ### Scripted answers
 
-A check shows no dialog. `answer(method, value)` queues the answer to the next request for `method`: `links.open`, `files.save`, `ui.confirm`, `players.open`, `userCatalog.import`, `userCatalog.update`, `userCatalog.add`, `userCatalog.export`, `userCatalog.remove`, `userCatalog.history` or `userCatalog.exportFolder` with a boolean (the `userCatalog.*` requests since mod API `0.1.18`, `userCatalog.history` and `userCatalog.exportFolder` since `0.1.19`), `userCatalog.save` with a mosaic address or `null` (since mod API `0.1.19`), `mods.open` or `mosaics.open` with `null` (`mosaics.open` since mod API `0.1.14`), or `catalog.list` with a catalog (since mod API `0.1.15`, see below). The request resolves with it, a `mods.open` or `mosaics.open` answered this way opens nothing, a `players.open` answered this way requests nothing from the player's site, and a `userCatalog.*` request answered this way shows no dialog and leaves the user catalog unchanged. Requests without a queued answer get what the mount check gives: `false` for `links.open`, `files.save`, `ui.confirm`, `players.open` and the `userCatalog.*` requests, `null` for `userCatalog.save`, and `-32002` for `mods.open`, `mosaics.open`, `mods.check` and `mosaics.check`. In a case, none of them is a finding. A wrong method or value throws at once, for example `the answer to ui.confirm must be a boolean` or `the answer to userCatalog.save must be a mosaic address or null`. A `userCatalog.save` answered with an address saves nothing, and the case's `requests` holds it with its `content`, so a case checks the draft a mod would save. The app still checks each request's params, so a `links.open` with a bad address fails as it would in the app, and leaves its answer queued.
+A check shows no dialog. `answer(method, value)` queues the answer to the next request for `method`: `links.open`, `files.save`, `ui.confirm`, `players.open`, `userCatalog.import`, `userCatalog.update`, `userCatalog.add`, `userCatalog.export`, `userCatalog.remove`, `userCatalog.history` or `userCatalog.exportFolder` with a boolean (the `userCatalog.*` requests since mod API `0.1.18`, `userCatalog.history` and `userCatalog.exportFolder` since `0.1.19`), `userCatalog.save` with a mosaic or collection address, or `null` (since mod API `0.1.19`; collections since `0.4.4`), `mods.open` or `mosaics.open` with `null` (`mosaics.open` since mod API `0.1.14`), or `catalog.list` with a catalog (since mod API `0.1.15`, see below). The request resolves with it, a `mods.open` or `mosaics.open` answered this way opens nothing, a `players.open` answered this way requests nothing from the player's site, and a `userCatalog.*` request answered this way shows no dialog and leaves the user catalog unchanged. Requests without a queued answer get what the mount check gives: `false` for `links.open`, `files.save`, `ui.confirm`, `players.open` and the `userCatalog.*` requests, `null` for `userCatalog.save`, and `-32002` for `mods.open`, `mosaics.open`, `mods.check` and `mosaics.check`. In a case, none of them is a finding. A wrong method or value throws at once, for example `the answer to ui.confirm must be a boolean` or `the answer to userCatalog.save must be an address or null`. A `userCatalog.save` answered with an address saves nothing, and the case's `requests` holds it with its `content`, so a case checks the draft a mod would save. The app still checks each request's params, so a `links.open` with a bad address fails as it would in the app, and leaves its answer queued.
 
 ```js
 function hasNoBooks(context) {

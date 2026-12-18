@@ -94,7 +94,7 @@ export async function showsStoredCollection(
     .toBe(STORED_PROVENANCE.addedAt);
   context.expect(findButton(context, "Update from file…")).toBeTruthy();
   context.expect(findButton(context, "Export")).toBeTruthy();
-  context.expect(findButton(context, "History…")).toBe(null);
+  context.expect(findButton(context, "History…")).toBeTruthy();
   context
     .expect(findButton(context, "Remove")?.getAttribute("data-tes-variant"))
     .toBe("destructive");

@@ -7,6 +7,7 @@ export {
   DRAFT_ADDRESS,
   listRelativeReferences,
   makeCopyDraft,
+  NEW_MOSAIC_DRAFT,
   readDraftFields,
   readMosaicEdits,
 } from "./mosaic_document.ts";

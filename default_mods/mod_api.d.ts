@@ -184,6 +184,83 @@ export interface CollectionInspection {
   tiles: string[];
   /** The entry issues, found before any tile request. */
   issues: ModTileIssue[];
+  /** The collection file's text, as read, comments included. Since mod API `0.4.4`. */
+  content: string;
+}
+
+/**
+ * How a draft starts: from a stored entry (`edit`), as a copy of an entry
+ * with its references made absolute (`copy`), or from the kind's first text
+ * (`new`). Since mod API `0.4.4`.
+ */
+export type DraftMode = "edit" | "copy" | "new";
+
+/** What `collections.draft` and `mosaics.draft` answer: the draft's first text, and the `entry` and `copiedFrom` its `userCatalog.save` takes. */
+export interface DraftStart {
+  content: string;
+  /** The stored entry the draft saves over, or `null`. */
+  entry: string | null;
+  /** The address the draft is a copy of, or `null`. */
+  copiedFrom: string | null;
+}
+
+/** An error or a warning of a collection draft, at its 1-based line, or `null`. */
+export interface CollectionDraftProblem {
+  message: string;
+  line: number | null;
+}
+
+/** A tile entry's location as written. */
+export type CollectionDraftEntry = { path: string } | { url: string };
+
+/** A tile entry of a collection draft, in entry order. */
+export interface CollectionDraftTile {
+  /** `null` for an entry without exactly one string `path` or `url`. */
+  entry: CollectionDraftEntry | null;
+  /** The resolved address, or `null` for an entry that does not resolve. */
+  source: string | null;
+  /** The message of the entry's error, or `null`. */
+  error: string | null;
+}
+
+/** The fields a collection draft holds as written. A text is `null` when it is missing or not a string. */
+export interface CollectionDraftFields {
+  title: string | null;
+  description: string | null;
+  tiles: CollectionDraftTile[];
+}
+
+/** What `collections.validate` answers. Since mod API `0.4.4`. */
+export interface CollectionDraftValidation {
+  errors: CollectionDraftProblem[];
+  warnings: CollectionDraftProblem[];
+  /** `null` when the text cannot be read. */
+  draft: CollectionDraftFields | null;
+}
+
+/** The params of `collections.validate`: a draft's text, and the address it will be saved at, absent for a new collection. */
+export interface CollectionValidateParams {
+  content: string;
+  collection?: string;
+}
+
+/**
+ * The form's edits of a collection draft. `description: null` removes it.
+ * `tiles` is the full list, in the new order: a tile's address, or
+ * `{ entry }`, the 1-based position of an entry that does not resolve, kept
+ * as written.
+ */
+export interface CollectionDraftEdits {
+  title?: string;
+  description?: string | null;
+  tiles?: (string | { entry: number })[];
+}
+
+/** The params of `collections.edit`. */
+export interface CollectionEditParams {
+  content: string;
+  collection?: string;
+  edits: CollectionDraftEdits;
 }
 
 /**
@@ -438,11 +515,29 @@ export interface ModApiMethods {
     params: { collection: string };
     result: CollectionInspection;
   };
+  /** `collection` for `edit` and `copy`, none for `new`. */
+  "collections.draft": {
+    params: { mode: DraftMode; collection?: string };
+    result: DraftStart;
+  };
+  "collections.validate": {
+    params: CollectionValidateParams;
+    result: CollectionDraftValidation;
+  };
+  "collections.edit": {
+    params: CollectionEditParams;
+    result: { content: string };
+  };
   /** 1 to 50 tile locations. */
   "tiles.inspect": { params: { tiles: string[] }; result: TileInspection };
   "mosaics.inspect": { params: { mosaic: string }; result: MosaicInspection };
   "mosaics.open": { params: MosaicOpenParams; result: null };
   "mosaics.check": { params: { mosaic: string }; result: ModCheckReport };
+  /** `mosaic` for `edit` and `copy`, none for `new`. */
+  "mosaics.draft": {
+    params: { mode: DraftMode; mosaic?: string };
+    result: DraftStart;
+  };
   "mosaics.validate": {
     params: MosaicValidateParams;
     result: MosaicDraftValidation;
@@ -459,7 +554,7 @@ export interface ModApiMethods {
   "userCatalog.remove": { params: UserCatalogEntryParams; result: boolean };
   "userCatalog.save": {
     params: {
-      kind: "mosaic";
+      kind: "mosaic" | "collection";
       content: string;
       entry?: string;
       copiedFrom?: string;
@@ -467,7 +562,7 @@ export interface ModApiMethods {
     result: string | null;
   };
   "userCatalog.history": {
-    params: UserCatalogEntryParams<"mosaic">;
+    params: UserCatalogEntryParams<"mosaic" | "collection">;
     result: boolean;
   };
   "userCatalog.exportFolder": { params: { folder: string }; result: boolean };

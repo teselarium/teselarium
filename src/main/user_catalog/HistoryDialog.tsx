@@ -8,15 +8,17 @@ import type {
 } from "../../lib/core/storage/index.ts";
 import type { ActionMod } from "../../lib/core/stage/index.ts";
 import { findStoredEntry } from "../../lib/user_catalog/index.ts";
+import type { UserCatalogEntry } from "../../lib/user_catalog/index.ts";
 import { CatalogDialogFrame } from "./CatalogDialogFrame.tsx";
 import {
   cancelTicket,
   createReadTicket,
   keepIfCurrent,
 } from "./read_tickets.ts";
+import { SaveCollectionDialog } from "./SaveCollectionDialog.tsx";
 import { SaveMosaicDialog } from "./SaveMosaicDialog.tsx";
 import { GONE_ENTRY_MESSAGE } from "./UpdateDialog.tsx";
-import { loadUserMosaic } from "./user_catalog_reads.ts";
+import { loadEntryTitle } from "./user_catalog_reads.ts";
 import {
   readUserCatalogVersions,
   waitForUserCatalogStart,
@@ -45,23 +47,29 @@ interface HistoryDialogProps {
 type HistoryState =
   | { kind: "reading" }
   | { kind: "gone" }
-  | { kind: "ready"; title: string; versions: StoredVersion[] };
+  | {
+      kind: "ready";
+      /** What the entry is, so a restore shows that kind's save confirmation. */
+      entryKind: UserCatalogEntry["kind"];
+      title: string;
+      versions: StoredVersion[];
+    };
 
-/** The name a mosaic goes by when its text cannot be read: its file name. */
+/** The name an entry goes by when its text cannot be read: its file name. */
 function readFileName(address: string): string {
   const segments = new URL(address).pathname.split("/");
   return decodeURIComponent(segments[segments.length - 1]);
 }
 
-async function readMosaicTitle(
+async function readEntryTitle(
   store: UserCatalogStore,
-  address: string,
+  entry: UserCatalogEntry,
 ): Promise<string> {
   try {
-    const mosaic = await loadUserMosaic(store, address);
-    return mosaic.title;
+    const title = await loadEntryTitle(store, entry);
+    return title ?? readFileName(entry.address);
   } catch {
-    return readFileName(address);
+    return readFileName(entry.address);
   }
 }
 
@@ -70,13 +78,15 @@ async function readHistoryState(
   address: string,
 ): Promise<HistoryState> {
   await waitForUserCatalogStart(store);
-  if (findStoredEntry(store.snapshot.entries, address) === null) {
+  const entry = findStoredEntry(store.snapshot.entries, address);
+  if (entry === null) {
     const gone: HistoryState = { kind: "gone" };
     return gone;
   }
   const ready: HistoryState = {
     kind: "ready",
-    title: await readMosaicTitle(store, address),
+    entryKind: entry.kind,
+    title: await readEntryTitle(store, entry),
     versions: await readUserCatalogVersions(store, address),
   };
   return ready;
@@ -122,9 +132,9 @@ function renderVersion(
 }
 
 /**
- * `userCatalog.history`: "History of <title>", the stored mosaic's versions
- * newest first, each with its time and kind, and "Restore" for all but the
- * current one. Restoring opens the save confirmation for that version's text,
+ * `userCatalog.history`: "History of <title>", the stored mosaic's or
+ * collection's versions newest first, each with its time and kind, and "Restore" for all but the
+ * current one. Restoring opens the save confirmation of the entry's kind for that version's text,
  * as a "Restored" version: saving it answers `true`, and its Cancel comes
  * back to the list. "Close" and Escape answer `false`.
  */
@@ -161,6 +171,25 @@ export function HistoryDialog({
     onAnswer(shownId, false);
   }
 
+  if (
+    restoring !== null &&
+    state.kind === "ready" &&
+    state.entryKind === "collection"
+  ) {
+    return (
+      <SaveCollectionDialog
+        key={restoring.savedAt}
+        shownId={shownId}
+        mod={mod}
+        content={restoring.text}
+        address={address}
+        copiedFrom={null}
+        kind="restored"
+        userCatalog={userCatalog}
+        onAnswer={handleRestoreAnswer}
+      />
+    );
+  }
   if (restoring !== null) {
     return (
       <SaveMosaicDialog

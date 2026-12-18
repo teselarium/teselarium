@@ -49,6 +49,23 @@ const REMOTE_ENTRY: UserCatalogEntry = {
   syncedAt: null,
 };
 
+const STORED_COLLECTION_ADDRESS =
+  "teselarium-browser:///r2/laureates/collection.yaml";
+const SAVED_COLLECTION_ADDRESS =
+  "teselarium-browser:///r3/favourite_laureates.yaml";
+
+const STORED_COLLECTION: UserCatalogEntry = {
+  ...STORED_ENTRY,
+  kind: "collection",
+  address: STORED_COLLECTION_ADDRESS,
+  root: "r2",
+  provenance: {
+    ...STORED_ENTRY.provenance,
+    folder: "laureates",
+    path: "collection.yaml",
+  },
+};
+
 interface UserCatalogContext {
   context: ModMethodContext;
   requestSpy: RequestActionSpy;
@@ -338,6 +355,7 @@ describe("userCatalog.save", function describeSave(): void {
     expect(result).toBe(SAVED_ADDRESS);
     expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: DRAFT,
       address: null,
       copiedFrom: APP_ORIGIN_MOSAIC,
@@ -357,6 +375,7 @@ describe("userCatalog.save", function describeSave(): void {
     expect(result).toBe(STORED_ADDRESS);
     expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: DRAFT,
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -555,24 +574,99 @@ describe("entries of each kind", function describeEntryKinds(): void {
 
     expect(error.code).toBe(INVALID_PARAMS);
     expect(error.message).toBe(
-      'userCatalog.history: it takes the kind "mosaic", not "tile"',
+      'userCatalog.history: it takes the kind "mosaic" or "collection", not "tile"',
     );
     expect(requestSpy).not.toHaveBeenCalled();
   });
 
-  it("refuses a save of another kind", async function refusesCollectionSave(): Promise<void> {
+  it("refuses a save of a kind without drafts", async function refusesTileSave(): Promise<void> {
     const { context } = await buildUserCatalogContext(true);
 
     const error = await catchMethodError(
       sendRequest.bind(undefined, context, "userCatalog.save", {
-        kind: "collection",
-        content: "collection: {}\n",
+        kind: "tile",
+        content: "---\ntitle: A\n---\n",
       }),
     );
 
     expect(error.message).toBe(
-      'userCatalog.save: it takes the kind "mosaic", not "collection"',
+      'userCatalog.save: it takes the kind "mosaic" or "collection", not "tile"',
     );
+  });
+
+  it("New collection saved", async function savesNewCollection(): Promise<void> {
+    const { context, requestSpy } = await buildUserCatalogContext(
+      SAVED_COLLECTION_ADDRESS,
+    );
+    const content = 'collection:\n  title: "Mine"\n  tiles: []\n';
+
+    const result = await sendRequest(context, "userCatalog.save", {
+      kind: "collection",
+      content,
+    });
+
+    expect(result).toBe(SAVED_COLLECTION_ADDRESS);
+    expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
+      kind: "catalogSave",
+      entryKind: "collection",
+      content,
+      address: null,
+      copiedFrom: null,
+    });
+  });
+
+  it("saves a stored collection over its address", async function savesStoredCollection(): Promise<void> {
+    const { context, requestSpy } = await buildUserCatalogContext(
+      STORED_COLLECTION_ADDRESS,
+      [STORED_COLLECTION],
+    );
+
+    await sendRequest(context, "userCatalog.save", {
+      kind: "collection",
+      content: "collection: {}\n",
+      entry: STORED_COLLECTION_ADDRESS,
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryKind: "collection",
+        address: STORED_COLLECTION_ADDRESS,
+      }),
+    );
+  });
+
+  it("refuses a collection entry saved as a mosaic", async function refusesKindOfEntry(): Promise<void> {
+    const { context } = await buildUserCatalogContext(STORED_ADDRESS, [
+      STORED_COLLECTION,
+    ]);
+
+    const error = await catchMethodError(
+      sendRequest.bind(undefined, context, "userCatalog.save", {
+        kind: "mosaic",
+        content: DRAFT,
+        entry: STORED_COLLECTION_ADDRESS,
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toMatch(/^userCatalog\.save: /);
+  });
+
+  it("History of a collection", async function asksCollectionHistory(): Promise<void> {
+    const { context, requestSpy } = await buildUserCatalogContext(true, [
+      STORED_COLLECTION,
+    ]);
+
+    const result = await sendRequest(context, "userCatalog.history", {
+      kind: "collection",
+      entry: STORED_COLLECTION_ADDRESS,
+    });
+
+    expect(result).toBe(true);
+    expect(requestSpy).toHaveBeenCalledExactlyOnceWith({
+      kind: "catalogHistory",
+      address: STORED_COLLECTION_ADDRESS,
+    });
   });
 
   it("Collection removed by address", async function resolvesCollectionFolder(): Promise<void> {
@@ -698,7 +792,7 @@ describe("entries of each kind", function describeEntryKinds(): void {
     );
 
     expect(error.message).toBe(
-      'userCatalog.history: it takes the kind "mosaic", not "mod"',
+      'userCatalog.history: it takes the kind "mosaic" or "collection", not "mod"',
     );
   });
 

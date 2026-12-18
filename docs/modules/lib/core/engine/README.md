@@ -62,10 +62,14 @@ Method names are looked up as own properties of the engine's handler tables, so 
 | `mods.inspect` | `{ mod }`, a mod reference | The mod's metadata, without running it (see below). |
 | `mods.open` | `{ mod, collection?, tile?, params?, replace? }`, where `params` cannot hold `mod`, `collection`, `tile`, `mosaic` or `sites` | `null`, once the stage opened the mod in a new sandbox. With `replace: true`, the requester is replaced and gets no answer (see [Inspecting and opening mods](#inspecting-and-opening-mods)). `tile` and `replace` added in mod API `0.1.12`. |
 | `mods.check` | `{ mod, collection? }` | The check report of the mod, once the check is done (see below). Without `collection`, the mod is checked with its default mosaic. Added in mod API `0.1.1`; default mosaics since `0.1.14`. |
-| `collections.inspect` | `{ collection }`, a collection reference: the collection file, or a folder holding `collection.yaml` | The collection's index, without loading any tile (see [Inspecting collections](#inspecting-collections)). Added in mod API `0.1.11`; folders since `0.1.13`. |
+| `collections.inspect` | `{ collection }`, a collection reference: the collection file, or a folder holding `collection.yaml` | The collection's index, without loading any tile (see [Inspecting collections](#inspecting-collections)). Added in mod API `0.1.11`; folders since `0.1.13`; `content` since `0.4.4`. |
+| `collections.draft` | `{ mode, collection? }`: `"edit"`, `"copy"` or `"new"`, and the collection for the first two | `{ content, entry, copiedFrom }`, a draft's first text and the addresses its save takes (see [Starting a draft](#starting-a-draft)). Added in mod API `0.4.4`. |
+| `collections.validate` | `{ content, collection? }`, a collection draft's text and the address it will be saved at | `{ errors, warnings, draft }`, its problems and fields, requesting no tile (see [Collection drafts](#collection-drafts)). Added in mod API `0.4.4`. |
+| `collections.edit` | `{ content, collection?, edits }` | `{ content }`, the draft with the form's edits applied, comments and kept entries as written (see [Collection drafts](#collection-drafts)). Added in mod API `0.4.4`. |
 | `mosaics.inspect` | `{ mosaic }`, a mosaic reference | The mosaic file's content, without opening it (see [Inspecting and opening mosaics](#inspecting-and-opening-mosaics)). Added in mod API `0.1.13`. |
 | `mosaics.open` | `{ mosaic, params?, replace? }` | `null`, once the stage opened the mosaic in a new sandbox. With `replace: true`, the requester is replaced and gets no answer (see [Inspecting and opening mosaics](#inspecting-and-opening-mosaics)). Added in mod API `0.1.13`. |
 | `mosaics.check` | `{ mosaic }`, a mosaic reference | The check report of the mosaic's mod, checked as the mosaic opens it, without the mod's tests (see [Checking a mosaic](#checking-a-mosaic)). Added in mod API `0.1.14`. |
+| `mosaics.draft` | `{ mode, mosaic? }`: `"edit"`, `"copy"` or `"new"`, and the mosaic for the first two | `{ content, entry, copiedFrom }`, a draft's first text and the addresses its save takes (see [Starting a draft](#starting-a-draft)). Added in mod API `0.4.4`. |
 | `mosaics.validate` | `{ content, mosaic? }`, a draft's text and the address it will be saved at | `{ errors, warnings, typeFields, collectionFields, tiles, draft }`, the draft's problems, alias hints and fields, asking nothing (see [Validating and editing a mosaic draft](#validating-and-editing-a-mosaic-draft)). Added in mod API `0.1.19`. |
 | `mosaics.edit` | `{ content, edits }` | `{ content }`, the draft with the form's edits applied, comments kept (see [Validating and editing a mosaic draft](#validating-and-editing-a-mosaic-draft)). Added in mod API `0.1.19`. |
 | `catalog.list` | none, params are ignored | The catalog, `{ mods, collections, tiles, mosaics }`, each list in catalog order with resolved addresses, without any permission (see [Reading the catalog](#reading-the-catalog)). Added in mod API `0.1.15`; `listedBy`, `place` and `provenance` since `0.1.18`; `tiles`, the user's collections and every entry's `provenance` since `0.4.0`. |
@@ -77,8 +81,8 @@ Method names are looked up as own properties of the engine's handler tables, so 
 | `userCatalog.add` | `{ kind?, entry? }`, an address that fills the dialog's field, resolved by its kind | `true` once the user added a mod, mosaic, collection or tile by URL, `false` otherwise. Added in mod API `0.1.18`; `{ kind?, entry? }` since `0.4.0`; the kind `mod` since `0.4.2`. |
 | `userCatalog.export` | `{ kind, entry }`, the kind and address of a stored user entry | `true` once the user saved its file, or a collection's or a mod's `.zip`, `false` otherwise. Added in mod API `0.1.18`; `{ kind, entry }` since `0.4.0`; the kind `mod` since `0.4.2`. |
 | `userCatalog.remove` | `{ kind, entry }`, the kind and address of a user entry, stored or remote | `true` once the user confirmed and it is removed, `false` otherwise. Added in mod API `0.1.18`; `{ kind, entry }` since `0.4.0`; the kind `mod` since `0.4.2`. |
-| `userCatalog.save` | `{ kind, content, entry?, copiedFrom? }`: the kind `"mosaic"`, a draft's text, the stored mosaic it replaces, and the address a copy came from | The saved mosaic's address once the user confirmed the save, `null` otherwise (see [The user catalog](#the-user-catalog)). Added in mod API `0.1.19`; `kind` and `entry` since `0.4.0`. |
-| `userCatalog.history` | `{ kind, entry }`, the kind `"mosaic"` and the address of a stored user mosaic | `true` once the user restored a version, `false` otherwise. Added in mod API `0.1.19`; `{ kind, entry }` since `0.4.0`. |
+| `userCatalog.save` | `{ kind, content, entry?, copiedFrom? }`: the kind `"mosaic"` or `"collection"`, a draft's text, the stored entry it replaces, and the address a copy came from | The saved entry's address once the user confirmed the save, `null` otherwise (see [The user catalog](#the-user-catalog)). Added in mod API `0.1.19`; `kind` and `entry` since `0.4.0`; `"collection"` since `0.4.4`. |
+| `userCatalog.history` | `{ kind, entry }`, the kind `"mosaic"` or `"collection"` and the address of a stored entry of that kind | `true` once the user restored a version, `false` otherwise. Added in mod API `0.1.19`; `{ kind, entry }` since `0.4.0`; `"collection"` since `0.4.4`. |
 | `userCatalog.exportFolder` | `{ folder }`, the name of an imported folder | `true` once the user saved the folder's `.zip`, `false` otherwise. Added in mod API `0.1.19`. |
 | `ui.notify` | `{ message, level?, source? }` | `null`, once the message is in the mod's stage bar (see [Telling the user something](#telling-the-user-something)). Added in mod API `0.1.8`. |
 | `tiles.inspect` | `{ tiles }`, a list of 1 to 50 tile locations | `{ tiles }`: each tile's `source`, `label`, `metadata` and `body`, or its `error`, in the requested order, without mounting a mod (see [Inspecting tiles](#inspecting-tiles)). Added in mod API `0.4.3`. |
@@ -114,7 +118,7 @@ The second argument of `mount(engine, context)`. Plain data:
 | `mod` | `source`, `title`, `version`, `description`. `name` was removed in mod API `0.1.14`. |
 | `mosaic` | `source`, `title`, `description` of the mosaic the mod was opened from (see the [mosaic module](../../mosaic/README.md)), or `null` for a mod opened from a mod link. It never holds the mosaic's `config`, `aliases` or `permissions`: the mod receives their effect in `config`, `tiles` and `permissions`. Added in mod API `0.1.13`. |
 | `collection` | `source`, `title`, `description` of the collection the mod's tiles were loaded from, or `null` for a mod opened with a tile or without a collection. A collection without a `description` gives `""`. A mod opened from a mosaic gets the mosaic's collection. It does not change when the tiles are reloaded, so `tiles.changed` does not carry it. Added in mod API `0.1.17`. |
-| `api` | `version`: the app's mod API version as a string, `"0.4.3"` (see [Mod API version](#mod-api-version)). Every mod gets it, whether it declares an `api` range or not. |
+| `api` | `version`: the app's mod API version as a string, `"0.4.4"` (see [Mod API version](#mod-api-version)). Every mod gets it, whether it declares an `api` range or not. |
 | `config` | The mod's `config`. For a mod opened from a mosaic, the mod's config merged with the mosaic's: mappings are merged key by key, and any other mosaic value, `null` included, replaces the mod's (see [Config merge](../../mosaic/README.md#config-merge)). `mods.inspect` still gives the mod's own config. |
 | `params` | The link's parameters other than `mod`, `collection`, `tile` and `mosaic`, as a mapping of strings. |
 | `tiles` | The tiles of the link's collection, or its one tile, that match the mod's tile type. Metadata strings starting with `./` or `../` arrive resolved against the tile's `source` (see [Tiles](#tiles)). Each tile has `media`, the stored media it refers to, whose `blob:` URLs its metadata names (see [Stored media](#stored-media)). |
@@ -274,7 +278,8 @@ Then the engine reads the index (see the [tile module](../../tile/README.md#coll
 - `source`: the resolved address of the collection file;
 - `title` and `description` (`""` when the file has none). Before mod API `0.1.14`, `title` was `name`;
 - `tiles`: the resolved address of each tile entry that loading the collection would request, in entry order, with a repeated tile listed once;
-- `issues`: the entry issues, each `{ level, source, message }` with level `"warning"` or `"error"`: malformed entries, relative `url`s, local files in a remote collection, and repeated tiles. A tile that would fail to load is listed with no issue, since it is never requested.
+- `issues`: the entry issues, each `{ level, source, message }` with level `"warning"` or `"error"`: malformed entries, relative `url`s, local files in a remote collection, and repeated tiles. A tile that would fail to load is listed with no issue, since it is never requested;
+- `content`: the collection file's text, exactly as read, comments included. The file is fetched to read the index anyway, so it costs nothing more. Added in mod API `0.4.4`.
 
 A collection file that cannot be fetched or read, is not plain YAML, or does not have the collection structure is `-32001`, with the load error's message, which names the collection's source, such as `Cannot load file "https://example.org/samples/tiles/missing.yaml": HTTP 404 Not Found`.
 
@@ -286,6 +291,42 @@ const inspection = await engine.request("collections.inspect", {
 // inspection.title === "Nobel Prize in Literature laureates"
 // inspection.tiles[0] === "https://example.org/samples/tiles/literature_nobel_laureates/2010__mario_vargas_llosa.md"
 // inspection.issues is []
+```
+
+#### Collection drafts
+
+A collection draft is the full text of a collection file, which the collection viewer's edit mode and the tile explorer keep (see [the tile module](../../tile/README.md#collection-drafts)). As for mosaics, the app is the only place that reads and writes collection YAML.
+
+`collections.validate { content, collection? }` validates a draft. It needs no permission, requests no file, not even a tile, and asks the user nothing, so a draft of hundreds of tiles costs nothing to validate after every pause in typing.
+
+1. The params: `content` must be a non-empty string, and `collection`, when given, a non-empty string resolved against the app's address (`-32602`, `collections.validate: "content" must be a non-empty string`). `collection` is the address the draft will be saved at. Without it, the draft is a new collection, read from `teselarium-draft:///collection.yaml`.
+2. The text is read as the collection loader reads a collection file. A YAML error is one error at its line, such as `YAML: tab characters must not be used in indentation` at line 3, and ends the validation. A format error, such as a missing title, is one error without a line, and the fields are still read.
+3. The entries are planned as the collection index plans them, and each entry issue is an error or a warning at its entry's line: an entry with both `path` and `url`, a relative `url`, a repeated tile. In a new draft, a relative `path` is an error that asks for an absolute `url`.
+
+It answers `{ errors, warnings, draft }`: `errors` and `warnings` lists of `{ message, line }`, and `draft`, `{ title, description, tiles }`, the fields as written: each text `null` when it is missing or not a string, and `tiles`, one `{ entry, source, error }` per entry of the `tiles` list, where `entry` is `{ path }` or `{ url }` as written, or `null`, `source` the resolved address or `null`, and `error` the entry's error or `null`. `draft` is `null` when the text cannot be read: a YAML error, or no `collection` mapping.
+
+`collections.edit { content, collection?, edits }` applies the form's edits and answers `{ content }`. It needs no permission and requests no file. `edits` is a mapping whose optional keys are `title` (a string), `description` (a string, or `null` to remove it) and `tiles`, the full list of the collection's tiles in the new order: each a tile's absolute address, or `{ entry }`, the 1-based position of an entry that does not resolve. The edit keeps the other keys, their order, the comments and each kept entry as written: an entry is kept when `tiles` names its address, or its position, and an entry that does not resolve and is not named is removed. A new tile is a `path` relative to `collection` when the tile is stored at the same root, in the collection's folder or below it, and a `url` otherwise; a tile listed twice is added once. Each failure is `-32602` naming the method and the key:
+
+- `collections.edit: "edits" must be a mapping`, `collections.edit: "edits.colour" is not a draft edit`, or `collections.edit: "edits.tiles[2]" must be an absolute tile address, or { "entry": <position from 1> }`;
+- `collections.edit: the draft cannot be read: <parse error>`, for a draft that is not plain YAML or has no `collection` mapping;
+- `collections.edit: the edits make the collection invalid: <format error>`, such as an empty title.
+
+```js
+const draft = await engine.request("collections.draft", {
+  mode: "edit",
+  collection: "teselarium-browser:///r1/laureates/collection.yaml",
+});
+const { content } = await engine.request("collections.edit", {
+  content: draft.content,
+  collection: draft.entry,
+  edits: { tiles: [...listed, "teselarium-browser:///r1/laureates/tiles/c.md"] },
+});
+// content ends with `- path: "./tiles/c.md"`
+await engine.request("userCatalog.save", {
+  kind: "collection",
+  content,
+  entry: draft.entry,
+});
 ```
 
 ### Inspecting tiles
@@ -356,6 +397,16 @@ await engine.request("mosaics.open", { mosaic: inspection.source });
 ```
 
 A mod opened from a mosaic reads it in `context.mosaic` (`source`, `title`, `description`), and `null` otherwise (see [Mount context](#mount-context)).
+
+#### Starting a draft
+
+`collections.draft { mode, collection? }` and `mosaics.draft { mode, mosaic? }` start a draft, named as the interface names the user's choice, and answer `{ content, entry, copiedFrom }`: the draft's first text, and the `entry` and `copiedFrom` its `userCatalog.save` takes, each an address or `null`. Added in mod API `0.4.4`.
+
+- `mode` `"edit"` answers the text of the stored entry, as read, with `entry` its address. An entry that is not stored in this browser cannot be edited: `-32602`, `collections.draft: only collections stored in this browser can be edited, and "<address>" is not; start a copy with mode "copy"`, before any file is requested.
+- `"copy"` answers the text of a copy, with its references made absolute so it opens from anywhere: a collection's relative tile `path`s become `url`s, keeping each entry's comments, and a mosaic's relative `mod` and `collection` become absolute addresses (a default mod name stays a name). `copiedFrom` is the original's address.
+- `"new"` takes no entry and answers the kind's first text: `collection:` titled "Untitled collection" with an empty `tiles` list, or `mosaic:` titled "Untitled mosaic". Its fields are set with `<kind>.edit`, the one way to set a draft's fields.
+
+The entry is resolved as `<kind>.inspect` resolves it, and read with the same **granted** `open` permission, with the same `-32002` messages; reading it requests no tile, mod or collection. A wrong `mode` is `-32602`, `collections.draft: "mode" must be "edit", "copy" or "new"`, as is a missing entry for `edit` and `copy`, or one given with `new` (`mosaics.draft: "mosaic" is not taken in mode "new"`). A file that cannot be read is `-32001`, as for `<kind>.inspect`.
 
 #### Validating and editing a mosaic draft
 
@@ -520,13 +571,13 @@ The request stays pending while the dialog is open, for as long as the user need
 
 ### The user catalog
 
-The `userCatalog.*` requests let a mod, such as the explorers and viewers, reach the user catalog's flows (see the [user catalog module](../../user_catalog/README.md)): `userCatalog.import` opens the import dialog, `userCatalog.update` the update dialog of a stored entry, `userCatalog.add` the "Add by URL" dialog, `userCatalog.export` the save dialog of a stored entry's file, or of a stored collection's or mod's `.zip`, `userCatalog.remove` a confirmation that removes a user entry, `userCatalog.save` the save confirmation of a draft, `userCatalog.history` the history of a stored mosaic, and `userCatalog.exportFolder` the save dialog of an imported folder's `.zip`. The app draws every dialog and does every write: a mod cannot write the user catalog, so a mod cannot add mosaics whose `show` lines widen its own reach. One shape names an entry of any kind, `{ kind, entry }`, so a new kind adds no param. They follow the rules of the other dialogs (see [Asking the user](#asking-the-user-links-files-and-confirmations)): only the visible mod can send them (`-32002` otherwise), one dialog is shown at a time, and a mod that leaves gets `false`. They need no permission.
+The `userCatalog.*` requests let a mod, such as the explorers and viewers, reach the user catalog's flows (see the [user catalog module](../../user_catalog/README.md)): `userCatalog.import` opens the import dialog, `userCatalog.update` the update dialog of a stored entry, `userCatalog.add` the "Add by URL" dialog, `userCatalog.export` the save dialog of a stored entry's file, or of a stored collection's or mod's `.zip`, `userCatalog.remove` a confirmation that removes a user entry, `userCatalog.save` the save confirmation of a draft, `userCatalog.history` the history of a stored mosaic or collection, and `userCatalog.exportFolder` the save dialog of an imported folder's `.zip`. The app draws every dialog and does every write: a mod cannot write the user catalog, so a mod cannot add mosaics whose `show` lines widen its own reach. One shape names an entry of any kind, `{ kind, entry }`, so a new kind adds no param. They follow the rules of the other dialogs (see [Asking the user](#asking-the-user-links-files-and-confirmations)): only the visible mod can send them (`-32002` otherwise), one dialog is shown at a time, and a mod that leaves gets `false`. They need no permission.
 
-- `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` need `kind`, the entry's kind (`"mod"`, `"mosaic"`, `"collection"` or `"tile"`), and `entry`, a non-empty string. `entry` is resolved against the app's address as a reference of its kind: a mod as a mod reference (a folder as its `mod_conf.yaml`), a mosaic as a mosaic reference, a collection's folder as its `collection.yaml`, and a tile as a tile location. `userCatalog.add` takes an optional `kind` and an optional `entry` that fills its field, resolved by `kind`, or as a location without one. Each method says which kinds it takes: `userCatalog.history` and `userCatalog.save` take `"mosaic"`, the others every kind. A missing or wrong param, an unknown param, or a kind the method does not take, fails with `-32602`, for example `userCatalog.export: "kind" must be one of "mod", "mosaic", "collection" or "tile"`, `userCatalog.remove: unknown param "mosaic"` or `userCatalog.history: it takes the kind "mosaic", not "tile"`.
+- `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.history` need `kind`, the entry's kind (`"mod"`, `"mosaic"`, `"collection"` or `"tile"`), and `entry`, a non-empty string. `entry` is resolved against the app's address as a reference of its kind: a mod as a mod reference (a folder as its `mod_conf.yaml`), a mosaic as a mosaic reference, a collection's folder as its `collection.yaml`, and a tile as a tile location. `userCatalog.add` takes an optional `kind` and an optional `entry` that fills its field, resolved by `kind`, or as a location without one. Each method says which kinds it takes: `userCatalog.history` and `userCatalog.save` take `"mosaic"` and `"collection"`, the others every kind. A missing or wrong param, an unknown param, or a kind the method does not take, fails with `-32602`, for example `userCatalog.export: "kind" must be one of "mod", "mosaic", "collection" or "tile"`, `userCatalog.remove: unknown param "mosaic"` or `userCatalog.history: it takes the kind "mosaic" or "collection", not "tile"`.
 - `userCatalog.update`, `userCatalog.export` and `userCatalog.history` need a stored entry of that kind, and `userCatalog.remove` a user entry of that kind, or they fail with `-32602` and no dialog: `userCatalog.update: the mosaic "<address>" is not stored in this browser`, `userCatalog.remove: the collection "<address>" is not in the user catalog`.
-- `userCatalog.save`: `kind` must be `"mosaic"`, and `content` a non-empty string (`userCatalog.save: "content" must be a non-empty string`). `entry`, when given, must be a stored mosaic, resolved as above: the save replaces its file. Without it, the draft is saved as a new mosaic. `copiedFrom`, when given, must be a non-empty string: the address a copy came from, which its provenance keeps. The dialog validates the draft itself, so a draft with errors is refused there, not with an error code (see [main](../../../main/README.md#the-user-catalog)).
+- `userCatalog.save`: `kind` must be `"mosaic"` or `"collection"`, and `content` a non-empty string (`userCatalog.save: "content" must be a non-empty string`). `entry`, when given, must be a stored entry of that kind, resolved as above: the save replaces its file. Without it, the draft is saved as a new entry of that kind. The app action it asks for, `catalogSave`, carries the kind as `entryKind`, so the app shows that kind's save confirmation. `copiedFrom`, when given, must be a non-empty string: the address a copy came from, which its provenance keeps. The dialog validates the draft itself, so a draft with errors is refused there, not with an error code (see [main](../../../main/README.md#the-user-catalog)).
 - `userCatalog.exportFolder`: `folder` must be a non-empty string that a stored mosaic has as its folder, or it fails with `-32602` and no dialog: `userCatalog.exportFolder: no stored mosaic comes from the folder "nowhere"`.
-- Each resolves with `true` once the user confirmed and the change is done, and `false` when the user cancels, presses Escape, or nothing changes, except `userCatalog.save`, which resolves with the saved mosaic's `teselarium-browser:` address, or `null`. After each change, every running mod gets `catalog.changed` (see [Reading the catalog](#reading-the-catalog)).
+- Each resolves with `true` once the user confirmed and the change is done, and `false` when the user cancels, presses Escape, or nothing changes, except `userCatalog.save`, which resolves with the saved entry's `teselarium-browser:` address, or `null`. After each change, every running mod gets `catalog.changed` (see [Reading the catalog](#reading-the-catalog)).
 
 ```js
 const imported = await engine.request("userCatalog.import", {});
@@ -824,7 +875,7 @@ A mod that wants to pass a location in a parameter passes an absolute one, such 
 
 ### Mod API version
 
-The mod API has a version of its own, separate from the app's version in `package.json`. It covers what a mod relies on: the engine's methods and events, the mount context, the mod file format (see the [mod module](../../mod/README.md)) and the test API, what a mod's test file gets (see the [guide to writing mod tests](../../../../mod_plugin_spec.md#mod-tests)). It is `MOD_API_VERSION` in `src/lib/core/engine/mod_api_version.ts`, `0.4.3` today. Mods read it as `context.api.version`, declare the range they were written for as `api` in their mod file, and the stage asks the user before starting a mod whose range does not match (see the [stage module](../stage/README.md#questions-before-a-mod-starts)).
+The mod API has a version of its own, separate from the app's version in `package.json`. It covers what a mod relies on: the engine's methods and events, the mount context, the mod file format (see the [mod module](../../mod/README.md)) and the test API, what a mod's test file gets (see the [guide to writing mod tests](../../../../mod_plugin_spec.md#mod-tests)). It is `MOD_API_VERSION` in `src/lib/core/engine/mod_api_version.ts`, `0.4.4` today. Mods read it as `context.api.version`, declare the range they were written for as `api` in their mod file, and the stage asks the user before starting a mod whose range does not match (see the [stage module](../stage/README.md#questions-before-a-mod-starts)).
 
 When it changes, while it is `0.x`:
 
@@ -863,6 +914,7 @@ Version notes:
 - `0.4.1` delivered stored media to mod frames: each tile a mod receives has `media`, a list of `{ url, source, type }` for the stored images, videos and audio files it refers to, and a stored tile's metadata and rendered body name the frame's `blob:` URLs where they named `teselarium-browser:` addresses that no mod could load (see [Stored media](#stored-media)). These are additions that existing mods keep working with, so it is a patch. The surface names are the same as in `0.4.0`, since the surface guard records no tile keys, so its `0.4.1` entry repeats it.
 - `0.4.2` added stored mods: `engine.assetUrl(path)`, the engine object's first function that is neither a request nor an event, which answers at once, from what the frame holds, the URL of an asset next to the mod (see [Asset URLs](#asset-urls)); the user's mods at the end of `catalog.list`'s `mods`; and the kind `"mod"` of `userCatalog.update`, `userCatalog.export`, `userCatalog.remove` and `userCatalog.add`. These are additions that existing mods keep working with, so it is a patch: a mod that loads its assets from `context.mod.source` keeps working from a site, and the mod guide moves it to `engine.assetUrl`, which also works once the mod is stored. The surface names are the same as in `0.4.1`, since the surface guard records neither the engine object's functions nor the kinds a request takes, so its `0.4.2` entry repeats it.
 - `0.4.3` added the method `tiles.inspect`, which reads up to 50 tiles by address and answers their label, metadata and body, or their error, without mounting a mod (see [Inspecting tiles](#inspecting-tiles)), and the `open` permission's denial message for tiles. It is an addition that existing mods keep working with, so it is a patch. The surface guard's `0.4.3` entry adds `tiles.inspect` to the methods.
+- `0.4.4` added the methods `collections.draft` and `mosaics.draft`, which start a draft in mode `edit`, `copy` or `new` and answer its text with the `entry` and `copiedFrom` its save takes, `collections.validate` and `collections.edit`, for drafts of collection files (see [Collection drafts](#collection-drafts)), `content` in `collections.inspect`'s answer, and the kind `collection` of `userCatalog.save` and `userCatalog.history`. The test API's answer to `userCatalog.save` is a mosaic or collection address, or `null`, as before. Each is an addition that existing mods keep working with, so it is a patch. The surface guard's `0.4.4` entry adds the four methods.
 
 An OpenSpec proposal that changes the mod API's specs (`mod-engine-api`, `mod-loading`'s mod file format, `mod-api-version`, `mod-theme`'s context and events, `mod-app-actions`) states its bump, as `docs/code_conventions.md`, "OpenSpec changes", asks.
 
@@ -951,7 +1003,7 @@ const inspection = await inspectMod(
 
 Implemented in `mod_api_version.ts`. The mod library only checks that a mod's `api` is a valid range; the engine matches it, so the library never knows which app runs it.
 
-- `MOD_API_VERSION`: `"0.4.3"`, the app's mod API version.
+- `MOD_API_VERSION`: `"0.4.4"`, the app's mod API version.
 - `matchModApiRange(range)`: `null` when `range` is `null`, otherwise whether `MOD_API_VERSION` satisfies the range by npm's semver rules (`satisfies` from `semver`). A caret range on a `0.x` version allows only patch updates: `^0.1.0` matches `0.1.10` but not `0.2.0`.
 - `describeMissingApiRange()`: the message of the warning of a mod without `api`, naming `"api"` and `MOD_API_VERSION`.
 - `describeCancelledApiMismatch(range)`: the error of a sandbox whose mod the user did not run, naming the range and `MOD_API_VERSION`.

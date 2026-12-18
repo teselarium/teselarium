@@ -73,6 +73,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildStoredFixture();
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: DRAFT_WITH_PORTRAITS,
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -109,6 +110,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     );
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: SAVED_TEXT,
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -126,6 +128,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildStoredFixture();
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: writeDraft([`  mod: "${BOOK_LIST_MOD_SOURCE}"`]),
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -144,6 +147,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildStoredFixture();
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: DRAFT_WITH_PORTRAITS,
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -160,6 +164,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildStoredFixture();
     const dialog = renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: DRAFT_WITH_PORTRAITS,
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -177,6 +182,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const copy = DRAFT_WITH_PORTRAITS.replace('"Books"', '"Laureates, my way"');
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: copy,
       address: null,
       copiedFrom: COPIED_ADDRESS,
@@ -210,6 +216,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildStoredFixture();
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: DRAFT_WITH_PORTRAITS,
       address: STORED_ADDRESS,
       copiedFrom: null,
@@ -236,6 +243,7 @@ describe("SaveMosaicDialog", function describeSaveMosaicDialog(): void {
     const fixture = await buildDialogFixture();
     renderCatalogDialog(fixture, {
       kind: "catalogSave",
+      entryKind: "mosaic",
       content: writeDraft([
         '  title: "Laureates"',
         `  mod: "${BOOK_LIST_MOD_SOURCE}"`,

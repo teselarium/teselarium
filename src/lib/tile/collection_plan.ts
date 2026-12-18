@@ -30,6 +30,8 @@ export type PlannedSlot =
  */
 export interface CollectionPlan {
   collectionUrl: URL;
+  /** The collection file's text, as read. */
+  content: string;
   collectionFormat: CollectionFormat;
   slots: PlannedSlot[];
 }
@@ -179,14 +181,17 @@ function checkRepeatedTile(
   );
 }
 
-/** Plans every entry in order, before any tile request. Positions count from 1. */
-function planCollectionSlots(
-  collectionFormat: CollectionFormat,
+/**
+ * Plans every entry in order, before any tile request: one slot per entry.
+ * Positions count from 1.
+ */
+export function planCollectionSlots(
+  entries: readonly YamlValue[],
   collectionUrl: URL,
 ): PlannedSlot[] {
   const slots: PlannedSlot[] = [];
   const firstPositions = new Map<string, number>();
-  for (const [index, entry] of collectionFormat.entries.entries()) {
+  for (const [index, entry] of entries.entries()) {
     const position = index + 1;
     const slot = planEntrySlot(entry, position, collectionUrl);
     slots.push(
@@ -214,8 +219,9 @@ export async function planTileCollection(
   const collectionUrl = new URL(collectionFile.source);
   const collectionPlan: CollectionPlan = {
     collectionUrl,
+    content: collectionFile.content,
     collectionFormat,
-    slots: planCollectionSlots(collectionFormat, collectionUrl),
+    slots: planCollectionSlots(collectionFormat.entries, collectionUrl),
   };
   return collectionPlan;
 }

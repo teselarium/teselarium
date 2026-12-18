@@ -4,7 +4,7 @@ import { buildCatalogToolbar } from "../../ui/catalog_toolbar.ts";
 import { setFinderContent } from "../../ui/tile_finder.ts";
 import { describeError } from "./error_messages.ts";
 import type { ExplorerView } from "./explorer_view.ts";
-import type { TileListing } from "./tile_listing.ts";
+import type { TileListing } from "../../ui/tile_listing.ts";
 
 /** Marks the list region busy while the catalog is listed and the first tiles are read, in place of the list. */
 export function showTilesLoading(view: ExplorerView): void {
@@ -17,7 +17,9 @@ export function showTilesLoading(view: ExplorerView): void {
 /**
  * The page while the tiles load: the user catalog toolbar, the alerts of
  * the collections that cannot be read, the tile finder with its busy list,
- * the reading progress and the status region, both empty. The layout and
+ * the reading progress and the status region, both empty. The action bar of
+ * selected tiles joins the page, as its last element, once a tile is
+ * selected. The layout and
  * look come from the theme and the shared parts (default_mods/ui/), so the
  * explorer has no style of its own.
  */

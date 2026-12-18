@@ -55,14 +55,19 @@ export {
   pruneVersions,
   readSyncedText,
 } from "./versions.ts";
-export { buildSaveFileName, planSave } from "./mosaic_saves.ts";
-export type { SavePlan, SaveRequest } from "./mosaic_saves.ts";
+export { buildSaveFileName, planSave } from "./entry_saves.ts";
+export type { SavedEntryKind, SavePlan, SaveRequest } from "./entry_saves.ts";
 export { buildFolderArchive, planExportSync } from "./folder_archive.ts";
 export type {
   ArchivedEntry,
   ArchivedMedia,
   FolderArchive,
 } from "./folder_archive.ts";
+export { diffCollections } from "./collection_changes.ts";
+export type {
+  CollectionChange,
+  CollectionTextField,
+} from "./collection_changes.ts";
 export { diffMosaics } from "./mosaic_changes.ts";
 export type { MosaicChange, MosaicTextField } from "./mosaic_changes.ts";
 export {

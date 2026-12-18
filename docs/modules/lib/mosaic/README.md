@@ -161,7 +161,7 @@ Loaded mosaics are plain data, and two loads of the same mosaic never share obje
 
 ### Mosaic document
 
-Implemented in `mosaic_document.ts`, with the `yaml` package.
+Implemented in `mosaic_document.ts`, on the YAML document core of the [files module](../files/README.md#yaml-document-core), which reads, edits and writes the document; this module gives the mosaic's keys, their order, and its `aliases` and `show` edits.
 
 - `applyMosaicEdits(content, edits)`: the [edit](#editing-a-mosaic-file) of a draft's text. Returns the new text. Raises `MosaicEditError`.
 - `readMosaicEdits(value)`: reads edits as a request gives them, a mapping whose keys are those of `MosaicEdits`. Raises `MosaicEditError` naming the key, e.g. `"edits.colour" is not a draft edit` or `"edits.aliases.country" must be a list of strings`.

@@ -35,9 +35,17 @@ The general helpers of `src/lib/mosaic/mosaic_document.ts` (read a document that
 
 *Alternative:* copy the mosaic editor into the collection viewer. Rejected: two copies of the same meaning drift apart, against the project's rule of one component per meaning.
 
-### Drafts start from `collections.inspect`'s `content`
+### Drafts start with `<kind>.draft`, named after the user's choice
 
-The collection viewer and the tile explorer need a collection file's text to start a draft or a copy. `collections.inspect` answers it as `content`, as `mosaics.inspect` has since `0.1.19`, so no new read method is needed.
+Starting a draft is its own step, named as the interface names it: "Edit", "Edit a copy" or a new entry. `collections.draft` and `mosaics.draft` take a `mode`, `edit`, `copy` or `new`, the words the viewers' `mode` link parameter already uses, and the entry for the first two. The engine reads the file with the grant `<kind>.inspect` needs, and answers `{ content, entry, copiedFrom }`: the draft's first text, and the addresses `userCatalog.save` takes, so the answer feeds the next requests as it is. `copy` makes the references absolute (tile paths for a collection, `mod` and `collection` for a mosaic), and `new` answers the kind's first text, so no mod writes a copy or a first text itself. `edit` for an entry not stored in this browser is refused, so the rule has one place; a viewer still reads the entry's place to choose between "Edit" and "Edit a copy".
+
+`<kind>.edit` keeps only the form's edits, and its `collection` (or `mosaic`) param keeps one meaning: the address the draft is saved at. A new entry's fields, such as a combination's mod or the tile explorer's selected tiles, are set with `<kind>.edit` after `new`, the one way to set a draft's fields.
+
+*Alternative:* a copy as an edit (`edits.tileReferences: "absolute"`), as the mosaic viewer made copies with `mosaics.edit`. Rejected: it gives `collection` a second meaning, the address the text was read at, and hides the user's choice in an edit key.
+
+*Alternative:* a `collections.copy` method. Rejected: it names only one of the three ways a draft starts, and mosaics would keep making copies another way.
+
+*Alternative:* `copiedFrom` on `collections.edit`. Rejected: a param that switches the request to another mode, and a word that only records provenance in `userCatalog.save` would rewrite the text here.
 
 ### `collections.validate` requests no tile
 
@@ -49,7 +57,7 @@ The editor writes a relative `path` only when the tile is stored at the same roo
 
 ### New collections from the tile explorer
 
-The explorer's selection is the tile table's selection column. A selected row is marked by its checked checkbox and a row background from the theme's tokens; below 30rem, the checkbox is the first line of its stacked row. The tile explorer builds the new draft itself, from a minimal text (`collection:` with the title and an empty `tiles` list) and `collections.edit`, then sends `userCatalog.save`. The save confirmation is the app's, so the user always confirms in the same dialog. Opening the new collection in the collection viewer uses `mods.open`, as "View" does.
+The explorer's selection is the tile table's selection column. A selected row is marked by its checked checkbox and a row background from the theme's tokens; below 30rem, the checkbox is the first line of its stacked row. The tile explorer starts the draft with `collections.draft` in mode `new`, sets its title and tiles with `collections.edit`, then sends `userCatalog.save`. The save confirmation is the app's, so the user always confirms in the same dialog. Opening the new collection in the collection viewer uses `mods.open`, as "View" does.
 
 *Alternative:* open the collection viewer in a `new` mode with the selected tiles as a link parameter. Rejected: a link parameter is a string, and a list of hundreds of addresses would make a run link nobody can share.
 

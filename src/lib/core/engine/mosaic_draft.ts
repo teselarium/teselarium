@@ -1,4 +1,9 @@
-import { isYamlMapping, parseYaml, YamlParseError } from "../../files/index.ts";
+import {
+  isYamlMapping,
+  parseYaml,
+  readYamlErrorLine,
+  YamlParseError,
+} from "../../files/index.ts";
 import type { ParsedYaml, YamlMapping } from "../../files/index.ts";
 import { loadModFile } from "../../mod/index.ts";
 import type { ModFile, ModLoadOptions } from "../../mod/index.ts";
@@ -91,15 +96,13 @@ function buildReading(
   return reading;
 }
 
-/** The js-yaml mark of a parse error: its message without the snippet, and its 1-based line. */
+/** A parse error as a problem: its reason without the snippet, at its line, when it has one. */
 function readParseProblem(error: YamlParseError): DraftProblem {
-  const cause = error.cause as
-    { reason?: unknown; mark?: { line?: unknown } } | undefined;
-  const line = cause?.mark?.line;
-  if (typeof line !== "number" || typeof cause?.reason !== "string") {
+  const errorLine = readYamlErrorLine(error);
+  if (errorLine === null) {
     return buildProblem(error.message, null);
   }
-  return buildProblem(`YAML: ${cause.reason}`, line + 1);
+  return buildProblem(`YAML: ${errorLine.reason}`, errorLine.line);
 }
 
 function readNewDraftErrors(parsedYaml: ParsedYaml): DraftProblem[] {

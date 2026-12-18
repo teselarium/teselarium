@@ -118,6 +118,7 @@ export type {
 } from "./mod_methods.ts";
 export { buildTileBodies, collectModTileLinks } from "./mod_tile_bodies.ts";
 export { deliverTileMedia, listTilesWithNoMedia } from "./tile_media.ts";
+export { readTileLabel } from "./tile_labels.ts";
 export type { ModTile, TileMedia, TileMediaDelivery } from "./tile_media.ts";
 export type { TileBodies } from "./mod_tile_bodies.ts";
 export {

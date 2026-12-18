@@ -52,6 +52,7 @@ describe("engine module entry point", function describeEntryPoint(): void {
       "pushTilesChanged",
       "readDeclaringMosaic",
       "readMosaicAliases",
+      "readTileLabel",
       "resolveDefaultModSettings",
       "resolveInstanceCatalog",
       "selectModTiles",

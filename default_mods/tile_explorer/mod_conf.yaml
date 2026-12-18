@@ -1,12 +1,13 @@
 mod:
   title: "Tiles"
   version: "0.1.0"
-  api: "^0.4.3"
-  description: "Lists every tile of the catalog, with the collections that list it, finds tiles by what they say, and opens them in the tile viewer."
+  api: "^0.4.4"
+  description: "Lists every tile of the catalog, with the collections that list it, finds tiles by what they say, opens them in the tile viewer, and gathers the ones you select into your collections."
   entrypoint: "./main.js"
   test_path: "./test.js"
   config:
     viewer: "tile_viewer"
+    collection_viewer: "collection_viewer"
   permissions:
     open:
       - host: "*"

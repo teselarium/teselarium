@@ -186,7 +186,8 @@ function showHistory(options: UserEntrySectionOptions): void {
   options.messages.replaceChildren();
   options.engine
     .request("userCatalog.history", {
-      kind: "mosaic",
+      // Only mosaics and collections offer "History…".
+      kind: options.kind as "mosaic" | "collection",
       entry: options.entry.source,
     })
     .then(showUpdated.bind(undefined, options), options.showError);

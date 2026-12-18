@@ -240,8 +240,8 @@ export async function serveLinkedTiles(
  */
 export const TEST_MOD_API_RANGE = "^0.4.0";
 
-/** `0.4.3`: the app's mod API version, as mods read it in `context.api.version`. */
-export const APP_MOD_API_VERSION = "0.4.3";
+/** `0.4.4`: the app's mod API version, as mods read it in `context.api.version`. */
+export const APP_MOD_API_VERSION = "0.4.4";
 
 /** `^1.0.0`: an `api` range for a later mod API, which the app's version does not match. */
 export const OTHER_API_RANGE = "^1.0.0";

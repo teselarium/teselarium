@@ -3,7 +3,9 @@ import { isYamlMapping } from "../../files/index.ts";
 import {
   applyMosaicEdits,
   loadMosaicWithText,
+  makeCopyDraft,
   MosaicEditError,
+  NEW_MOSAIC_DRAFT,
   readMosaicEdits,
   resolveMosaicReference,
 } from "../../mosaic/index.ts";
@@ -18,6 +20,13 @@ import {
 } from "../permissions/index.ts";
 import type { ModGrants } from "../permissions/index.ts";
 import { describeEngineError, ModMethodError } from "./engine_errors.ts";
+import {
+  buildDraftStart,
+  checkEditableSource,
+  readDraftMode,
+  readDraftReference,
+} from "./entry_drafts.ts";
+import type { DraftStart } from "./entry_drafts.ts";
 import type { ModCheckReport } from "./mod_check_report.ts";
 import { validateMosaicDraft } from "./mosaic_draft.ts";
 import type { DraftSourceKind, DraftValidation } from "./mosaic_draft.ts";
@@ -40,6 +49,7 @@ const OPEN_METHOD = "mosaics.open";
 const CHECK_METHOD = "mosaics.check";
 const VALIDATE_METHOD = "mosaics.validate";
 const EDIT_METHOD = "mosaics.edit";
+const DRAFT_METHOD = "mosaics.draft";
 
 /**
  * A mosaic file's content, without opening it. `mod` and `collection` are
@@ -114,6 +124,25 @@ function buildMosaicInspection(
   return inspection;
 }
 
+/** The mosaic at `source` and its text, after checking `open` for it. Raises `LOAD_FAILED` when it cannot be read. */
+async function loadCheckedMosaic(
+  context: ModMethodContext,
+  source: string,
+): Promise<MosaicWithText> {
+  checkMosaicAccess(context, source);
+  try {
+    const mosaicWithText = await loadMosaicWithText(source, {
+      ...context.fetchOptions,
+      defaultModsFolder: context.defaults.folder,
+    });
+    return mosaicWithText;
+  } catch (error) {
+    throw new ModMethodError(LOAD_FAILED, describeEngineError(error), {
+      cause: error,
+    });
+  }
+}
+
 /**
  * `mosaics.inspect { mosaic }`: the mosaic file's content, requesting neither
  * its mod, its collection nor any tile, and never asking the user.
@@ -124,18 +153,46 @@ async function inspectRequestedMosaic(
 ): Promise<MosaicInspection> {
   const reference = readRequiredText(params, "mosaic", INSPECT_METHOD);
   const source = resolveRequestedMosaic(context, reference, INSPECT_METHOD);
-  checkMosaicAccess(context, source);
+  const mosaicWithText = await loadCheckedMosaic(context, source);
+  return buildMosaicInspection(context, mosaicWithText);
+}
+
+/** The text of a copy of the mosaic read at `source`. Raises `LOAD_FAILED` when it cannot be made. */
+function makeCheckedCopy(content: string, source: string): string {
   try {
-    const mosaicWithText = await loadMosaicWithText(source, {
-      ...context.fetchOptions,
-      defaultModsFolder: context.defaults.folder,
-    });
-    return buildMosaicInspection(context, mosaicWithText);
+    return makeCopyDraft(content, source);
   } catch (error) {
     throw new ModMethodError(LOAD_FAILED, describeEngineError(error), {
       cause: error,
     });
   }
+}
+
+/**
+ * `mosaics.draft { mode, mosaic? }`: the first text of a draft, the stored
+ * mosaic's text for `edit`, a copy's for `copy` (its `mod` and `collection`
+ * made absolute), or a new mosaic's for `new`, with the `entry` and
+ * `copiedFrom` its save takes. Reads the mosaic file with the grant
+ * `mosaics.inspect` needs, and opens nothing.
+ */
+async function startRequestedDraft(
+  context: ModMethodContext,
+  params: YamlMapping,
+): Promise<DraftStart> {
+  const mode = readDraftMode(params, DRAFT_METHOD);
+  const reference = readDraftReference(params, "mosaic", mode, DRAFT_METHOD);
+  if (reference === null) {
+    return buildDraftStart(NEW_MOSAIC_DRAFT, mode, null);
+  }
+  const source = resolveRequestedMosaic(context, reference, DRAFT_METHOD);
+  checkEditableSource(source, mode, "mosaics", DRAFT_METHOD);
+  const mosaicWithText = await loadCheckedMosaic(context, source);
+  const loadedSource = mosaicWithText.mosaic.source;
+  const content =
+    mode === "copy"
+      ? makeCheckedCopy(mosaicWithText.content, loadedSource)
+      : mosaicWithText.content;
+  return buildDraftStart(content, mode, loadedSource);
 }
 
 /** The message of a refused `mosaics.open`, for each refusal the stage gives. */
@@ -289,9 +346,10 @@ async function editRequestedDraft(
   }
 }
 
-/** The `mosaics.*` requests: reading, opening, checking, validating and editing mosaic files. */
+/** The `mosaics.*` requests: reading, opening, checking, starting drafts of, validating and editing mosaic files. */
 export const MOSAICS_METHODS: ModMethodTable = {
   "mosaics.inspect": inspectRequestedMosaic,
+  "mosaics.draft": startRequestedDraft,
   "mosaics.open": openRequestedMosaic,
   "mosaics.check": checkRequestedMosaic,
   "mosaics.validate": validateRequestedDraft,

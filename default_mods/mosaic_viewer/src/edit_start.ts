@@ -1,11 +1,12 @@
 import type {
+  DraftStart,
   ModEngine,
   MosaicDraftEdits,
   MosaicInspection,
   MosaicShowLine,
 } from "../../mod_api.d.ts";
-import { buildDraftKey } from "./draft_store.ts";
-import type { DraftKind } from "./draft_store.ts";
+import { buildDraftKey } from "../../ui/kept_draft.ts";
+import type { DraftKind } from "../../ui/kept_draft.ts";
 import { showEditMode } from "./edit_page.ts";
 import type { EditStart } from "./edit_view.ts";
 import { describeError } from "./error_messages.ts";
@@ -15,9 +16,6 @@ import type { ViewerView } from "./viewer_view.ts";
 
 /** The scheme of the mosaics stored in this browser, the only ones edit mode saves over. */
 const BROWSER_FILE_PROTOCOL = "teselarium-browser:";
-
-/** The first text of a new mosaic, which `mosaics.edit` fills with the combination's title, mod, collection and sites. Its title stays when the combination's titles cannot be read. */
-const NEW_DRAFT_TEXT = 'mosaic:\n  title: "Untitled mosaic"\n';
 
 /** What the viewer says when `mode=edit` names a mosaic that is not stored in this browser. */
 export const ONLY_STORED_MESSAGE =
@@ -50,36 +48,26 @@ async function openSavedMosaic(
   }
 }
 
-/** The copy's draft: the mosaic's text with its mod and collection made absolute, as the inspection resolved them. */
-async function buildCopyContent(
-  engine: ModEngine,
-  inspection: MosaicInspection,
-): Promise<string> {
-  const result = await engine.request("mosaics.edit", {
-    content: inspection.content,
-    edits: { mod: inspection.mod, collection: inspection.collection },
-  });
-  return result.content;
-}
-
 /**
- * Edit mode for the viewed mosaic: `"edit"` saves over the stored mosaic,
- * `"copy"` saves a copy with absolute references. Leaving it shows the
- * mosaic in view mode again.
+ * Edit mode for the viewed mosaic, with the draft `mosaics.draft` starts:
+ * `"edit"` saves over the stored mosaic, `"copy"` saves a copy, whose
+ * references the engine made absolute. Leaving it shows the mosaic in view
+ * mode again.
  */
 export async function startViewerEditing(
   view: ViewerView,
   kind: Exclude<DraftKind, "new">,
 ): Promise<void> {
   const inspection = view.inspection;
-  let content = inspection.content;
-  if (kind === "copy") {
-    try {
-      content = await buildCopyContent(view.engine, inspection);
-    } catch (error) {
-      view.messages.replaceChildren(buildErrorAlert(describeError(error)));
-      return;
-    }
+  let draft: DraftStart;
+  try {
+    draft = await view.engine.request("mosaics.draft", {
+      mode: kind,
+      mosaic: inspection.source,
+    });
+  } catch (error) {
+    view.messages.replaceChildren(buildErrorAlert(describeError(error)));
+    return;
   }
   const start: EditStart = {
     kind,
@@ -87,9 +75,9 @@ export async function startViewerEditing(
       kind === "edit"
         ? `Edit "${inspection.title}"`
         : `Copy of "${inspection.title}"`,
-    content,
-    address: kind === "edit" ? inspection.source : null,
-    copiedFrom: kind === "copy" ? inspection.source : null,
+    content: draft.content,
+    address: draft.entry,
+    copiedFrom: draft.copiedFrom,
     storageKey: buildDraftKey(kind, inspection.source),
     onLeave: view.onShow,
     onSaved:
@@ -165,7 +153,8 @@ function showNothingSaved(title: string): Promise<void> {
 }
 
 /**
- * Edit mode for a new mosaic from a combination (`mode=new`): titled after
+ * Edit mode for a new mosaic from a combination (`mode=new`): the first
+ * text of `mosaics.draft`, which `mosaics.edit` fills, titled after
  * the combination, or "Untitled mosaic" when its titles cannot be read, with
  * its mod, its collection or none, and the `show` lines of its `sites`
  * mosaic, if any.
@@ -195,8 +184,9 @@ export async function startNewMosaic(
     if (show.length > 0) {
       edits.show = show;
     }
+    const draft = await engine.request("mosaics.draft", { mode: "new" });
     const result = await engine.request("mosaics.edit", {
-      content: NEW_DRAFT_TEXT,
+      content: draft.content,
       edits,
     });
     content = result.content;

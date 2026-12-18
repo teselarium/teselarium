@@ -5,12 +5,17 @@ import {
   buildOpenPermission,
   catchMethodError,
 } from "../../../test/method_contexts.ts";
-import { APP_BASE_URL, FIXTURES_BASE_URL } from "../../../test/app_files.ts";
+import {
+  APP_BASE_URL,
+  FIXTURES_BASE_URL,
+  readFixtureText,
+} from "../../../test/app_files.ts";
 import {
   fetchTestFile,
   readRequestedUrl,
   testTexts,
 } from "../../../test/test_files.ts";
+import type { BrowserFileReader } from "../../files/index.ts";
 import { COLLECTIONS_METHODS } from "./collections_methods.ts";
 import {
   INVALID_PARAMS,
@@ -63,6 +68,28 @@ function readRequestedUrls(fetchSpy: Mock<typeof fetch>): string[] {
   return requestedUrls;
 }
 
+async function readStoredText(
+  texts: ReadonlyMap<string, string>,
+  address: string,
+): Promise<string | null> {
+  return texts.get(address) ?? null;
+}
+
+async function readNoStoredBlob(): Promise<null> {
+  return null;
+}
+
+/** Stored files that answer `texts` by address, and no media. */
+function buildStoredFiles(
+  texts: ReadonlyMap<string, string>,
+): BrowserFileReader {
+  const storedFiles: BrowserFileReader = {
+    readText: readStoredText.bind(undefined, texts),
+    readBlob: readNoStoredBlob,
+  };
+  return storedFiles;
+}
+
 function returnNotVisible(): null {
   return null;
 }
@@ -92,8 +119,30 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
           `${BOOKS_URL}fictions.md`,
         ],
         issues: [],
+        content: readFixtureText("tiles/books_collection.yaml"),
       });
       expect(readRequestedUrls(fetchSpy)).toEqual([BOOKS_COLLECTION_SOURCE]);
+    });
+
+    it("Text of the collection file", async function answersContent(): Promise<void> {
+      const storedSource = "teselarium-browser:///r1/laureates/collection.yaml";
+      const storedText =
+        'collection:\n  title: "Laureates"\n  # The laureates, oldest first.\n  tiles:\n    - path: "./a.md"\n';
+      const { context, fetchSpy } = buildSpiedContext(["*"]);
+      context.fetchOptions = {
+        ...context.fetchOptions,
+        browserFiles: buildStoredFiles(new Map([[storedSource, storedText]])),
+      };
+
+      const inspection = (await inspectCollection(context, {
+        collection: storedSource,
+      })) as { content: string; tiles: string[] };
+
+      expect(inspection.content).toBe(storedText);
+      expect(inspection.tiles).toEqual([
+        "teselarium-browser:///r1/laureates/a.md",
+      ]);
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it("Collection folder", async function inspectsFolder(): Promise<void> {
@@ -287,5 +336,251 @@ describe("collections.inspect", function describeCollectionsInspect(): void {
       expect(inspection).toMatchObject({ source: REMOTE_COLLECTION_SOURCE });
       expect(readRequestedUrls(fetchSpy)).toEqual([REMOTE_COLLECTION_SOURCE]);
     });
+  });
+});
+
+describe("collections.draft", function describeCollectionsDraft(): void {
+  const STORED_SOURCE = "teselarium-browser:///r1/laureates/collection.yaml";
+  const STORED_TEXT =
+    'collection:\n  title: "Laureates"\n  tiles:\n    # The first one.\n    - path: "./a.md"\n';
+
+  function startDraft(
+    context: ModMethodContext,
+    params: object,
+  ): Promise<unknown> {
+    return COLLECTIONS_METHODS["collections.draft"](context, params as never);
+  }
+
+  it("New collection draft", async function startsNew(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([]);
+
+    const start = await startDraft(context, { mode: "new" });
+
+    expect(start).toEqual({
+      content: 'collection:\n  title: "Untitled collection"\n  tiles: []\n',
+      entry: null,
+      copiedFrom: null,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("Copy of a collection", async function startsCopy(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([
+      APP_BASE_URL.slice(0, -1),
+    ]);
+
+    const start = (await startDraft(context, {
+      mode: "copy",
+      collection: BOOKS_COLLECTION_REFERENCE,
+    })) as { content: string; entry: unknown; copiedFrom: unknown };
+
+    expect(start.content).toContain(`- url: "${BOOKS_URL}kallocain.md"`);
+    expect(start.content).not.toContain("path:");
+    expect(start.entry).toBeNull();
+    expect(start.copiedFrom).toBe(BOOKS_COLLECTION_SOURCE);
+    expect(readRequestedUrls(fetchSpy)).toEqual([BOOKS_COLLECTION_SOURCE]);
+  });
+
+  it("starts the edit of a stored collection from its text", async function startsEdit(): Promise<void> {
+    const { context } = buildSpiedContext(["*"]);
+    context.fetchOptions = {
+      ...context.fetchOptions,
+      browserFiles: buildStoredFiles(new Map([[STORED_SOURCE, STORED_TEXT]])),
+    };
+
+    const start = await startDraft(context, {
+      mode: "edit",
+      collection: STORED_SOURCE,
+    });
+
+    expect(start).toEqual({
+      content: STORED_TEXT,
+      entry: STORED_SOURCE,
+      copiedFrom: null,
+    });
+  });
+
+  it("Edit of a remote collection", async function refusesRemoteEdit(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext(["*"]);
+
+    const error = await catchMethodError(
+      startDraft.bind(undefined, context, {
+        mode: "edit",
+        collection: BOOKS_COLLECTION_REFERENCE,
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toMatch(
+      /^collections\.draft: only collections stored in this browser can be edited/,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a copy without the open permission", async function refusesWithoutGrant(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([]);
+
+    const error = await catchMethodError(
+      startDraft.bind(undefined, context, {
+        mode: "copy",
+        collection: REMOTE_COLLECTION_SOURCE,
+      }),
+    );
+
+    expect(error.code).toBe(PERMISSION_DENIED);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing collection for edit and copy", async function refusesMissingCollection(): Promise<void> {
+    const { context } = buildSpiedContext(["*"]);
+
+    const error = await catchMethodError(
+      startDraft.bind(undefined, context, { mode: "copy" }),
+    );
+
+    expect(error.message).toBe(
+      'collections.draft: "collection" must be a non-empty string',
+    );
+  });
+});
+
+describe("collections.validate and collections.edit", function describeDraftRequests(): void {
+  const LAUREATES_ADDRESS =
+    "teselarium-browser:///r1/laureates/collection.yaml";
+  const A = "https://tiles.example.net/a.md";
+  const B = "https://tiles.example.net/b.md";
+  const C = "https://tiles.example.net/c.md";
+  const ABC_DRAFT = `collection:\n  title: "Letters"\n  tiles:\n    - url: "${A}"\n    # Bee.\n    - url: "${B}"\n    - url: "${C}"\n`;
+
+  function sendDraftRequest(
+    method: "collections.validate" | "collections.edit",
+    context: ModMethodContext,
+    params: object,
+  ): Promise<unknown> {
+    return COLLECTIONS_METHODS[method](context, params as never);
+  }
+
+  it("Valid draft", async function validatesDraft(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([]);
+
+    const validation = (await sendDraftRequest(
+      "collections.validate",
+      context,
+      { content: ABC_DRAFT, collection: LAUREATES_ADDRESS },
+    )) as { errors: unknown[] };
+
+    expect(validation.errors).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("Draft fields", async function answersFields(): Promise<void> {
+    const { context } = buildSpiedContext([]);
+
+    const validation = await sendDraftRequest("collections.validate", context, {
+      content:
+        'collection:\n  title: "Laureates"\n  tiles:\n    - path: "./a.md"\n',
+      collection: LAUREATES_ADDRESS,
+    });
+
+    expect(validation).toEqual({
+      errors: [],
+      warnings: [],
+      draft: {
+        title: "Laureates",
+        description: null,
+        tiles: [
+          {
+            entry: { path: "./a.md" },
+            source: "teselarium-browser:///r1/laureates/a.md",
+            error: null,
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses a validation without content", async function refusesNoContent(): Promise<void> {
+    const { context } = buildSpiedContext([]);
+
+    const error = await catchMethodError(
+      sendDraftRequest.bind(undefined, "collections.validate", context, {}),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toBe(
+      'collections.validate: "content" must be a non-empty string',
+    );
+  });
+
+  it("Tiles reordered", async function reordersTiles(): Promise<void> {
+    const { context, fetchSpy } = buildSpiedContext([]);
+
+    const result = await sendDraftRequest("collections.edit", context, {
+      content: ABC_DRAFT,
+      edits: { tiles: [B, A, C] },
+    });
+
+    expect(result).toEqual({
+      content: `collection:\n  title: "Letters"\n  tiles:\n    # Bee.\n    - url: "${B}"\n    - url: "${A}"\n    - url: "${C}"\n`,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("Entry that does not resolve kept in place", async function keepsEntry(): Promise<void> {
+    const { context } = buildSpiedContext([]);
+    const content = `collection:\n  title: "Letters"\n  tiles:\n    - url: "${A}"\n    - path: "./b.md"\n    - url: "${C}"\n`;
+
+    const result = await sendDraftRequest("collections.edit", context, {
+      content,
+      edits: { tiles: [C, { entry: 2 }, A] },
+    });
+
+    expect(result).toEqual({
+      content: `collection:\n  title: "Letters"\n  tiles:\n    - url: "${C}"\n    - path: "./b.md"\n    - url: "${A}"\n`,
+    });
+  });
+
+  it("Unknown edit", async function refusesUnknownEdit(): Promise<void> {
+    const { context } = buildSpiedContext([]);
+
+    const error = await catchMethodError(
+      sendDraftRequest.bind(undefined, "collections.edit", context, {
+        content: ABC_DRAFT,
+        edits: { colour: "red" },
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toBe(
+      'collections.edit: "edits.colour" is not a draft edit',
+    );
+  });
+
+  it("refuses a draft that does not parse", async function refusesBrokenDraft(): Promise<void> {
+    const { context } = buildSpiedContext([]);
+
+    const error = await catchMethodError(
+      sendDraftRequest.bind(undefined, "collections.edit", context, {
+        content: "collection:\n\ttitle: x\n",
+        edits: { title: "y" },
+      }),
+    );
+
+    expect(error.code).toBe(INVALID_PARAMS);
+    expect(error.message).toMatch(
+      /^collections\.edit: the draft cannot be read: /,
+    );
+  });
+
+  it("writes a tile stored beside the collection as a path", async function writesPath(): Promise<void> {
+    const { context } = buildSpiedContext([]);
+
+    const result = (await sendDraftRequest("collections.edit", context, {
+      content: 'collection:\n  title: "Laureates"\n  tiles: []\n',
+      collection: LAUREATES_ADDRESS,
+      edits: { tiles: ["teselarium-browser:///r1/laureates/tiles/c.md"] },
+    })) as { content: string };
+
+    expect(result.content).toContain('    - path: "./tiles/c.md"\n');
   });
 });

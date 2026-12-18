@@ -23,6 +23,18 @@ import {
   keepsFilterNarrow,
   keepsOwnStylesToLayout,
 } from "./look_cases.ts";
+import {
+  addsTwoTiles,
+  editsCopyOfInstanceCollection,
+  keepsDraftBackAndForth,
+  movesTileWithKeyboard,
+  refusesEditOfRemoteCollection,
+  removesTileInForm,
+  restoresKeptDraft,
+  savesCopy,
+  showsBrokenYaml,
+  showsHistoryOfStoredCollection,
+} from "./edit_cases.ts";
 import { opensSelectedTile, showsRefusedOpen } from "./open_cases.ts";
 import {
   removesStoredCollection,
@@ -95,4 +107,17 @@ export default function registerViewerTests(t: ModTestRegistration): void {
     showsNothingForInstanceCollection,
   );
   t.test("removes a stored collection", removesStoredCollection);
+  t.test(
+    "Edit a copy of an instance collection",
+    editsCopyOfInstanceCollection,
+  );
+  t.test("Edit mode for a remote collection", refusesEditOfRemoteCollection);
+  t.test("History of a stored collection", showsHistoryOfStoredCollection);
+  t.test("Tile removed in the form", removesTileInForm);
+  t.test("Move with the keyboard", movesTileWithKeyboard);
+  t.test("Broken YAML", showsBrokenYaml);
+  t.test("Two tiles added", addsTwoTiles);
+  t.test("Back and forth", keepsDraftBackAndForth);
+  t.test("restores a kept draft", restoresKeptDraft);
+  t.test("Save a copy", savesCopy);
 }

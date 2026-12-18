@@ -6,7 +6,10 @@
  * picks. It reads the collection indexes with `collections.inspect` and the
  * tiles with `tiles.inspect`, 50 at a time, showing each batch as soon as it
  * is read.
- * The search field and the filters find tiles by what they say. "Import…"
+ * The search field and the filters find tiles by what they say. Checked
+ * tiles, kept across searches, can make a new collection ("New
+ * collection…") or be added to one of the user's ("Add to collection…"),
+ * through the app's save confirmation. "Import…"
  * and "Add by URL…" open the app's user catalog dialogs, and the explorer
  * lists the catalog again when it changes.
  *
@@ -30,17 +33,20 @@ import {
   showTilesLoading,
 } from "./explorer_page.ts";
 import type { ExplorerView } from "./explorer_view.ts";
-import { renderTileTable } from "./tile_table.ts";
-import { addReadAddress, listCatalogTiles } from "./tile_listing.ts";
-import type { TileListing } from "./tile_listing.ts";
+import { buildSelectionBar } from "./selection_bar.ts";
+import { renderTileTable } from "./tile_rows.ts";
+import { addReadAddress, listCatalogTiles } from "../../ui/tile_listing.ts";
+import type { TileListing } from "../../ui/tile_listing.ts";
 import {
   describeReadProgress,
-  readTileBatch,
-  splitIntoBatches,
-} from "./tile_reading.ts";
+  readTilesInBatches,
+} from "../../ui/tile_reading.ts";
 
 /** The viewer opened for a selected tile when the config names none. */
 const DEFAULT_VIEWER = "tile_viewer";
+
+/** The viewer a new collection opens in when the config names none. */
+const DEFAULT_COLLECTION_VIEWER = "collection_viewer";
 
 /** Starts a listing: the list is busy, and any listing started before is dropped. Returns its number. */
 function startListing(view: ExplorerView): number {
@@ -60,6 +66,26 @@ function recordReadAddresses(
   }
 }
 
+/** Draws a batch just read, unless a newer listing started. Answers whether to read on. */
+function drawReadBatch(
+  view: ExplorerView,
+  listing: number,
+  readTiles: InspectedTile[],
+  batch: string[],
+  batchTiles: InspectedTile[],
+): boolean {
+  if (listing !== view.listingCount) {
+    return false;
+  }
+  recordReadAddresses(view.listing, batch, batchTiles);
+  renderReadTiles(view, readTiles);
+  view.progress.textContent = describeReadProgress(
+    readTiles.length,
+    view.listing.sources.length,
+  );
+  return true;
+}
+
 /**
  * Reads the listing's tiles batch by batch, drawing each batch as soon as
  * it is read and saying how many are read, until a newer listing starts.
@@ -69,21 +95,34 @@ async function readListedTiles(
   listing: number,
 ): Promise<void> {
   const total = view.listing.sources.length;
-  const readTiles: InspectedTile[] = [];
   view.progress.textContent = describeReadProgress(0, total);
-  for (const batch of splitIntoBatches(view.listing.sources)) {
-    const batchTiles = await readTileBatch(view.engine, batch);
-    if (listing !== view.listingCount) {
-      return;
-    }
-    recordReadAddresses(view.listing, batch, batchTiles);
-    readTiles.push(...batchTiles);
-    renderReadTiles(view, [...readTiles]);
-    view.progress.textContent = describeReadProgress(readTiles.length, total);
-  }
+  await readTilesInBatches(
+    view.engine,
+    view.listing.sources,
+    drawReadBatch.bind(undefined, view, listing),
+  );
   if (total === 0) {
     renderReadTiles(view, []);
   }
+}
+
+/** The user's collections stored in this browser, with the titles their indexes give, in catalog order. */
+function listStoredCollections(
+  catalog: Catalog,
+  listing: TileListing,
+): ExplorerView["storedCollections"] {
+  const stored: ExplorerView["storedCollections"] = [];
+  for (const entry of catalog.collections) {
+    if (entry.listedBy !== "user" || entry.place !== "browser") {
+      continue;
+    }
+    for (const collection of listing.collections) {
+      if (collection.source === entry.source) {
+        stored.push(collection);
+      }
+    }
+  }
+  return stored;
 }
 
 /** Lists the catalog's tiles and reads them, unless a newer listing started meanwhile. */
@@ -97,6 +136,7 @@ async function drawListing(
     return;
   }
   view.listing = tileListing;
+  view.storedCollections = listStoredCollections(catalog, tileListing);
   renderCollectionAlerts(view, tileListing);
   await readListedTiles(view, listing);
 }
@@ -140,6 +180,13 @@ export default async function mount(
       failedCollections: [],
     },
     listingCount: 0,
+    collectionViewer: String(
+      context.config.collection_viewer ?? DEFAULT_COLLECTION_VIEWER,
+    ),
+    selected: new Set(),
+    selectionBar: buildSelectionBar(),
+    selectionStep: "actions",
+    storedCollections: [],
   };
   view.finder.onChange = renderTileTable.bind(undefined, view);
   view.progress.setAttribute("role", "status");

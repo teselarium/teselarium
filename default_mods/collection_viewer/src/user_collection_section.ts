@@ -8,10 +8,11 @@ import { renderCollection } from "./viewer_page.ts";
 import { inspectTarget, showError } from "./viewer_view.ts";
 import type { ViewerView } from "./viewer_view.ts";
 
-/** What a user collection offers: its file's update and export, and its removal, which keeps its tiles. */
+/** What a user collection offers: its file's update, export and history, and its removal, which keeps its tiles. */
 const COLLECTION_ACTIONS: readonly UserEntryAction[] = [
   "update",
   "export",
+  "history",
   "remove",
 ];
 
@@ -49,8 +50,8 @@ export async function readUserCollection(view: ViewerView): Promise<void> {
   }
 }
 
-/** After an update: the collection inspected anew and shown again, with its section. */
-async function showCollectionAnew(view: ViewerView): Promise<void> {
+/** After an update, a restore or a save: the collection inspected anew and shown again, with its section. */
+export async function showCollectionAnew(view: ViewerView): Promise<void> {
   const reading = await inspectTarget(view.engine, view.target);
   if (reading.inspection === null) {
     showError(view, reading.error);

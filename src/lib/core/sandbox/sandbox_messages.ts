@@ -192,7 +192,8 @@ function readTestsFailed(params: unknown): SandboxTestReport | null {
 /**
  * Whether `value` is an answer `method` accepts: `null` for `mods.open` and
  * `mosaics.open`, a mapping for `catalog.list`, whose catalog the test runner
- * checked, a mosaic address or `null` for `userCatalog.save`, and a boolean
+ * checked, a mosaic or collection address or `null` for `userCatalog.save`,
+ * and a boolean
  * for the others.
  */
 function isAnswerValue(method: AnswerMethod, value: unknown): boolean {

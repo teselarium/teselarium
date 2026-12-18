@@ -4,7 +4,7 @@ import type {
   StoredVersionKind,
 } from "../core/storage/index.ts";
 
-/** How many of a stored mosaic's newest versions are kept, besides the synced one. */
+/** How many of a stored entry's newest versions are kept, besides the synced one. */
 export const MAX_KEPT_VERSIONS = 20;
 
 /** Newest first: ISO 8601 times in UTC sort as text. */
@@ -19,7 +19,7 @@ function compareNewestFirst(
 }
 
 /**
- * The versions to delete so that a stored mosaic keeps its 20 newest
+ * The versions to delete so that a stored entry keeps its 20 newest
  * versions and, always, the one it was last imported, updated from a file
  * or exported with, at `syncedAt`. Gives their keys, oldest last.
  */
@@ -38,8 +38,8 @@ export function pruneVersions(
 }
 
 /**
- * Whether a stored mosaic's text differs from the text it was last
- * imported, updated from a file or exported with, `null` for a mosaic saved
+ * Whether a stored entry's text differs from the text it was last
+ * imported, updated from a file or exported with, `null` for an entry saved
  * in the app and never exported.
  */
 export function isChangedSinceExport(

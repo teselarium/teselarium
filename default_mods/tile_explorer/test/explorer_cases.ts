@@ -17,6 +17,7 @@ import {
   mountWithCatalog,
   readCollectionSource,
   readCountText,
+  COLUMNS,
   readCell,
   readPlaceTexts,
   readProgressText,
@@ -50,7 +51,9 @@ export async function listsUnreadableTileAsAlert(
   context.expect(address.endsWith(readTilePath("missing.md"))).toBe(true);
   context.expect(alert.textContent).toContain("404");
   const alertRow = alert.closest("tr") as HTMLElement;
-  context.expect(readCell(alertRow, 3).querySelector("button")).toBe(null);
+  context
+    .expect(readCell(alertRow, COLUMNS.actions).querySelector("button"))
+    .toBe(null);
   context.expect(listRowLabels(context)).toEqual(["We"]);
 }
 
@@ -118,7 +121,9 @@ export async function namesTheCollectionsOfEachTile(
 
   const lines: string[] = [];
   for (const title of ["Kallocain", "Human Acts", "We", "notes.md"]) {
-    lines.push(readCell(findRow(context, title), 1).textContent);
+    lines.push(
+      readCell(findRow(context, title), COLUMNS.collections).textContent,
+    );
   }
   context
     .expect(lines)

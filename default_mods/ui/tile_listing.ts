@@ -3,8 +3,8 @@ import type {
   CatalogEntry,
   CollectionInspection,
   ModEngine,
-} from "../../mod_api.d.ts";
-import type { FinderCollection } from "../../ui/tile_search.ts";
+} from "../mod_api.d.ts";
+import type { FinderCollection } from "./tile_search.ts";
 import { describeError } from "./error_messages.ts";
 
 /** A catalog collection that cannot be inspected: its source and why. */

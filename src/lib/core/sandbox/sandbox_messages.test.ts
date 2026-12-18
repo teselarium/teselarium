@@ -141,6 +141,34 @@ describe("readSandboxTestReport", function describeReadTestReport(): void {
     }
   });
 
+  it("Save answered: reads a mosaic or collection address, or null, as the answer to userCatalog.save", function readsSaveAnswers(): void {
+    for (const value of [
+      "teselarium-browser:///fixture/laureates_my_way.yaml",
+      "teselarium-browser:///fixture/favourite_laureates.yaml",
+      null,
+    ]) {
+      const report = readSandboxTestReport("sandbox.answerQueued", {
+        method: "userCatalog.save",
+        value,
+      });
+
+      expect(report).toEqual({
+        kind: "answerQueued",
+        method: "userCatalog.save",
+        value,
+      });
+    }
+  });
+
+  it("Wrong save answer: gives null for a boolean answer to userCatalog.save", function rejectsSaveBoolean(): void {
+    expect(
+      readSandboxTestReport("sandbox.answerQueued", {
+        method: "userCatalog.save",
+        value: true,
+      }),
+    ).toBeNull();
+  });
+
   it("reads a null answer to mods.open", function readsModsOpenAnswer(): void {
     const report = readSandboxTestReport("sandbox.answerQueued", {
       method: "mods.open",

@@ -142,7 +142,7 @@ export async function editsCopyOfMosaic(context: CaseContext): Promise<void> {
   context.expect(readHeading(context)).toBe('Copy of "Shown mosaic"');
   context
     .expect(readTextarea(context).value)
-    .toContain(FIXTURE_PATHS.fixtureMod);
+    .toContain(`${FIXTURE_PATHS.fixtureModFolder}"`);
   context
     .expect(readTextarea(context).value)
     .toContain(FIXTURE_PATHS.fixtureCollection);
@@ -155,6 +155,25 @@ export async function startsCopyFromLink(context: CaseContext): Promise<void> {
   await context.waitFor(findFormInput.bind(undefined, context, "title"));
   context.expect(readHeading(context)).toBe('Copy of "Shown mosaic"');
   context.expect(findFormInput(context, "title")?.value).toBe("Shown mosaic");
+}
+
+export async function startsCopyWithDraftRequest(
+  context: CaseContext,
+): Promise<void> {
+  await mountCopy(context);
+
+  const modInput = await context.waitFor(
+    findFormInput.bind(undefined, context, "mod"),
+  );
+  const draftRequests = findRequests(context, "mosaics.draft");
+  context.expect(draftRequests.length).toBe(1);
+  context.expect(draftRequests[0].params).toEqual({
+    mode: "copy",
+    mosaic: resolveFixture(FIXTURE_PATHS.shownMosaic),
+  });
+  context
+    .expect(modInput.value)
+    .toBe(resolveFixture(FIXTURE_PATHS.fixtureModFolder));
 }
 
 export async function refusesEditOfRemoteMosaic(

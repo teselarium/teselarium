@@ -1,4 +1,4 @@
-import type { InspectedTile, ModEngine } from "../../mod_api.d.ts";
+import type { InspectedTile, ModEngine } from "../mod_api.d.ts";
 import { describeError } from "./error_messages.ts";
 
 /** The most tiles one `tiles.inspect` reads, so the list shows each batch as soon as it is read. */
@@ -50,4 +50,34 @@ export function describeReadProgress(read: number, total: number): string {
   }
   const progress = `Read ${read} of ${total} tiles`;
   return progress;
+}
+
+/**
+ * Called with the tiles read so far, the batch just read and its tiles.
+ * Answers whether to read on: `false` once a newer reading started.
+ */
+export type TileBatchCallback = (
+  readTiles: InspectedTile[],
+  batch: string[],
+  batchTiles: InspectedTile[],
+) => boolean;
+
+/**
+ * Reads the tiles at `sources` batch by batch, in list order, calling
+ * `onBatch` after each one, so a list shows each batch as soon as it is
+ * read, until `onBatch` answers `false`.
+ */
+export async function readTilesInBatches(
+  engine: ModEngine,
+  sources: readonly string[],
+  onBatch: TileBatchCallback,
+): Promise<void> {
+  const readTiles: InspectedTile[] = [];
+  for (const batch of splitIntoBatches(sources)) {
+    const batchTiles = await readTileBatch(engine, batch);
+    readTiles.push(...batchTiles);
+    if (!onBatch([...readTiles], batch, batchTiles)) {
+      return;
+    }
+  }
 }

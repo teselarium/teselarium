@@ -1,4 +1,5 @@
-import { buildActionIcon } from "./icons.ts";
+import { buildActionIcon, buildIcon } from "./icons.ts";
+import type { IconName } from "./icons.ts";
 import { addPartStyle } from "./part_styles.ts";
 import type { PartStyle } from "./part_styles.ts";
 
@@ -46,28 +47,23 @@ export function buildActionButton(
   return button;
 }
 
-/** An icon button: the action whose icon it shows, the accessible name that says what it acts on, its click handler and optionally its variant. */
+/** An icon button: the icon it shows, by name, the accessible name that says what it does, its click handler and optionally its variant. */
 export interface IconButtonOptions {
-  action: string;
+  icon: IconName;
   accessibleName: string;
   handleClick: (event: MouseEvent) => void;
   variant?: ActionVariant;
 }
 
 /**
- * A button that shows only the icon of an action (see icons.ts), such as
- * "View": a `<button type="button" data-tes-size="icon">`, which the base
- * stylesheet draws as a square, named by `aria-label`, such as
- * "View Kallocain", since its icon says nothing to a screen reader. Throws
- * for an action that has no icon, as a button without one would be empty.
+ * A button that shows only an icon (see icons.ts), such as `view` or
+ * `arrow-up`: a `<button type="button" data-tes-size="icon">`, which the
+ * base stylesheet draws as a square, named by `aria-label`, such as
+ * "View Kallocain" or "Move Kallocain up", since its icon says nothing to a
+ * screen reader.
  */
 export function buildIconButton(options: IconButtonOptions): HTMLButtonElement {
-  const icon = buildActionIcon(options.action);
-  if (icon === null) {
-    throw new Error(
-      `The icon button "${options.accessibleName}" names the action "${options.action}", which has no icon in ui/icons.ts.`,
-    );
-  }
+  const icon = buildIcon(options.icon);
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.tesSize = "icon";

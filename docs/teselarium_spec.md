@@ -8,6 +8,8 @@
 - **Tile Collection**: List of tiles paths or urls in yaml format.
 - **Mosaic Design (Mod)**: Javascript plugin that allows to visualize and interact with a collection of tiles of a given tile type. 
 - **Mosaic**: Shareable yaml file that opens a mosaic design with a tile collection: it overrides the mod's configuration, maps the collection's field names to the mod's tile type and declares the media hosts the tiles need.
+- **Draft**: The unsaved text of a mosaic or tile collection file the user edits in the app, with the address it will be saved at, or none for a new one. It starts from a stored entry ("Edit"), from a copy of any entry, whose relative references are made absolute ("Edit a copy"), or new, and it is saved through the app's save confirmation.
+- **Collection draft**: A draft of a tile collection file. Its relative tile paths resolve against the address it will be saved at, so a new collection lists each tile by its absolute `url`. Its edits keep the file's comments and each kept tile entry as written, and it is validated without requesting any tile.
 - **Entry**: An item of the user catalog: a file the user imported into this browser (stored) or added by its address (remote).
 - **Entry kind**: What an entry's file is: a mod, a mosaic, a tile collection or a tile. The import reads it from the file's content, not its name.
 - **Loose tile**: A tile that no collection of the same import lists. It is imported as a tile of no collection.

@@ -19,6 +19,7 @@ This library fetches and parses any file, for tiles, mods and later mosaics. It 
   - Source path of the input as a string.
   - Content is the yaml parsed as an object.
   - It uses the same plain-data rules as the frontmatter: a single document holding only strings, numbers, booleans, null, lists and mappings; unquoted dates stay strings and other YAML tags are rejected. The top level must be a mapping.
+- A YAML document core. It edits a YAML document and keeps its comments, key order and quoting, so the app's editors change only what the user changed. It knows no kind of file: each kind decides which text is its document and which keys it edits.
 
 ## Module Details
 
@@ -125,3 +126,14 @@ const file = await fetchFile("./book_collection.yaml", {
 const parsedYaml = parseYaml(file);
 // parsedYaml.content.collection is a mapping
 ```
+
+### YAML document core
+
+Implemented in `src/lib/files/yaml_document.ts`. Each function takes or gives a `Document` of the `yaml` package, so a kind of file can edit a whole file as one document, as mosaics (`applyMosaicEdits`, see the [mosaic module](../mosaic/README.md)) and collections (`applyCollectionEdits`, see the [tile module](../tile/README.md)) do, or only a part of it, such as a tile's front matter.
+
+- `readYamlDocument(fetchedFile)`: reads the text as a `Document` that keeps comments, order and quoting, after checking it with `parseYaml`'s rules, so a text the loaders refuse is refused here too. Raises `YamlParseError`; its line is the line inside the text it was given, so a kind whose document starts later in its file adds that offset.
+- `writeYamlDocument(document)`: the document's text, written back with its comments, order and quoting, without folding long lines.
+- `setQuotedText(document, path, value, keyOrder)`: sets a text at a path whose parent mapping exists. A value it replaces keeps its quoting; a new key is double-quoted and placed in `keyOrder`, the order of its parent's keys, before the first key that comes after it, and after every listed key when `keyOrder` does not list it. `null` removes the key.
+- `removePath(document, path)`: removes the key at a path; a path that is not there changes nothing.
+- `insertKeyInOrder(document, mapping, key, node, keyOrder)` and `createQuotedNode(document, value, flow)`: the two steps of `setQuotedText`, for values that are not a text, such as a list of names or of tile entries: a new node with its strings in double quotes, as Teselarium files are written, and its key placed in `keyOrder`.
+

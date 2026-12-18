@@ -28,6 +28,11 @@ import {
   keepIfCurrent,
 } from "./read_tickets.ts";
 import { Badge } from "../Badge.tsx";
+import {
+  BadgedChange,
+  DraftProblemList,
+  SaveChangeList,
+} from "./SaveDialogParts.tsx";
 import { GONE_ENTRY_MESSAGE } from "./UpdateDialog.tsx";
 import { readDraftMosaic, validateUserDraft } from "./user_catalog_reads.ts";
 import {
@@ -179,6 +184,7 @@ async function saveDraft(
       ? []
       : await readUserCatalogVersions(store, check.entry.address);
   const plan = planSave({
+    entryKind: "mosaic",
     draft: content,
     title: draft.title,
     entry: check.entry,
@@ -242,9 +248,8 @@ function renderChange(
     );
   }
   return (
-    <li
+    <BadgedChange
       key={index}
-      className="flex flex-wrap items-center gap-2 py-1"
       data-mosaic-change="show"
       data-show-change={change.change}
     >
@@ -253,36 +258,7 @@ function renderChange(
         {change.host}
       </Badge>
       <span>{describeChange(change, isNew)}</span>
-    </li>
-  );
-}
-
-function describeProblem(problem: DraftProblem): string {
-  if (problem.line === null) {
-    return problem.message;
-  }
-  return `Line ${problem.line}: ${problem.message}`;
-}
-
-function renderProblems(
-  problems: DraftProblem[],
-  label: string,
-  className: string,
-): ReactElement | null {
-  if (problems.length === 0) {
-    return null;
-  }
-  const items: ReactElement[] = [];
-  for (const [index, problem] of problems.entries()) {
-    items.push(<li key={index}>{describeProblem(problem)}</li>);
-  }
-  return (
-    <ul
-      aria-label={label}
-      className={`m-0 max-h-[30vh] list-none overflow-y-auto p-0 text-sm wrap-anywhere ${className}`}
-    >
-      {items}
-    </ul>
+    </BadgedChange>
   );
 }
 
@@ -306,22 +282,18 @@ function renderChanges(check: SaveCheck): ReactElement {
   return (
     <>
       <p className="m-0 text-sm">{describeIntro(check)}</p>
-      {items.length === 0 ? null : (
-        <ul
-          aria-label="Changes"
-          data-save-changes=""
-          className="m-0 max-h-[40vh] min-h-0 list-none divide-y overflow-y-auto p-0 text-sm wrap-anywhere"
-        >
-          {items}
-        </ul>
-      )}
+      {items.length === 0 ? null : <SaveChangeList>{items}</SaveChangeList>}
       {hasShowLines ? (
         <StageDialogDescription>
           Saving allows the sites of its show lines for this mosaic, so opening
           it asks nothing about them. Settings lists them under the mosaic.
         </StageDialogDescription>
       ) : null}
-      {renderProblems(check.warnings, "Warnings", "text-warning")}
+      <DraftProblemList
+        problems={check.warnings}
+        label="Warnings"
+        className="text-warning"
+      />
     </>
   );
 }
@@ -339,7 +311,11 @@ function renderBody(state: SaveState): ReactElement | null {
         <p className="m-0 text-sm">
           The mosaic has errors, so it cannot be saved:
         </p>
-        {renderProblems(state.check.errors, "Errors", "text-destructive")}
+        <DraftProblemList
+          problems={state.check.errors}
+          label="Errors"
+          className="text-destructive"
+        />
       </>
     );
   }

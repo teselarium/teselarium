@@ -28,19 +28,15 @@ const VIEWER_STYLE = `
   [data-tes-part="action-bar"] > form { margin: 0 0 0 auto; }
   section { margin-top: var(--tes-space-4); }
   section[aria-labelledby] { margin-top: 0; }
-  [role="tablist"] { margin-top: var(--tes-space-4); }
-  [role="tabpanel"] { margin-top: var(--tes-space-4); }
   fieldset { display: grid; gap: var(--tes-space-3); }
   fieldset > p, pre { margin: 0; }
   fieldset h3 { margin: 0 0 var(--tes-space-2); }
-  textarea[name="content"] { box-sizing: border-box; width: 100%; max-width: 100%; }
   /* The alias fields and the config's two parts: as many columns at least 14rem wide as fit. */
   .edit-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--tes-space-3) var(--tes-space-4); }
   /* The site rows share the header row's columns: each row's host, reason and "Remove" are cells of one grid. */
   .site-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; gap: var(--tes-space-2); }
   .site-rows > div { display: contents; }
   .site-rows:not(:has([data-show-row])) { display: none; }
-  ul[aria-label="Problems"] { padding-left: 0; list-style: none; }
   /* Below 30rem, each site row is a block: its host above its reason, then "Remove", without the header row. */
   @media (max-width: 29.99rem) {
     .site-rows { grid-template-columns: minmax(0, 1fr); gap: var(--tes-space-4); }

@@ -597,6 +597,7 @@ describe("mosaic module entry point", function describeEntryPoint(): void {
       "DRAFT_ADDRESS",
       "MosaicEditError",
       "MosaicFormatError",
+      "NEW_MOSAIC_DRAFT",
       "aliasCollectionTiles",
       "applyMosaicAliases",
       "applyMosaicEdits",

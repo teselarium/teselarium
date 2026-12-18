@@ -679,6 +679,11 @@ const TILE_EXPLORER_CASES = [
   "imports with an answer",
   "keeps its own styles to layout",
   "draws the table on the card background",
+  "Selection across searches",
+  "selects every shown tile from the header",
+  "Collection from three tiles",
+  "offers the stored collections to add to",
+  "No stored collection",
 ];
 
 /** The cases of the collection viewer's test file (default_mods/collection_viewer/test/test.ts), in order. */
@@ -715,6 +720,16 @@ const COLLECTION_VIEWER_CASES = [
   "shows where a remote collection comes from",
   "shows nothing of the kind for an instance collection",
   "removes a stored collection",
+  "Edit a copy of an instance collection",
+  "Edit mode for a remote collection",
+  "History of a stored collection",
+  "Tile removed in the form",
+  "Move with the keyboard",
+  "Broken YAML",
+  "Two tiles added",
+  "Back and forth",
+  "restores a kept draft",
+  "Save a copy",
 ];
 
 /** The cases of the mosaic explorer's test file (default_mods/mosaic_explorer/test/test.ts), in order. */
@@ -772,6 +787,7 @@ const MOSAIC_VIEWER_CASES = [
   "offers no folder export for a single file",
   "edits a copy of the viewed mosaic",
   "starts a copy from its link",
+  "Copy started with mosaics.draft",
   "refuses to edit a mosaic not stored in this browser",
   "says a mode it cannot use",
   "starts a new mosaic from a combination",
@@ -4327,6 +4343,232 @@ async function saveDownload(
   return saved;
 }
 
+/** The number of tiles the edited collection lists. */
+const EDITED_TILE_COUNT = 10;
+
+/** A stored collection of ten tiles with long titles, and a stored tile it does not list. */
+function buildEditedCollectionSeed(): UserCatalogSeed {
+  const collection = buildStoredSeedEntry(
+    "laureates/collection.yaml",
+    "collection",
+  );
+  const extra = buildStoredSeedEntry("laureates/tiles/extra.md", "tile");
+  const lines = ["collection:", '  title: "Laureates"', "  tiles:"];
+  const seed: UserCatalogSeed = {
+    entries: [collection, extra],
+    files: {
+      [extra.address]: '---\ntitle: "Extra laureate"\n---\n\nExtra\n',
+    },
+  };
+  for (let index = 1; index <= EDITED_TILE_COUNT; index += 1) {
+    const path = `laureates/tiles/t${index}.md`;
+    const tile = buildStoredSeedEntry(path, "tile");
+    seed.entries.push(tile);
+    seed.files[tile.address] =
+      `---\ntitle: "Laureate number ${index}, whose name is far too long to fit on one line of a phone"\n---\n`;
+    lines.push(`    - path: "./tiles/t${index}.md"`);
+  }
+  seed.files[collection.address] = `${lines.join("\n")}\n`;
+  return seed;
+}
+
+/** Seeds the edited collection, opens the collection viewer in edit mode for it, and waits for its titled rows. */
+async function openEditedCollection(page: Page): Promise<FrameLocator> {
+  await page.goto("/#/");
+  const seed = buildEditedCollectionSeed();
+  await seedUserCatalog(page, seed);
+  await page.goto(
+    `/#/run?mod=collection_viewer&target=${encodeURIComponent(seed.entries[0].address)}&mode=edit`,
+  );
+  const viewer = collectionViewerFrame(page);
+  await expect(viewer.getByRole("heading", { level: 1 })).toHaveText(
+    'Edit "Laureates"',
+  );
+  await expect(
+    viewer.getByRole("button", { name: /^Move Laureate number 1,.* up$/ }),
+  ).toBeVisible();
+  return viewer;
+}
+
+/** What the phone test reads of the form's tile rows. */
+interface TileRowsLayout {
+  rowCount: number;
+  narrowestRowRatio: number;
+  smallestButton: number;
+  scrollsSideways: boolean;
+  wrapsLabels: boolean;
+}
+
+/** Runs in the collection viewer's frame: how its form's tile rows lay out. Self-contained. */
+function readTileRowsLayout(): TileRowsLayout {
+  const table = document.querySelector("#draft-form table");
+  if (table === null) {
+    throw new Error("Expected the form's tile table");
+  }
+  const tableWidth = table.getBoundingClientRect().width;
+  let narrowestRowRatio = Number.POSITIVE_INFINITY;
+  let smallestButton = Number.POSITIVE_INFINITY;
+  let wrapsLabels = true;
+  const rows = table.querySelectorAll("tbody > tr");
+  for (const row of rows) {
+    narrowestRowRatio = Math.min(
+      narrowestRowRatio,
+      row.getBoundingClientRect().width / tableWidth,
+    );
+    const label = row.querySelector("td");
+    if (label !== null && label.scrollWidth > label.clientWidth) {
+      wrapsLabels = false;
+    }
+    for (const button of row.querySelectorAll("button")) {
+      const box = button.getBoundingClientRect();
+      smallestButton = Math.min(smallestButton, box.width, box.height);
+    }
+  }
+  const root = document.documentElement;
+  const layout: TileRowsLayout = {
+    rowCount: rows.length,
+    narrowestRowRatio,
+    smallestButton,
+    scrollsSideways: root.scrollWidth > root.clientWidth,
+    wrapsLabels,
+  };
+  return layout;
+}
+
+/** Runs in a mod's frame: the focused element's outline style and width. */
+function readFocusedOutlineOf(): { style: string; width: string } {
+  const focused = document.activeElement ?? document.body;
+  const outline = {
+    style: getComputedStyle(focused).outlineStyle,
+    width: getComputedStyle(focused).outlineWidth,
+  };
+  return outline;
+}
+
+test.describe("Editing collections in the viewer", function describeCollectionEditing(): void {
+  test("Tile rows on a phone", async function stacksTileRows({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    await openEditedCollection(page);
+    const frame = await findModFrame(page, "Collection Viewer");
+
+    const layout = await frame.evaluate(readTileRowsLayout);
+
+    expect(layout.rowCount).toBe(EDITED_TILE_COUNT);
+    expect(layout.narrowestRowRatio).toBeGreaterThan(0.99);
+    expect(layout.smallestButton).toBeGreaterThanOrEqual(32);
+    expect(layout.scrollsSideways).toBe(false);
+    expect(layout.wrapsLabels).toBe(true);
+  });
+
+  test("Save bar on a phone", async function keepsCollectionSaveInView({
+    page,
+  }): Promise<void> {
+    await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+    const viewer = await openEditedCollection(page);
+    const frame = await findModFrame(page, "Collection Viewer");
+    const frameHeight = await frame.evaluate(readFrameHeight);
+
+    const bar = viewer.locator('[data-tes-part="action-bar"]');
+    await expect(bar.locator("output")).toHaveText(
+      `${EDITED_TILE_COUNT} tiles`,
+    );
+    const barBox = await expectInFrame(bar, frameHeight);
+    expect(barBox.bottom).toBeGreaterThan(frameHeight - 1);
+    for (const name of ["Save", "Cancel"]) {
+      const box = await expectInFrame(
+        bar.getByRole("button", { name, exact: true }),
+        frameHeight,
+      );
+      expect(box.height).toBeGreaterThanOrEqual(32);
+    }
+  });
+
+  test("Icon buttons' focus ring in both schemes", async function ringsIconButtons({
+    page,
+  }): Promise<void> {
+    await page.emulateMedia({ colorScheme: "light" });
+    const viewer = await openEditedCollection(page);
+    const frame = await findModFrame(page, "Collection Viewer");
+    const moveUp = viewer.getByRole("button", {
+      name: /^Move Laureate number 2,.* up$/,
+    });
+
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-tes-color-scheme",
+        scheme,
+      );
+      await moveUp.focus();
+      const outline = await frame.evaluate(readFocusedOutlineOf);
+      expect(outline.style).toBe("solid");
+      expect(outline.width).toBe("3px");
+    }
+  });
+
+  test("Move with the keyboard", async function movesWithEnter({
+    page,
+  }): Promise<void> {
+    const viewer = await openEditedCollection(page);
+    const moveUp = viewer.getByRole("button", {
+      name: /^Move Laureate number 3,.* up$/,
+    });
+
+    await moveUp.focus();
+    await page.keyboard.press("Enter");
+
+    const labels = viewer.locator("#draft-form tbody > tr > td:first-child");
+    await expect(labels.nth(1)).toHaveText(/^Laureate number 3,/);
+    await expect(moveUp).toBeFocused();
+    await expect(viewer.locator('textarea[name="content"]')).toHaveValue(
+      /t3\.md"\n {4}- path: "\.\/tiles\/t2\.md/,
+    );
+  });
+
+  test("Save that adds a tile", async function savesAddedTile({
+    page,
+  }): Promise<void> {
+    await page.goto("/#/");
+    const seed = buildEditedCollectionSeed();
+    await seedUserCatalog(page, seed);
+    await page.goto(
+      `/#/run?mod=collection_viewer&target=${encodeURIComponent(seed.entries[0].address)}`,
+    );
+    const viewer = collectionViewerFrame(page);
+    await viewer.getByRole("button", { name: "Edit", exact: true }).click();
+    await viewer.getByRole("button", { name: "Add tiles…" }).click();
+    await viewer.getByLabel("Search").fill("Extra");
+    await viewer
+      .getByRole("checkbox", { name: "Select Extra laureate" })
+      .check();
+    await viewer.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(
+      viewer.getByRole("button", { name: "Add tiles…" }),
+    ).toBeFocused();
+    await expect(viewer.locator('textarea[name="content"]')).toHaveValue(
+      /- path: "\.\/tiles\/extra\.md"\n$/,
+    );
+
+    await viewer.getByRole("button", { name: "Save", exact: true }).click();
+    const dialog = page.locator("dialog[open]");
+    await expect(
+      dialog.getByRole("heading", { name: "Save collection" }),
+    ).toBeVisible();
+    await expect(dialog.locator("[data-tile-change=added]")).toHaveText(
+      "AddedExtra laureate",
+    );
+    await dialog.getByRole("button", { name: "Save" }).click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(viewer.getByRole("heading", { level: 1 })).toHaveText(
+      "Laureates",
+    );
+    await expect(viewer.getByText(`Showing 11 of 11 tiles`)).toBeVisible();
+  });
+});
+
 test.describe("Exporting and downloading mosaics", function describeExplorerExport(): void {
   test("Download a catalog mosaic from the explorer", async function downloadsFromCard({
     page,
@@ -4685,6 +4927,216 @@ test.describe(
         .poll(readLowestTableBadgeContrast.bind(undefined, page))
         .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
       await expectFocusRings(page, "Stored tile");
+    });
+  },
+);
+
+/** A stored collection, "Laureates", listing one stored tile, and three stored tiles of no collection. */
+function buildSelectionSeed(): UserCatalogSeed {
+  const seed = buildStoredCollectionSeed("Laureates");
+  for (const name of ["Loose one", "Loose two", "Loose three"]) {
+    const fileName = name.toLowerCase().replace(" ", "_");
+    const tile = buildStoredSeedEntry(`loose/${fileName}.md`, "tile");
+    seed.entries.push(tile);
+    seed.files[tile.address] = `---\ntitle: "${name}"\n---\n\n${name}.\n`;
+  }
+  return seed;
+}
+
+async function openSelectionExplorer(page: Page): Promise<FrameLocator> {
+  await page.goto("/#/");
+  await seedUserCatalog(page, buildSelectionSeed());
+  await page.goto(TILE_EXPLORER_RUN_LINK);
+  await waitForTileList(page);
+  return tileExplorerFrame(page);
+}
+
+/** What the phone test reads of the stacked rows and their checkboxes. */
+interface SelectionLayout {
+  checkboxFirst: boolean[];
+  smallestTarget: number;
+}
+
+/** Runs in the tile explorer's frame: whether each stacked row starts with its checkbox, and the smallest checkbox target. Self-contained. */
+function readSelectionLayout(): SelectionLayout {
+  const checkboxFirst: boolean[] = [];
+  let smallestTarget = Number.POSITIVE_INFINITY;
+  for (const row of document.querySelectorAll(
+    '[data-tes-part="tile-table"] tbody > tr',
+  )) {
+    const first = row.firstElementChild;
+    const target = first?.querySelector('[data-tes-part="tile-check"]');
+    if (row.querySelector('[role="alert"]') !== null) {
+      continue;
+    }
+    checkboxFirst.push(target !== null && target !== undefined);
+    if (target !== null && target !== undefined) {
+      const box = target.getBoundingClientRect();
+      smallestTarget = Math.min(smallestTarget, box.width, box.height);
+    }
+  }
+  const layout: SelectionLayout = { checkboxFirst, smallestTarget };
+  return layout;
+}
+
+/** The colors of a selected and an unselected row. */
+interface SelectedRowColors {
+  selectedFill: string;
+  unselectedFill: string;
+  selectedText: string;
+}
+
+/** Runs in the tile explorer's frame: the background and text color of the first selected row and the first other one. Self-contained. */
+function readSelectedRowColors(): SelectedRowColors {
+  const selected = document.querySelector(
+    '[data-tes-part="tile-table"] tbody > tr[data-selected]',
+  );
+  const unselected = document.querySelector(
+    '[data-tes-part="tile-table"] tbody > tr:not([data-selected])',
+  );
+  if (selected === null || unselected === null) {
+    throw new Error("Expected a selected row and an unselected one");
+  }
+  const colors: SelectedRowColors = {
+    selectedFill: getComputedStyle(selected).backgroundColor,
+    unselectedFill: getComputedStyle(unselected).backgroundColor,
+    selectedText: getComputedStyle(selected.querySelector("td") as Element)
+      .color,
+  };
+  return colors;
+}
+
+async function readSelectedRowContrast(page: Page): Promise<number> {
+  const frame = await findModFrame(page, "Tiles");
+  const colors = await frame.evaluate(readSelectedRowColors);
+  return readContrastRatio(colors.selectedText, colors.selectedFill);
+}
+
+test.describe(
+  "Tile explorer selection",
+  { tag: "@frames" },
+  function describeTileSelection(): void {
+    test("Selection on a phone", async function laysOutSelection({
+      page,
+    }): Promise<void> {
+      await page.setViewportSize(SMALL_PHONE_VIEWPORT);
+      const explorer = await openSelectionExplorer(page);
+
+      await explorer
+        .getByRole("checkbox", { name: "Select Loose one" })
+        .check();
+      await explorer
+        .getByRole("checkbox", { name: "Select Loose two" })
+        .check();
+
+      const frame = await findModFrame(page, "Tiles");
+      const layout = await frame.evaluate(readSelectionLayout);
+      expect(layout.checkboxFirst.length).toBeGreaterThan(2);
+      expect(layout.checkboxFirst).not.toContain(false);
+      expect(layout.smallestTarget).toBeGreaterThanOrEqual(32);
+      expect(await frame.evaluate(canFrameScrollSideways)).toBe(false);
+      const bar = explorer.locator('[data-tes-part="action-bar"]');
+      await expect(bar.locator("output")).toHaveText("2 tiles selected");
+      const frameHeight = await frame.evaluate(readFrameHeight);
+      const barBox = await expectInFrame(bar, frameHeight);
+      expect(barBox.bottom).toBeGreaterThan(frameHeight - 1);
+    });
+
+    test("Selected row in both schemes", async function colorsSelectedRow({
+      page,
+    }): Promise<void> {
+      await page.emulateMedia({ colorScheme: "light" });
+      const explorer = await openSelectionExplorer(page);
+      const checkbox = explorer.getByRole("checkbox", {
+        name: "Select Loose one",
+      });
+
+      await checkbox.check();
+
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        const frame = await findModFrame(page, "Tiles");
+        await waitForFrameColorScheme(frame, scheme);
+        await expect(checkbox).toBeChecked();
+        const colors = await frame.evaluate(readSelectedRowColors);
+        expect(colors.selectedFill).not.toBe(colors.unselectedFill);
+        await expect
+          .poll(readSelectedRowContrast.bind(undefined, page))
+          .toBeGreaterThanOrEqual(MINIMUM_TEXT_CONTRAST);
+      }
+    });
+
+    test("Collection from three tiles", async function makesCollection({
+      page,
+    }): Promise<void> {
+      const explorer = await openSelectionExplorer(page);
+      for (const name of ["Loose one", "Loose two", "Loose three"]) {
+        await explorer
+          .getByRole("checkbox", { name: `Select ${name}` })
+          .check();
+      }
+
+      await explorer.getByRole("button", { name: "New collection…" }).click();
+      await explorer
+        .locator('[data-tes-part="action-bar"] input[name="title"]')
+        .fill("Favourite laureates");
+      await explorer.getByRole("button", { name: "Create" }).click();
+      const dialog = page.locator("dialog[open]");
+      await expect(
+        dialog.getByRole("heading", { name: "Save collection" }),
+      ).toBeVisible();
+      await expect(dialog.locator("[data-tile-change=added]")).toHaveCount(3);
+      await dialog.getByRole("button", { name: "Save" }).click();
+
+      const viewer = collectionViewerFrame(page);
+      await expect(viewer.getByRole("heading", { level: 1 })).toHaveText(
+        "Favourite laureates",
+      );
+      await expect(viewer.getByText("Showing 3 of 3 tiles")).toBeVisible();
+      await page.goto(TILE_EXPLORER_RUN_LINK);
+      await waitForTileList(page);
+      for (const name of ["Loose one", "Loose two", "Loose three"]) {
+        await expect(tileRow(page, name).getByRole("cell").nth(2)).toHaveText(
+          "Favourite laureates",
+        );
+      }
+    });
+
+    test("Two tiles added to a collection", async function addsToCollection({
+      page,
+    }): Promise<void> {
+      const explorer = await openSelectionExplorer(page);
+      await explorer
+        .getByRole("checkbox", { name: "Select Loose one" })
+        .check();
+      await explorer
+        .getByRole("checkbox", { name: "Select Loose two" })
+        .check();
+
+      await explorer
+        .getByRole("button", { name: "Add to collection…" })
+        .click();
+      const bar = explorer.locator('[data-tes-part="action-bar"]');
+      await expect(bar.locator('select[name="collection"]')).toHaveValue(
+        /laureates\/collection\.yaml$/,
+      );
+      await bar.getByRole("button", { name: "Add", exact: true }).click();
+      const dialog = page.locator("dialog[open]");
+      await expect(dialog.locator("[data-tile-change=added]")).toHaveText([
+        "AddedLoose one",
+        "AddedLoose two",
+      ]);
+      await dialog.getByRole("button", { name: "Save" }).click();
+
+      await expect(dialog).toHaveCount(0);
+      for (const name of ["Loose one", "Loose two"]) {
+        await expect(tileRow(page, name).getByRole("cell").nth(2)).toHaveText(
+          "Laureates",
+        );
+      }
+      await expect(
+        explorer.locator('[data-tes-part="action-bar"]'),
+      ).toHaveCount(0);
     });
   },
 );
