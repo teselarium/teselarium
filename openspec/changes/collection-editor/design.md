@@ -2,19 +2,19 @@
 
 ## Context
 
-Mosaic editing already exists as a set of pieces: drafts as the file's text (`src/lib/core/engine/mosaic_draft.ts`), comment-keeping YAML edits, `mosaics.validate` and `mosaics.edit`, the save confirmation and history dialogs (`src/main/user_catalog/`), save and version plans (`src/lib/user_catalog/mosaic_saves.ts`, `versions.ts`), and the mosaic viewer's edit mode with its form, YAML tab, kept draft and save bar. After `unified-import`, collections and tiles are user catalog entries with versions. After `tile-explorer`, the shared tile finder (`default_mods/ui/tile_finder.ts`) lists, searches and filters every tile of the catalog.
+Mosaic editing already exists as a set of pieces: drafts as the file's text (`src/lib/core/engine/mosaic_draft.ts`), comment-keeping YAML edits, `mosaics.validate` and `mosaics.edit`, the save confirmation and history dialogs (`src/main/user_catalog/`), save and version plans (`src/lib/user_catalog/mosaic_saves.ts`, `versions.ts`), and the mosaic viewer's edit mode with its form, YAML tab, kept draft and save bar. After `unified-import`, collections and tiles are user catalog entries with versions. After `tile-explorer`, the shared tile finder (`default_mods/ui/tile_finder.ts`) searches and filters every tile of the catalog, and the tile explorer draws the visible tiles as a table (`default_mods/tile_explorer/src/tile_table.ts`, on the shared stacking table) whose Actions column holds icon buttons (`data-tes-size="icon"`, built by `ui/actions.ts`). A tile editor is planned for a later change: the pieces this change shares are shaped so that it reuses them.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - Collections are edited the way mosaics are, so users learn one way of editing.
-- The tile finder is the one way to pick tiles, in the explorer and in the editor.
+- The tile finder and the tile table are the one way to list and pick tiles, in the explorer and in the editor.
 - Each piece shared by the mosaic and collection editors exists once.
 
 **Non-Goals:**
 
-- Editing tiles themselves (their metadata or body).
+- Editing tiles themselves (their metadata or body): a later change. The Actions column's room for an "Edit" icon button stays empty.
 - Drag and drop to reorder: "Move up" and "Move down" work with a keyboard and on touch. Drag and drop can come later as an extra.
 - Copying remote tiles into the browser when they are added to a collection.
 - Default collections of mods, or collections built from a combination.
@@ -23,7 +23,15 @@ Mosaic editing already exists as a set of pieces: drafts as the file's text (`sr
 
 ### Generalize the draft pieces instead of copying them
 
-The YAML document edits that keep comments, the debounced validation, the kept draft, the YAML tab, the save bar and the history are not mosaic-specific. Each moves to a place both editors use: the YAML editing core to `src/lib/files/` (next to the YAML parser), the plans of saves and versions in `src/lib/user_catalog/` take the entry's kind, and the editor's interface parts (tabs, YAML tab, save bar, kept-draft offer) move to `default_mods/ui/`. The mosaic and collection editors keep only their own fields: aliases and `show` lines for mosaics, the tile list for collections.
+The YAML document edits that keep comments, the debounced validation, the kept draft, the source tab, the save bar and the history are not mosaic-specific. Each moves to a place both editors use: the plans of saves and versions in `src/lib/user_catalog/` take the entry's kind, and the editor's interface parts (tabs, source tab, save bar, kept-draft offer) move to `default_mods/ui/`. The mosaic and collection editors keep only their own fields: aliases and `show` lines for mosaics, the tile list for collections.
+
+The source tab is named by its role, not by YAML: a monospace textarea with the draft's errors by line, whose label each editor gives. Mosaics and collections label it "YAML"; a tile editor will label it "Markdown", since a tile is a Markdown file with YAML front matter.
+
+### The YAML core edits a document, not a file
+
+The general helpers of `src/lib/mosaic/mosaic_document.ts` (read a document that keeps comments, order and quoting; set a quoted text at a path, adding a missing key at its place in a key order; remove a path; write the document back) move to `src/lib/files/yaml_document.ts`. They take and give a `Document` of the `yaml` package, and know no kind of file. Each kind decides which text its document is: mosaics and collections read the whole file (`applyMosaicEdits` keeps its signature and behavior; `applyCollectionEdits` is written the same way, in `src/lib/tile/`), and a tile editor will read only the front matter, split from the body with the Markdown parser's delimiter, and put the body back byte for byte. A parse error's line is the line inside the document; a kind whose document starts later in its file adds that offset.
+
+*Alternative:* move `applyEdits(content, edits)` at the file level. Rejected: a tile's text is not one YAML document, so a tile editor would need a second core.
 
 *Alternative:* copy the mosaic editor into the collection viewer. Rejected: two copies of the same meaning drift apart, against the project's rule of one component per meaning.
 
@@ -41,13 +49,23 @@ The editor writes a relative `path` only when the tile is stored at the same roo
 
 ### New collections from the tile explorer
 
-The tile explorer builds the new draft itself, from a minimal text (`collection:` with the title and an empty `tiles` list) and `collections.edit`, then sends `userCatalog.save`. The save confirmation is the app's, so the user always confirms in the same dialog. Opening the new collection in the collection viewer uses `mods.open`, as "View" does.
+The explorer's selection is the tile table's selection column. A selected row is marked by its checked checkbox and a row background from the theme's tokens; below 30rem, the checkbox is the first line of its stacked row. The tile explorer builds the new draft itself, from a minimal text (`collection:` with the title and an empty `tiles` list) and `collections.edit`, then sends `userCatalog.save`. The save confirmation is the app's, so the user always confirms in the same dialog. Opening the new collection in the collection viewer uses `mods.open`, as "View" does.
 
 *Alternative:* open the collection viewer in a `new` mode with the selected tiles as a link parameter. Rejected: a link parameter is a string, and a list of hundreds of addresses would make a run link nobody can share.
 
+### One tile table
+
+The tile explorer's table moves to `default_mods/ui/tile_table.ts`. It draws the rows of the tiles it is given (Tile, Collections, Place), a tile that cannot be read as an alert row, and two optional parts its user chooses: a selection column, with a checkbox per tile, a header checkbox for the shown tiles, and checked or disabled tiles given by the user; and an Actions column, with the icon buttons the user builds for each tile. The table knows no action: the explorer passes "View", the editor passes "Move up", "Move down" and "Remove", and a tile editor will add "Edit" to both. The editor's table drops the Collections column, since every tile in it is in the collection being edited.
+
+*Alternative:* the editor's own list of rows. Rejected: a list of tiles with a label, a place and actions is the same meaning as the explorer's rows, and a second drawing would drift from it.
+
+### Icon buttons in the editor
+
+The rows' "Move up", "Move down" and "Remove" are outline icon buttons, as "View" is in the explorer, named after their tile (`Move <label> up`). `ui/icons.ts` picks an icon by a button's first word, and "Move up" and "Move down" share theirs, so the icon button builder takes the icon by name, and `icons.ts` gains arrow up and arrow down. Focus stays on the moved tile's button, which is the same element moved with its row.
+
 ### The picker in the editor
 
-"Add tiles…" shows the tile finder in the collection viewer's frame. The viewer reads the tiles with `tiles.inspect` and the collection indexes as the explorer does, so it declares the same `open` for `"*"` it already has. The tiles the draft lists are checked and disabled, so the same tile is never added twice.
+"Add tiles…" shows the tile finder and the tile table, with its selection column and no Actions column, in the collection viewer's frame. The viewer reads the tiles with `tiles.inspect` and the collection indexes as the explorer does, so it declares the same `open` for `"*"` it already has. The tiles the draft lists are checked and disabled, so the same tile is never added twice.
 
 ## Risks / Trade-offs
 

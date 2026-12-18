@@ -17,25 +17,25 @@ The collection viewer SHALL start in edit mode from its `mode` parameter: `edit`
 - **THEN** it shows an alert that says only collections stored in this browser can be edited, offers "Edit a copy", and shows the collection
 
 ### Requirement: Collection edit form
-The edit mode's "Form" tab SHALL have fields for the title and the description, and the list of the draft's tiles, each a row with its label, its place badge, and "Move up", "Move down" and "Remove" buttons whose accessible names name the tile. Each change SHALL go to the draft through `collections.edit`. A tile entry that does not resolve SHALL be listed with its entry as written and its error.
+The edit mode's "Form" tab SHALL have fields for the title and the description, and the draft's tiles as the tile explorer's table, in entry order, with the columns Tile, Place and Actions. The Actions cell SHALL hold three outline icon buttons named `Move <label> up`, `Move <label> down` and `Remove <label>`, with arrow up, arrow down and remove icons. Each change SHALL go to the draft through `collections.edit`. A tile entry that does not resolve SHALL be an alert row with its entry as written and its error, and a "Remove" icon button.
 
 #### Scenario: Tile removed in the form
-- **WHEN** the user presses "Remove" on the second tile of a draft
+- **WHEN** the user presses the "Remove" icon button of the second tile of a draft
 - **THEN** the draft's YAML no longer lists that entry, and the other entries and comments are unchanged
 
 #### Scenario: Move with the keyboard
-- **WHEN** the user focuses "Move up" on the third tile and presses Enter
-- **THEN** that tile is second, and focus stays on its "Move up" button
+- **WHEN** the user focuses the "Move up" icon button of the third tile and presses Enter
+- **THEN** that tile is second, and focus stays on its "Move up" icon button, now named after the same tile
 
 ### Requirement: Adding tiles from the editor
-The edit form SHALL have "Add tiles…", which shows the shared tile finder of the tile explorer in the viewer's frame, with a checkbox per tile, the tiles the draft already lists checked and disabled, and "Add" and "Cancel". "Add" SHALL append the checked tiles to the draft through `collections.edit`, in list order.
+The edit form SHALL have "Add tiles…", which shows in the viewer's frame the tile explorer's search, filters and table, with its selection column and no Actions column, the tiles the draft already lists checked and disabled, and "Add" and "Cancel". "Add" SHALL append the checked tiles to the draft through `collections.edit`, in list order.
 
 #### Scenario: Two tiles added
 - **WHEN** the user presses "Add tiles…", searches `kang`, checks two tiles and presses "Add"
 - **THEN** the form lists both tiles at the end, and the YAML lists their entries as `collection-editing` writes them
 
-### Requirement: Collection YAML tab
-The edit mode's "YAML" tab SHALL be a monospace textarea with the draft's text, and SHALL list the draft's errors and warnings under it, each with "Line <n>" when it has one. While the text has an error that keeps it from being read, the "Form" tab SHALL be disabled and say why. The viewer SHALL validate the draft with `collections.validate` after the user stops typing for half a second, and a newer validation SHALL replace an older one whose answer arrives later.
+### Requirement: Collection source tab
+The edit mode's source tab, labeled "YAML", SHALL be a monospace textarea with the draft's text, and SHALL list the draft's errors and warnings under it, each with "Line <n>" when it has one. While the text has an error that keeps it from being read, the "Form" tab SHALL be disabled and say why. The viewer SHALL validate the draft with `collections.validate` after the user stops typing for half a second, and a newer validation SHALL replace an older one whose answer arrives later.
 
 #### Scenario: Broken YAML
 - **WHEN** the user types a tab at the start of line 3 in the YAML tab
@@ -63,18 +63,18 @@ For a stored collection, the collection viewer SHALL have "History…", which se
 - **THEN** the viewer shows the collection with that version's tiles
 
 ### Requirement: Collection edit mode on a phone
-On a 360×740 viewport, the collection viewer's edit mode SHALL be one column: the tabs on one row, the title and description stacking their label above their field, each tile row wrapping its label with its three buttons at least 32px, the tile finder stacked as in the tile explorer, and "Save" and "Cancel" in the save bar at the bottom of the frame, without scrolling sideways.
+On a 360×740 viewport, the collection viewer's edit mode SHALL be one column: the tabs on one row, the title and description stacking their label above their field, each row of the tiles' table a full-width block with its label wrapping and its icon buttons at least 32px square, the picker stacked as in the tile explorer, and "Save" and "Cancel" in the save bar at the bottom of the frame, without scrolling sideways. The icon buttons SHALL keep their focus ring in the light and in the dark color scheme.
 
 #### Scenario: Tile rows on a phone
 - **WHEN** the viewer edits a collection of ten tiles with long labels on a 360×740 viewport
-- **THEN** every row fits the width, labels wrap, each button is at least 32px, and the page does not scroll sideways
+- **THEN** every row is a full-width block, labels wrap, each icon button is at least 32px square, and the page does not scroll sideways
 
 #### Scenario: Save bar on a phone
 - **WHEN** the viewer edits a collection on a 360×740 viewport, scrolled to the top of the form
 - **THEN** "Save" and "Cancel" are visible at the bottom of the frame, each at least 32px tall
 
 ### Requirement: Tile explorer selects tiles
-The tile explorer's cards SHALL each have a checkbox named after the tile. While any is checked, the explorer SHALL show an action bar that says how many tiles are selected, with "New collection…", "Add to collection…" and "Clear". Changing the search or filters SHALL keep the selection.
+The tile explorer's table SHALL have a selection column first, with a checkbox per read tile named `Select <label>`, and a header checkbox, `Select all shown`, that checks or unchecks the tiles the search and filters show. While any is checked, the explorer SHALL show an action bar that says how many tiles are selected, with "New collection…", "Add to collection…" and "Clear". Changing the search or filters SHALL keep the selection.
 
 #### Scenario: Selection across searches
 - **WHEN** the user checks a tile, searches for another and checks it too
@@ -85,22 +85,26 @@ The tile explorer's cards SHALL each have a checkbox named after the tile. While
 
 #### Scenario: Collection from three tiles
 - **WHEN** the user selects three tiles, presses "New collection…", types "Favourite laureates" and confirms, and presses "Save" in the save confirmation
-- **THEN** the collection viewer shows "Favourite laureates" with the three tiles, and the tile explorer's cards of those tiles say `In Favourite laureates`
+- **THEN** the collection viewer shows "Favourite laureates" with the three tiles, and in the tile explorer the Collections cell of each of those tiles holds `Favourite laureates`
 
 ### Requirement: Add selected tiles to a collection
 "Add to collection…" SHALL offer the user's stored collections in a native select. Choosing one SHALL read its draft with `collections.validate`, add the selected tiles it does not list through `collections.edit`, and send `userCatalog.save` with the new text, the kind `collection` and that collection as `entry`. With no stored collection, the explorer SHALL say so and offer "New collection…".
 
 #### Scenario: Two tiles added to a collection
 - **WHEN** the user selects two tiles, presses "Add to collection…", chooses "Laureates" and presses "Save" in the save confirmation
-- **THEN** "Laureates" lists both tiles at its end, and their cards say `In Laureates`
+- **THEN** "Laureates" lists both tiles at its end, and their Collections cells hold `Laureates`
 
 #### Scenario: No stored collection
 - **WHEN** the user presses "Add to collection…" and the user catalog has no stored collection
 - **THEN** the explorer says that you have no collection of your own yet, and offers "New collection…"
 
 ### Requirement: Selection on a phone and in both schemes
-On a 360×740 viewport, the tile explorer's checkboxes SHALL be at least 32px targets and its action bar SHALL stay at the bottom of the frame without scrolling sideways. The selected cards SHALL be marked by their checked checkbox and an outline drawn from the theme's tokens, not by color alone, with the outline visible in the light and in the dark color scheme.
+On a 360×740 viewport, each stacked row of the tile explorer's table SHALL show its checkbox first, as a target at least 32px square, and the action bar SHALL stay at the bottom of the frame without scrolling sideways. A selected row SHALL be marked by its checked checkbox and a background from the theme's tokens, not by color alone, visible in the light and in the dark color scheme.
 
-#### Scenario: Selected card in both schemes
-- **WHEN** a card is selected, in the light and then the dark color scheme
-- **THEN** its checkbox is checked, and its outline has a contrast of at least 3:1 with the card's background
+#### Scenario: Selected row in both schemes
+- **WHEN** a row is selected, in the light and then the dark color scheme
+- **THEN** its checkbox is checked, its background differs from an unselected row's, and its text keeps a contrast of at least 4.5:1 with that background
+
+#### Scenario: Selection on a phone
+- **WHEN** the tile explorer runs on a 360×740 viewport and the user checks two tiles
+- **THEN** each stacked row shows its checkbox first, at least 32px square, the action bar is visible at the bottom of the frame, and the frame does not scroll sideways
